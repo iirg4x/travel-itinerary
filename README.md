@@ -41,6 +41,16 @@ At a change of main area, an explicit incoming travel time appears as an estimat
 
 A Leave by time appears only when the destination has an exact clock and valid date, and the relevant day/stop time zones are supplied. Ambiguous daylight-saving times or missing zones leave only the duration. Reordering a leg away from its original preceding stop makes the estimate inapplicable until explicitly updated. No itinerary order or content is changed automatically.
 
+## Tickets and vouchers on this device
+
+Open a stop's details and use **Add ticket** to choose a PDF, PNG, JPEG or WebP file from Files. A paperclip on that stop opens its saved file directly; multiple files open the stop's ticket list. These files are local to this app installation, with no upload or server.
+
+Limits are **10 MiB per file, 50 MiB total and 500 files**. File type, size and integrity are checked. Images open inside the app; PDFs use the browser's native reader, with an explicit Open PDF/Save file fallback. Native file and reader behavior varies by device. If the browser cannot display a file, the Save file action remains available.
+
+**Saved tickets** in the trip-name switcher lists all files. If a stop, day or trip is deleted, its files remain there as **Unlinked ticket** until you save or explicitly delete them. The same utility remains on the empty trip shelf when files exist. Reordering/moving a stop keeps its ticket association.
+
+Tickets and their references never enter itinerary JSON or **Share this day**. Private **Back up all data** files (version 2) include exact ticket bytes, including unlinked files. Restore still accepts older version 1 backups, but it explicitly shows that they contain no tickets before confirmation. A restore replaces existing tickets along with the other saved data. Export a full backup first if you need the current files; individual tickets can also be saved and reattached through Files.
+
 ## Itinerary export versus full backup
 
 These files serve different purposes:
@@ -48,7 +58,7 @@ These files serve different purposes:
 | File | Includes | Use it for |
 | --- | --- | --- |
 | **Export itinerary JSON** | One trip's itinerary, stop metadata, accommodation, booking links and checklist definitions | Sharing or editing an itinerary; importing it as a trip |
-| **Back up all data** | All saved trips, expenses, visited status, daily and prep checklist progress, active trip/day, navigation state, appearance, converter choices and saved FX data | Moving or recovering the app's complete local state |
+| **Back up all data** | All saved trips, expenses, visited status, daily and prep checklist progress, active trip/day, navigation state, appearance, converter choices, saved FX data and local ticket files | Moving or recovering the app's complete local state |
 
 **An itinerary export does not include expenses or saved checklist/visit progress.** Use **Back up all data** from the trip-name switcher or **Essentials → Trip tools** before moving to another browser, device, app installation or origin.
 
@@ -76,7 +86,7 @@ Other browsers may offer their own install action. Installation and print/downlo
 
 ## Local storage and offline use
 
-Itineraries and progress are stored in `localStorage` in the current browser/app context. Existing storage names and trip IDs remain compatible:
+Itineraries and progress are stored in `localStorage` in the current browser/app context. Ticket binary data is stored separately in IndexedDB; a local generation pointer makes full restores publish only after all files have been staged. Existing storage names and trip IDs remain compatible:
 
 | Data | Storage keys |
 | --- | --- |
@@ -84,10 +94,11 @@ Itineraries and progress are stored in `localStorage` in the current browser/app
 | Expenses and checklists | `expenses_<id>`, `prep_<id>_<item>`, `chk_<id>_<dayIndex>` |
 | Last day and converter choices | `lastday_<id>`, `conv_from_<id>`, `conv_to_<id>` |
 | FX and visited stops | `fx_cache`, `visited_<id>` |
+| Active ticket-file generation | `tickets_generation_v1` (private local pointer, recreated on restore) |
 
 After the complete app shell has been cached, itinerary viewing, local editing, visited controls and expense entry can work offline. Currency conversion uses saved rates or built-in estimates when fresh rates are unavailable. Converted totals can change when rates refresh; original expense amounts and currencies are retained.
 
-**Road map tiles and external directions/booking destinations require internet.** Offline or when the provider is unavailable, Map shows a labeled coordinate schematic using saved coordinates and an ordered stop list, including locations and parking. It is not road routing; stops without coordinates remain in the list. No tiles are prefetched or downloaded for offline use. Clearing site/app data removes local records; exported full backups are separate files you can keep.
+**Road map tiles and external directions/booking destinations require internet.** Offline or when the provider is unavailable, Map shows a labeled coordinate schematic using saved coordinates and an ordered stop list, including locations and parking. It is not road routing; stops without coordinates remain in the list. No tiles are prefetched or downloaded for offline use. Clearing site/app data removes local records and ticket files; browser storage can also be evicted. Exported full backups are separate files you can keep. A private full-backup file must be at most 96 MiB to open through the app’s Files restore flow.
 
 ## Privacy and external requests
 
@@ -117,6 +128,9 @@ assets/spending.js         Expense log, entry/editing and currency display
 assets/spending.css        Spending screen and expense sheet styles
 assets/currency-converter.js Shared-rate Converter tab
 assets/day-sharing.js      Safe day-share projection and explicit preview/actions
+assets/tickets.js          Private IndexedDB ticket storage and backup staging
+assets/ticket-ui.js        Local file picker, viewers and saved-ticket controls
+assets/ticket-transfer.js  Version 2 private full-backup UI
 assets/boot.js             Application startup
 assets/register.js         Service-worker registration and update interaction
 manifest.json              Installable PWA metadata

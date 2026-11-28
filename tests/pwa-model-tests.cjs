@@ -38,8 +38,8 @@ function setupWorker(options = {}) {
     request(path, mode = 'same-origin') { return { url: new URL(path, 'https://example.test/travel-itinerary/').href, method: 'GET', mode }; }
   };
 }
-function setupPage({ editing = false, focus = false, controlled = true, waiting = true } = {}) {
-  const state = { editing, focus, reloads: 0, sent: [], registrationOptions: null }, swEvents = {}, regEvents = {}, body = [];
+function setupPage({ editing = false, focus = false, ticketBusy = false, controlled = true, waiting = true } = {}) {
+  const state = { editing, focus, ticketBusy, reloads: 0, sent: [], registrationOptions: null }, swEvents = {}, regEvents = {}, body = [];
   class Element {
     constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.dataset = {}; this.style = {}; this.attrs = {}; }
     append(...children) { this.children.push(...children); }
@@ -54,21 +54,21 @@ function setupPage({ editing = false, focus = false, controlled = true, waiting 
   const registration = { waiting: waiting ? { postMessage(data) { state.sent.push(data); } } : null, installing: null, addEventListener(type, callback) { regEvents[type] = callback; } };
   const navigator = { serviceWorker: { controller: controlled ? {} : null, addEventListener(type, callback) { swEvents[type] = callback; }, async register(url, options) { state.registrationOptions = { url, ...options }; return registration; } } };
   const window = { addEventListener() {} };
-  vm.runInNewContext(registerCode, { document, navigator, window, location: { protocol: 'https:', reload() { state.reloads++; } } });
+  vm.runInNewContext(registerCode, { document, navigator, window, TripTickets: { busy: () => state.ticketBusy }, location: { protocol: 'https:', reload() { state.reloads++; } } });
   return { state, document, navigator, window, registration, async ready() { await new Promise(resolve => setImmediate(resolve)); }, fire(type, fields = {}) { swEvents[type](fields); }, button() { return document.getElementById('updateBanner').querySelector('button'); }, message() { return document.querySelector('#updateBanner [data-update-message]').textContent; } };
 }
 (async () => {
-  await test('complete install precaches all 32 local assets without skipWaiting', async () => {
-    const w = setupWorker(); await w.fire('install'); assert.equal(w.stores.get('swiss-shell-v85').size, 32); assert.equal(w.state.skip, 0); assert(w.state.fetched.every(x => x.startsWith('https://example.test/travel-itinerary/')));
+  await test('complete install precaches all 36 local assets without skipWaiting', async () => {
+    const w = setupWorker(); await w.fire('install'); assert.equal(w.stores.get('swiss-shell-v86').size, 36); assert.equal(w.state.skip, 0); assert(w.state.fetched.every(x => x.startsWith('https://example.test/travel-itinerary/')));
   });
   await test('missing script rejects install and preserves the old shell', async () => {
-    const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); w.state.fail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v69')); assert(!w.stores.has('swiss-shell-v85'));
+    const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); w.state.fail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v69')); assert(!w.stores.has('swiss-shell-v86'));
   });
   await test('cache quota failure removes the incomplete new cache', async () => {
-    const w = setupWorker(); await w.cache('swiss-shell-v74').put('./index.html', new Response('old')); w.state.putFail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v74')); assert(!w.stores.has('swiss-shell-v85'));
+    const w = setupWorker(); await w.cache('swiss-shell-v74').put('./index.html', new Response('old')); w.state.putFail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v74')); assert(!w.stores.has('swiss-shell-v86'));
   });
   await test('HTML fallback masquerading as JavaScript rejects install', async () => {
-    const w = setupWorker(); w.state.html = '/assets/legacy.js'; await assert.rejects(w.fire('install')); assert(!w.stores.has('swiss-shell-v85'));
+    const w = setupWorker(); w.state.html = '/assets/legacy.js'; await assert.rejects(w.fire('install')); assert(!w.stores.has('swiss-shell-v86'));
   });
   await test('incomplete new cache cannot activate or remove old cache', async () => {
     const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); await assert.rejects(w.fire('activate')); assert(w.stores.has('swiss-shell-v69')); assert.equal(w.state.claim, 0);
@@ -108,6 +108,14 @@ function setupPage({ editing = false, focus = false, controlled = true, waiting 
   });
   await test('focused form input prevents update acceptance', async () => {
     const p = setupPage({ focus: true }); await p.ready(); p.button().onclick(); assert.equal(p.state.sent.length, 0);
+  });
+  await test('pending ticket work blocks update after its sheet closes, then permits completion', async () => {
+    const p = setupPage({ ticketBusy: true }); await p.ready(); p.button().onclick(); assert.equal(p.state.sent.length, 0);
+    p.state.ticketBusy = false; p.button().onclick(); assert.equal(p.state.sent[0].type, 'ACTIVATE_UPDATE');
+  });
+  await test('ticket work begun during activation blocks reload and reports not ready', async () => {
+    const p = setupPage(); await p.ready(); p.button().onclick(); p.state.ticketBusy = true; p.fire('controllerchange'); assert.equal(p.state.reloads, 0);
+    let ready; p.fire('message', { data: { type: 'CHECK_UPDATE_READINESS' }, ports: [{ postMessage(data) { ready = data.ready; } }] }); assert.equal(ready, false);
   });
   await test('safe explicit update sends guarded protocol then reloads once', async () => {
     const p = setupPage(); await p.ready(); p.button().onclick(); assert.equal(p.state.sent[0].type, 'ACTIVATE_UPDATE'); assert.equal(p.state.sent[0].protocol, 1); p.fire('controllerchange'); p.fire('controllerchange'); assert.equal(p.state.reloads, 1);

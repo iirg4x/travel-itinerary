@@ -6,7 +6,7 @@
   let reloading = false;
   let registration;
 
-  const isEditing = () => !!document.querySelector('.sheet:not(.closing), .pdf-overlay, [data-unsaved="true"]') ||
+  const isEditing = () => (typeof TripTickets!=='undefined' && TripTickets.busy()) || !!document.querySelector('.sheet:not(.closing), .pdf-overlay, [data-unsaved="true"]') ||
     !!(document.activeElement && (document.activeElement.matches('input, textarea, select') || document.activeElement.isContentEditable));
   window.__isEditingForUpdate = isEditing;
 

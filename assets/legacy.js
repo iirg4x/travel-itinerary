@@ -347,10 +347,18 @@ class Router {
     return this;
   }
   go(path, opts){
+    if(this.app._activeSheet?.sheet?.dataset.dismissLocked==='true')return;
     if(('#'+path) !== location.hash) history.pushState(null, '', '#'+path);
     this.resolve(opts);
   }
   resolve(opts){
+    const locked=this.app._activeSheet;
+    if(locked?.sheet?.dataset.dismissLocked==='true'){
+      // Back/hash changes must not write last_route or expose the old dataset
+      // during a confirmed multi-store restore. Keep its current modal route.
+      if(location.hash!==locked.returnRoute)history.replaceState(null,'',locked.returnRoute||'#/trips');
+      return;
+    }
     // Match the encoded path first: decoding the whole path turns an ID's %2F
     // into a route separator and double-decodes literal percent signs.
     const path = location.hash.replace(/^#/, '') || '/';
