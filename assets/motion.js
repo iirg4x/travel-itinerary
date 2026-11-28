@@ -23,6 +23,12 @@ const AppMotion = (() => {
     const style=getComputedStyle(node);
     for(const property of ['width','height','min-height','border','border-radius','box-shadow','background','overflow','isolation','z-index'])clone.style.setProperty(property,style.getPropertyValue(property));
    }
+   // A mode change can interrupt a stop/heading FLIP. Preserve its painted
+   // position in the outgoing fade instead of cloning the final layout.
+   if(node.matches?.('[data-stop-key],.itinerary-area-title,.itinerary-subarea-title')){
+    const transform=getComputedStyle(node).transform;
+    if(transform!=='none')clone.style.transform=transform;
+   }
    if(node.id==='editItineraryDay')clone.style.color=getComputedStyle(node).color;
    if(node.tagName.toLowerCase()==='svg'&&['spendBack','spendPrevious'].includes(node.parentElement?.id))clone.style.transform=getComputedStyle(node).transform;
    clone.removeAttribute('id');
