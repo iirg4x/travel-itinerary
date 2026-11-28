@@ -208,10 +208,27 @@ const companionOriginalThemeIcon=App.prototype._syncThemeIcon;
 App.prototype._syncThemeIcon=function(){companionOriginalThemeIcon.call(this);companionThemeColor();};
 function companionThemeColor(){const m=document.querySelector('#themeColorMeta');if(m)m.content=document.documentElement.dataset.theme==='dark'?'#09090b':'#f5f5f7';}
 companionThemeColor();
+let companionKeyboardOpen=false;
 function companionViewport(){
- const v=window.visualViewport,h=v?v.height:innerHeight;
- document.documentElement.style.setProperty('--visual-viewport-height',h+'px');
- document.documentElement.style.setProperty('--keyboard-inset',Math.max(0,innerHeight-h-(v?v.offsetTop:0))+'px');
+ const v=window.visualViewport;
+ // Normalize pinch zoom to unzoomed layout pixels. Pinching alone must not
+ // become a keyboard inset, and keyboard close must still work while zoomed.
+ const zoomed=!!(v && Math.abs(v.scale-1)>.01);
+ const layoutHeight=document.documentElement.clientHeight || innerHeight;
+ const h=v?v.height*(zoomed?v.scale:1):innerHeight;
+ const active=document.activeElement;
+ const textEntry=active && active.matches('textarea,select,[contenteditable="true"],input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"])');
+ const reduced=layoutHeight-h>80;
+ companionKeyboardOpen=!!(v && reduced && (textEntry || companionKeyboardOpen));
+ // During pinch, offsetTop is zoom panning rather than keyboard displacement.
+ const inset=companionKeyboardOpen?Math.max(0,layoutHeight-h-(zoomed?0:v.offsetTop)):0;
+ const style=document.documentElement.style;
+ style.setProperty('--visual-viewport-height',h+'px');
+ style.setProperty('--keyboard-inset',inset+'px');
+ style.setProperty('--sheet-safe-bottom',companionKeyboardOpen?'0px':'env(safe-area-inset-bottom)');
 }
 if(window.visualViewport){visualViewport.addEventListener('resize',companionViewport);visualViewport.addEventListener('scroll',companionViewport);}
-window.addEventListener('resize',companionViewport);companionViewport();
+window.addEventListener('resize',companionViewport);
+document.addEventListener('focusin',companionViewport);
+document.addEventListener('focusout',()=>queueMicrotask(companionViewport));
+companionViewport();

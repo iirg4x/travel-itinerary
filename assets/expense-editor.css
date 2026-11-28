@@ -1,0 +1,36 @@
+/* A compact, naturally sized editor. The sheet scrolls when space is limited. */
+.expense-sheet { padding:0 18px calc(8px + var(--sheet-safe-bottom, env(safe-area-inset-bottom))); max-height:calc(var(--visual-viewport-height, 100dvh) - env(safe-area-inset-top) - 8px); bottom:var(--keyboard-inset, 0px); }
+.expense-sheet .sheet-grip { margin:8px auto 0; }
+.expense-sheet .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.expense-sheet-header { position:sticky; top:0; z-index:2; display:grid; grid-template-columns:minmax(44px,max-content) minmax(0,1fr) minmax(44px,max-content); align-items:center; gap:8px; min-height:44px; margin-bottom:8px; padding:0; background:var(--card); }
+.expense-sheet-header h2 { font-size:var(--type-control); font-weight:var(--weight-medium); text-align:center; letter-spacing:-.2px; line-height:1.25; margin:0; overflow-wrap:anywhere; }
+.expense-sheet-header button { min-height:44px; padding:8px 0; background:transparent; border:0; border-radius:6px; color:var(--accent); font-size:var(--type-control); font-weight:var(--weight-medium); line-height:1.25; font-family:inherit; text-align:left; }
+.expense-sheet-header #exSave { text-align:right; font-weight:var(--weight-medium); }
+.expense-field-label { display:block; margin:0; color:var(--text-muted); font-size:var(--type-caption); line-height:1.4; font-weight:var(--weight-regular); }
+.expense-amount-row { display:flex; align-items:center; gap:12px; min-height:48px; border-bottom:1px solid var(--border); }
+.expense-amount-row #exAmt { flex:1; width:100%; min-width:0; min-height:48px; padding:4px 0; border:0; outline:0; background:transparent; color:var(--text); border-radius:0; box-shadow:none; font-family:inherit; font-size:max(var(--type-amount),16px); font-weight:var(--weight-regular); letter-spacing:-.5px; line-height:1.25; font-variant-numeric:tabular-nums; }
+.expense-sheet #exAmt:focus, .expense-sheet #exNote:focus { outline:0; box-shadow:none; }
+.expense-amount-row:focus-within, .expense-note-field:focus-within { border-bottom-color:var(--accent); box-shadow:0 1px 0 var(--accent); }
+.expense-currency { position:relative; flex:0 1 auto; max-width:50%; min-width:0; }
+.expense-currency select { appearance:none; -webkit-appearance:none; min-height:44px; width:100%; min-width:0; border:0; border-radius:6px; padding:8px 24px 8px 4px; color:var(--text); background:transparent; font-size:max(var(--type-control),16px); font-weight:var(--weight-medium); line-height:1.25; font-family:inherit; }
+.expense-currency svg { position:absolute; right:2px; top:50%; transform:translateY(-50%); width:16px; height:16px; pointer-events:none; }
+.expense-sheet .expense-estimate { color:var(--text-muted); font-size:var(--type-caption); line-height:1.4; margin:5px 0 0; }
+.expense-estimate:empty { display:none; }
+.expense-note-field { display:flex; align-items:center; flex-wrap:wrap; gap:0 12px; min-height:48px; margin-top:8px; border-bottom:1px solid var(--border); }
+.expense-note-field .expense-field-label { flex:0 0 auto; }
+.expense-note-field .expense-field-label span { color:var(--text-muted); }
+.expense-note-field input { flex:1 1 10rem; width:100%; min-width:0; min-height:48px; padding:8px 0; border:0; outline:0; border-radius:0; box-shadow:none; background:transparent; color:var(--text); font-size:max(var(--type-control),16px); font-weight:var(--weight-regular); line-height:1.4; font-family:inherit; }
+.expense-more { margin-top:4px; }
+.expense-more summary { display:flex; align-items:center; justify-content:space-between; gap:8px; list-style:none; min-height:44px; padding:12px 0; font-size:var(--type-body); line-height:1.4; color:var(--text-muted); cursor:pointer; border-radius:6px; }
+.expense-more summary::-webkit-details-marker { display:none; }
+.expense-more summary::marker { content:""; }
+.expense-more summary svg { flex:none; width:16px; height:16px; }
+.expense-more[open] summary svg { transform:rotate(180deg); }
+.expense-more-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap:10px; padding:4px 0 8px; }
+.expense-more-fields .form-row { min-width:0; margin:0; }
+.expense-more-fields .form-row label { display:block; font-size:var(--type-caption); line-height:1.4; font-weight:var(--weight-regular); text-transform:none; letter-spacing:0; margin:0 0 3px; }
+.expense-more-fields input, .expense-more-fields select { width:100%; min-width:0; min-height:44px; margin:0; font-family:inherit; font-size:max(var(--type-control),16px); border:0; border-bottom:1px solid var(--control-border); border-radius:0; padding:8px 0; background:transparent; color:var(--text); }
+.expense-delete { display:block; width:100%; min-height:44px; margin:0; padding:10px 0; color:var(--red); font-size:var(--type-control); line-height:1.4; border:0; border-radius:6px; background:transparent; }
+.expense-sheet .expense-form-error { color:var(--error-text); font-size:var(--type-body); line-height:1.4; margin:0 0 8px; }
+.expense-form-error[hidden] { display:none; }
+@media (max-width:380px) { .expense-sheet { padding-left:16px; padding-right:16px; } }

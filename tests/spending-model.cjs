@@ -1,5 +1,5 @@
 'use strict';
-// The original twelve synthetic spending model checks, made portable.
+// Spending render and currency compatibility checks with synthetic data.
 // Run with Node.js from any working directory. Node built-ins only.
 const vm = require('node:vm');
 const fs = require('node:fs');
@@ -21,6 +21,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(
   fs.readFileSync(path.join(root, 'assets/legacy.js'), 'utf8') + '\n' +
+  fs.readFileSync(path.join(root, 'assets/spending-model.js'), 'utf8') + '\n' +
   fs.readFileSync(path.join(root, 'assets/spending.js'), 'utf8'),
   context
 );
@@ -45,6 +46,8 @@ const result = vm.runInContext(`(() => {
     notFound:()=>''
   };
   const view = new CompanionSpendingView(app, {id:'synthetic'});
+  const overview = view.render();
+  view.state.panel = 'activity';
   const html = view.render();
   const unsupported = spendingSummary(app, trip, [...expenses, {amt:12, cur:'ZZZ'}]);
   const escaped = new CompanionSpendingView({
@@ -62,12 +65,12 @@ const result = vm.runInContext(`(() => {
     unknownTotal:unsupported.total,
     escaped:escaped.includes('&lt;img')&&!escaped.includes('<img src=x'),
     sameCurrency:spendingConversion(app, 10, 'AED', 'AED'),
-    noChart:!html.includes('donut'),
-    currency:html.includes('id="spendHomeCurrency"')
+    hasRing:overview.includes('class="spend-ring"'),
+    currency:overview.includes('id="spendHomeCurrency"')
   };
 })()`, context);
 assert.equal(result.total, 1284, 'AED total uses the saved fixture rate');
-assert.equal(result.rate, 'Saved rate · 1 EUR = 4.00 AED', 'saved rates are labeled');
+assert.equal(result.rate, 'Estimates · saved rates', 'saved rates are labeled');
 assert.equal(result.same, true, 'rendering does not mutate expense records');
 assert.equal(result.groups, 3, 'transactions form three date groups');
 assert.equal(result.rows, 4, 'all four transactions are present');
@@ -76,6 +79,6 @@ assert.equal(result.unknown, 1, 'unavailable conversion is counted');
 assert.equal(result.unknownTotal, 1284, 'only available conversions contribute to the labeled partial total');
 assert.equal(result.escaped, true, 'expense note is escaped as text');
 assert.equal(result.sameCurrency, 10, 'same-currency amounts need no exchange rate');
-assert.equal(result.noChart, true, 'no chart was added to the companion');
+assert.equal(result.hasRing, true, 'source-verified category ring is present on overview');
 assert.equal(result.currency, true, 'home currency selection is retained');
 console.log(JSON.stringify({checks:12, passed:12, result}, null, 2));
