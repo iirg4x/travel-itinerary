@@ -366,12 +366,14 @@ App.prototype.refreshDayRoute = function (day, previousTimeline) {
 /* One sheet owns focus and motion at a time, including during replacement. */
 App.prototype.sheet = function (innerHTML) {
   const app=this, invokedFocus=document.activeElement;
-  // Finish a pending background navigation before the modal starts its slide.
-  app.router?.finishTransition?.();
-  document.querySelectorAll('.spending-view').forEach(element=>AppMotion.finishFade(element));
+  // Let a visible page transition finish; forcing it to its end caused a cut
+  // whenever a fast second tap opened a sheet. Callers can still bind immediately.
+  const backgroundReady=Promise.all([app.router?.whenTransitionEnds?.(),
+    ...[...document.querySelectorAll('.spending-view')].map(element=>AppMotion.whenFadeEnds?.(element))]);
   const previous = app._activeSheet;
+  const navigationBarrier=previous?.departingForNavigation ? previous.closed : previous?.navigationBarrier;
   const pending = app._pendingSheetFocus;
-  const handoff = previous || (pending && pending.returnRoute === location.hash ? pending : null);
+  const handoff = (previous && !previous.departingForNavigation ? previous : null) || (pending && pending.returnRoute === location.hash ? pending : null);
   const previousFocus=handoff?handoff.returnFocus:invokedFocus;
   const previousFocusId = handoff ? handoff.returnFocusId : (previousFocus && previousFocus.id);
   const previousFocusKey = handoff ? handoff.returnFocusKey : ['data-expense-id', 'data-details', 'data-visit'].map(attribute => ({ attribute, value: previousFocus && previousFocus.getAttribute && previousFocus.getAttribute(attribute) })).find(key => key.value != null);
@@ -379,8 +381,10 @@ App.prototype.sheet = function (innerHTML) {
   const focusToken = {};
   app._sheetFocusToken = focusToken;
   app._pendingSheetFocus = null;
-  const waitingFor=previous && (previous.departed || previous.closed);
-  if (previous) previous.close({ handoff:true, restoreFocus:false });
+  // Keep every visible predecessor painted during rapid replacements. The next
+  // sheet slides over them; a taller predecessor moves only as far as needed to
+  // be covered. There is no empty frame or second backdrop between sheets.
+  let retained=previous?.retainForReplacement?.() || [];
 
   const back = h('<div class="sheet-backdrop"></div>');
   const sheet = h('<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="sheet-scroll"><div class="sheet-grip"></div>' + innerHTML + '</div></div>');
@@ -393,10 +397,13 @@ App.prototype.sheet = function (innerHTML) {
     if (label && field) { field.id = field.id || 'field-' + uid(); label.htmlFor = field.id; }
   });
 
-  let phase='opening', animations=[], motionToken=0;
-  let waiting=!!previous && !AppMotion.reduced(), queuedFocus=null;
+  let phase='opening', animations=[], motionToken=0, navigationExit=false;
+  let waiting=true, queuedFocus=null;
   let resolveClosed;
-  const closed = new Promise(resolve => { resolveClosed = resolve; });
+  const ownClosed = new Promise(resolve => { resolveClosed = resolve; });
+  // A second rapid route must also wait for the first route's still-visible
+  // predecessor, even if this new sheet has not started opening yet.
+  const closed = navigationBarrier ? Promise.all([ownClosed,navigationBarrier]).then(()=>{}) : ownClosed;
   const isCurrent = () => app._activeSheet === ui && phase !== 'closing' && phase !== 'closed' && sheet.isConnected;
   const focus = selector => {
     if (!isCurrent()) return false;
@@ -426,9 +433,12 @@ App.prototype.sheet = function (innerHTML) {
     const focused = document.activeElement;
     const mayRestoreFocus = focused === document.body || focused === document.documentElement || sheet.contains(focused);
     phase = 'closed';
+    if(app._closingSheet===ui)app._closingSheet=null;
     cancelMotion();
     removeListeners();
     back.remove(); sheet.remove();
+    const predecessors=retained;retained=[];
+    predecessors.forEach(item=>item.close({immediate:true,restoreFocus:false,keepScrollLock:true}));
     if (app._activeSheet === ui) {
       app._activeSheet = null;
       if (options.restoreFocus !== false && mayRestoreFocus) {
@@ -456,30 +466,52 @@ App.prototype.sheet = function (innerHTML) {
     if(!options.keepScrollLock && !document.querySelector('.sheet') && !document.querySelector('.pdf-overlay'))document.body.classList.remove('no-scroll');
     resolveClosed();
   };
+  const retainForReplacement=()=>{
+    // Router owns this exit and is awaiting closed. Retaining it would make a
+    // new sheet wait on a route that in turn waits for that retained sheet.
+    if(phase==='closed' || navigationExit)return [];
+    const predecessors=retained;retained=[];
+    if(waiting){finish({restoreFocus:false,keepScrollLock:true});return predecessors;}
+    // A caller may have started close() earlier in this same click handler.
+    // Freeze its actual painted position instead of finishing/cancelling to zero.
+    const transform=getComputedStyle(sheet).transform;
+    cancelMotion();sheet.style.transform=transform;
+    phase='retained';if(app._closingSheet===ui)app._closingSheet=null;sheet.inert=true;delete sheet.dataset.dirty;
+    sheet.classList.remove('closing');removeListeners();back.remove();
+    return [...predecessors,ui];
+  };
+  const coverWith=(height,duration)=>{
+    if(phase==='closed')return;
+    const transform=getComputedStyle(sheet).transform;
+    const y=transform==='none'?0:new DOMMatrixReadOnly(transform).m42;
+    cancelMotion();sheet.style.transform=transform;
+    // Its upper edge ends at or below the incoming edge, so removing it once
+    // covered cannot expose a leftover strip of the outgoing form.
+    const target=Math.max(y,sheet.offsetHeight-height,0);
+    animate([{transform},{transform:'translateY('+target+'px)'}],duration);
+  };
   const close = options => {
     // Event handlers may pass a MouseEvent; only named lifecycle options matter.
     options = options && typeof options === 'object' ? options : {};
     if (phase === 'closed') return closed;
-    if(options.immediate || waiting){finish(options);return closed;}
-    if(phase==='closing' && !options.handoff)return closed;
+    if(options.forNavigation)navigationExit=true;
+    if(options.immediate){finish(options);return closed;}
+    if(phase==='closing')return closed;
     const fromSheet={transform:getComputedStyle(sheet).transform};
     const y=fromSheet.transform==='none'?0:new DOMMatrixReadOnly(fromSheet.transform).m42;
     const remaining=Math.max(0,Math.min(1,1-y/Math.max(1,sheet.offsetHeight)));
-    const duration=(options.handoff?AppMotion.fadeOut:AppMotion.duration)*remaining;
-    phase = 'closing';
-    cancelMotion();
-    delete sheet.dataset.dirty;
-    sheet.classList.add('closing'); back.classList.add('closing');
-    sheet.inert = true;
-    removeListeners();
+    phase = 'closing';app._closingSheet=ui;cancelMotion();delete sheet.dataset.dirty;
+    sheet.classList.add('closing');back.classList.add('closing');
+    sheet.inert = true;removeListeners();
     const token=motionToken;
-    const motion=animate([fromSheet,{transform:'translateY(100%)'}],duration);
-    if(motion)motion.then(()=>{if(phase==='closing' && token===motionToken)finish(options);});
+    const departures=retained.map(item=>item.close({restoreFocus:false,keepScrollLock:true}));
+    const motion=waiting?null:animate([fromSheet,{transform:'translateY(100%)'}],AppMotion.duration*remaining);
+    if(motion || departures.length)Promise.all([...departures,motion]).then(()=>{if(phase==='closing' && token===motionToken)finish(options);});
     else finish(options);
     return closed;
   };
   const requestClose = () => { if (sheet.dataset.dirty !== 'true' || confirm('Discard your unsaved changes?')) close(); };
-  const pop = () => close({ immediate: true, restoreFocus: false });
+  const pop = () => close({ restoreFocus: false });
   const markDirty = () => { if (isCurrent() && sheet.dataset.autosave !== 'true') sheet.dataset.dirty = 'true'; };
   const keydown = event => {
     if (!isCurrent()) return;
@@ -492,29 +524,33 @@ App.prototype.sheet = function (innerHTML) {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); focus(first); }
     }
   };
-  const departed=waitingFor?Promise.all([waitingFor,closed]):closed;
-  const ui = { back, sheet, close, requestClose, focus, isCurrent, closed, departed, returnFocus: previousFocus, returnFocusId: previousFocusId, returnFocusKey: previousFocusKey, returnRoute, $: selector => sheet.querySelector(selector) };
+  const ui = { back, sheet, close, requestClose, focus, isCurrent, closed, departed:closed, navigationBarrier, get departingForNavigation(){return navigationExit;}, retainForReplacement, coverWith, returnFocus: previousFocus, returnFocusId: previousFocusId, returnFocusKey: previousFocusKey, returnRoute, $: selector => sheet.querySelector(selector) };
   app._activeSheet = ui;
   sheet.addEventListener('input', markDirty);
   sheet.addEventListener('change', markDirty);
   back.addEventListener('click', requestClose);
   document.addEventListener('keydown', keydown);
   window.addEventListener('popstate', pop);
-  // Bindable immediately, but an incoming handoff waits invisibly for the
-  // outgoing sheet. One backdrop stays visible; their slides never overlap.
-  if(waiting){sheet.style.visibility='hidden';sheet.inert=true;document.body.append(sheet);}
-  else document.body.append(back,sheet);
+  sheet.style.visibility='hidden';sheet.inert=true;document.body.append(sheet);
+  // A replacement keeps exactly one backdrop throughout its slide.
+  if(retained.length)sheet.before(back);
   document.body.classList.add('no-scroll');
   const open=()=>{
     if(phase!=='opening' || app._activeSheet!==ui)return;
     waiting=false;sheet.inert=false;sheet.style.removeProperty('visibility');
     if(!back.isConnected)sheet.before(back);
     focus(queuedFocus||sheet);
-    const motion=animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],handoff?AppMotion.fadeIn:AppMotion.duration);
-    if(motion)motion.then(()=>{if(phase==='opening' && app._activeSheet===ui){phase='open';cancelMotion();}});
-    else phase='open';
+    retained.forEach(item=>item.coverWith(sheet.offsetHeight,AppMotion.duration));
+    const motion=animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}]);
+    const arrived=()=>{
+      if(phase!=='opening' || app._activeSheet!==ui)return;
+      phase='open';cancelMotion();sheet.style.removeProperty('transform');
+      const predecessors=retained;retained=[];
+      predecessors.forEach(item=>item.close({immediate:true,restoreFocus:false,keepScrollLock:true}));
+    };
+    if(motion)motion.then(arrived);else arrived();
   };
-  if(waiting)waitingFor.then(open);else open();
+  backgroundReady.then(open);
   return ui;
 };
 window.__hasUnsavedEdits = () => !!document.querySelector('.sheet[data-dirty="true"]');

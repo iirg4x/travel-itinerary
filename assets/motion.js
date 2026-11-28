@@ -1,27 +1,78 @@
 /* One motion per interaction. Native keyboard and picker animation stays native. */
 'use strict';
 const AppMotion = (() => {
- const duration=180,fadeOut=70,fadeIn=110,easing='cubic-bezier(.2,.7,.2,1)';
- const fades=new WeakMap(),reveals=new WeakMap();
+ const duration=180,easing='cubic-bezier(.2,.7,.2,1)';
+ const fades=new WeakMap(),activeFades=new Set(),reveals=new WeakMap();
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- function cancelFade(element){const state=fades.get(element);if(state){state.cancelled=true;state.animation?.cancel();fades.delete(element);}element.style.removeProperty('opacity');}
- async function fadeSwap(element,commit){
-  const opacity=Number(getComputedStyle(element).opacity)||0;
-  cancelFade(element);
-  if(reduced()||!element.animate){commit();return true;}
-  const state={cancelled:false,animation:null,committed:false,commit};fades.set(element,state);
-  try{
-   state.animation=element.animate([{opacity},{opacity:0}],{duration:fadeOut,easing,fill:'both'});
-   await state.animation.finished;
-   if(state.cancelled||!element.isConnected)return false;
-   element.style.opacity='0';state.animation.cancel();state.committed=true;commit();
-   state.animation=element.animate([{opacity:0},{opacity:1}],{duration:fadeIn,easing,fill:'both'});
-   await state.animation.finished;
-   return true;
-  }catch(error){if(!state.cancelled&&error?.name!=='AbortError')console.error(error);return false;}
-  finally{if(fades.get(element)===state){state.animation?.cancel();element.style.removeProperty('opacity');fades.delete(element);}}
+ function settle(state,keepSnapshot=false){
+  state.animation?.cancel();
+  if(!keepSnapshot)state.snapshot.remove();
+  if(fades.get(state.element)===state)fades.delete(state.element);
+  activeFades.delete(state);state.resolve();
  }
- function finishFade(element){const state=fades.get(element);if(!state)return;cancelFade(element);if(!state.committed&&element.isConnected){state.committed=true;state.commit();}}
+ function cancelFade(element){const state=fades.get(element);if(state)settle(state);}
+ function snapshot(element){
+  const rect=element.getBoundingClientRect(),copy=element.cloneNode(true);
+  const originals=[element,...element.querySelectorAll('*')],copies=[copy,...copy.querySelectorAll('*')];
+  originals.forEach((node,i)=>{
+   const clone=copies[i];
+   // Freeze the few ID-styled view details before removing IDs. Copying every
+   // computed property is expensive and changes inherited text rendering;
+   // dynamically cloned stylesheets also apply too late in mobile WebKit.
+   if(node.id==='mapEl'){
+    const style=getComputedStyle(node);
+    for(const property of ['width','height','min-height','border','border-radius','box-shadow','background','overflow','isolation','z-index'])clone.style.setProperty(property,style.getPropertyValue(property));
+   }
+   if(node.id==='editItineraryDay')clone.style.color=getComputedStyle(node).color;
+   if(node.tagName.toLowerCase()==='svg'&&['spendBack','spendPrevious'].includes(node.parentElement?.id))clone.style.transform=getComputedStyle(node).transform;
+   clone.removeAttribute('id');
+   clone.removeAttribute('autofocus');
+   if('value' in node)clone.value=node.value;
+   if('checked' in node)clone.checked=node.checked;
+  });
+  Object.assign(copy.style,{position:'absolute',top:rect.top+'px',left:rect.left+'px',width:rect.width+'px',height:rect.height+'px',maxWidth:'none',margin:'0',opacity:'1',animation:'none',transition:'none'});
+  const layer=document.createElement('div');layer.className='motion-snapshot';layer.inert=true;layer.setAttribute('aria-hidden','true');
+  Object.assign(layer.style,{position:'fixed',inset:'0',zIndex:'40',overflow:'hidden',pointerEvents:'none',background:'var(--bg)',contain:'strict'});
+  layer.append(copy);document.body.append(layer);
+  originals.forEach((node,i)=>{if(node.scrollTop)copies[i].scrollTop=node.scrollTop;if(node.scrollLeft)copies[i].scrollLeft=node.scrollLeft;});
+  return layer;
+ }
+ function pruneSnapshots(layer,opacity=1){
+  for(const child of layer.children){
+   if(!child.classList.contains('motion-snapshot'))continue;
+   const visible=opacity*Number(child.style.opacity||1);
+   if(visible<.025)child.remove();else pruneSnapshots(child,visible);
+  }
+ }
+ function fadeSwap(element,commit){
+  if(reduced()||!element.animate){
+   [...activeFades].filter(s=>s.element===element||element.contains(s.element)||s.element.contains(element)).forEach(s=>settle(s));
+   commit();return Promise.resolve(true);
+  }
+  const layer=snapshot(element);
+  // Rapid reversals start with the exact currently painted composite. Freeze
+  // and retain the old fading layer above the newly captured mounted screen.
+  [...activeFades].filter(s=>s.element===element||element.contains(s.element)||s.element.contains(element)).forEach(state=>{
+   const opacity=getComputedStyle(state.snapshot).opacity;
+   state.snapshot.style.opacity=opacity;settle(state,true);layer.append(state.snapshot);
+  });
+  pruneSnapshots(layer);
+  let resolve;const done=new Promise(r=>{resolve=r;});
+  const state={element,snapshot:layer,animation:null,done,resolve};fades.set(element,state);activeFades.add(state);
+  try{
+   // Incoming content stays fully painted underneath the opaque outgoing copy.
+   // Fading that copy reveals it continuously: no all-transparent midpoint.
+   commit();
+   state.animation=layer.animate([{opacity:1},{opacity:0}],{duration,easing,fill:'both'});
+   state.animation.finished.catch(()=>{}).then(()=>{if(fades.get(element)===state)settle(state);});
+  }catch(error){settle(state);throw error;}
+  return done.then(()=>true);
+ }
+ async function whenFadeEnds(element){
+  let pending;
+  while((pending=[...activeFades].filter(s=>s.element===element||element?.contains(s.element)||s.element.contains(element))).length)await Promise.all(pending.map(s=>s.done));
+ }
+ function finishFade(element){cancelFade(element);}
  function reveal(element,open){
   const from=element.hidden?0:element.getBoundingClientRect().height,previous=reveals.get(element);
   previous?.cancel();element.hidden=false;element.inert=!open;element.style.height='auto';
@@ -30,5 +81,5 @@ const AppMotion = (() => {
   const animation=element.animate([{height:from+'px'},{height:to+'px'}],{duration,easing});reveals.set(element,animation);
   animation.finished.catch(()=>{}).then(()=>{if(reveals.get(element)!==animation)return;reveals.delete(element);element.hidden=!open;element.style.removeProperty('height');element.style.removeProperty('overflow');});
  }
- return Object.freeze({duration,fadeOut,fadeIn,easing,reduced,fadeSwap,cancelFade,finishFade,reveal,isFading:element=>fades.has(element)});
+ return Object.freeze({duration,easing,reduced,fadeSwap,cancelFade,finishFade,whenFadeEnds,reveal,isFading:element=>fades.has(element)});
 })();
