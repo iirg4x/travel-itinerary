@@ -39,6 +39,22 @@ Do not fabricate reservations, hotel confirmations, prices, or verified opening 
 
 Use natural, concise labels rather than generic activity categories. Keep transport and accommodation stops clear, and place the final overnight stop at the end of the day when it belongs in the plan.
 
+## Areas, subareas and places
+
+Keep `days[].timeline` as one chronological list. A stop may include optional `area` and `subarea` strings to make its place in the day clear:
+
+```json
+{ "time": "11:00", "label": "East garden gate", "area": "Bellora gardens", "subarea": "East garden", "placeQuery": "Bellora gardens east gate" }
+```
+
+The app displays **Day → main area → optional named subarea → places**. Adjacent stops with the same area share one heading; adjacent stops with the same subarea share a subordinate heading. A return to an earlier area appears again at its original point in the day. Never reorder stops to collect places under an area.
+
+Use only areas and subareas established by the source itinerary or the traveller. Omit unknown group fields. Existing files without these fields remain readable as a compact ordered list; the app does not guess geography from a place name, a map query or coordinates. Do not repeat the POI label as its area or subarea, or add a redundant subarea for every individual stop.
+
+An optional `directionsUrl` may hold a verified absolute `http` or `https` map/directions link. It takes precedence over the legacy `mapUrl` alias, `placeQuery` and coordinates when opening Directions. A link alone does not make a stop appear on the map: provide trustworthy numeric `lat` and `lon` when known, and omit them otherwise. The map keeps the original stop numbers and lists places without coordinates separately.
+
+These additions are optional extensions of the existing JSON shape, not a replacement schema. Preserve existing IDs, `_visitId`, notes, bookings, route links, coordinates and unknown fields when editing a user's exported file. Do not generate completion IDs or copy local progress into a new itinerary.
+
 ## When to use `stopInfo` — and when NOT to
 
 Use practical fields sparingly. A casual meal, open public viewpoint, or routine hotel arrival usually does not need a block of opening hours, fees, duration, parking, and tips.

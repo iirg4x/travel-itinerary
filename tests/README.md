@@ -6,6 +6,9 @@ From the repository root:
 
 ```bash
 node tests/data-compatibility.cjs
+node tests/itinerary-model.cjs
+node tests/map-view.cjs
+node tests/trip-editor.cjs
 node tests/spending-model.cjs
 node tests/spending-breakdown.cjs
 node tests/pwa-model-tests.cjs
@@ -15,6 +18,9 @@ Each script resolves the repository relative to its own location, so it also wor
 
 | Script | Coverage |
 | --- | --- |
+| `itinerary-model.cjs` | Contiguous area/subarea grouping, unchanged stop occurrences, duplicate subtitle suppression, trusted coordinate/directions validation and legacy fallback |
+| `map-view.cjs` | Ordered mapped/unmapped occurrences, valid coordinates, safe links, deep links and stale async map mounts |
+| `trip-editor.cjs` | Add/edit/reorder/move, metadata and visit preservation, exact day dates, atomic storage failures and export/backup round trips |
 | `data-compatibility.cjs` | Existing storage, trip-only export, full backup/restore, import validation, stable IDs, stop metadata, day/checklist changes, routing, FX states and storage failures |
 | `spending-model.cjs` | Original amounts and AED totals, saved-rate labels, date grouping, missing conversions, record immutability and escaped expense notes |
 | `spending-breakdown.cjs` | Exact minor-unit totals, category shares, currency precision, missing rates, negative/zero totals, trip/month periods, search/filter boundaries and immutable records |

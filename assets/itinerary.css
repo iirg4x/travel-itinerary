@@ -1,0 +1,55 @@
+/* Day → area → optional subarea → ordered places. Hierarchy comes from
+   headings and indentation, not nested cards or repeated container outlines. */
+.day-caption {align-items:center;gap:8px 12px;}
+.day-caption>div:first-child {flex:1;min-width:0;}
+.day-caption h2 {font-size:var(--text-subheading);}
+.day-caption>div>span {display:block;margin-top:3px;font-size:var(--text-help);}
+.day-view-controls {display:flex;align-items:center;gap:4px;flex-shrink:0;}
+.day-map-link {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px;color:var(--accent);font-size:var(--text-small);font-weight:600;border-radius:8px;}
+.day-map-link svg {width:19px;height:19px;}
+.companion-timeline.itinerary-groups {padding:0;}
+.itinerary-area {margin-top:20px;min-width:0;}
+.itinerary-area:first-child {margin-top:8px;}
+.itinerary-area-title {font-size:var(--text-subheading);font-weight:650;line-height:1.35;letter-spacing:-.15px;margin:0 0 8px;overflow-wrap:anywhere;}
+.itinerary-subarea {min-width:0;}
+.itinerary-subarea+.itinerary-subarea {margin-top:12px;}
+.itinerary-subarea-title {font-size:var(--text-small);font-weight:600;line-height:1.4;color:var(--text-muted);margin:0 0 4px 14px;overflow-wrap:anywhere;}
+.itinerary-pois {padding-left:14px;}
+.itinerary-groups .companion-stop {grid-template-columns:3rem minmax(0,1fr) 44px;grid-template-areas:"time title visit" "time place visit" ". info info" ". actions actions";column-gap:8px;padding:8px 0;min-height:60px;margin:0;border:0;border-radius:0;background:transparent;--rail-y:30px;}
+.itinerary-groups .companion-stop:before {left:-10px;top:0;bottom:0;background:var(--border);opacity:1;width:1px;}
+.itinerary-groups .companion-stop:first-child:before {top:var(--rail-y);}
+.itinerary-groups .companion-stop:last-child:before {bottom:calc(100% - var(--rail-y));}
+.itinerary-groups .rail-dot {left:-13px;top:calc(var(--rail-y) - 4px);width:7px;height:7px;border-width:1px;}
+.itinerary-groups .stop-time {font-size:var(--text-small);line-height:1.4;border:0;padding:4px 0 0;min-height:0;}
+.itinerary-groups .stop-time>span {font-size:var(--text-help);margin-top:2px;}
+.itinerary-groups .stop-title {font-size:var(--text-body);line-height:1.35;letter-spacing:0;font-weight:550;min-height:44px;display:flex;align-items:center;padding:0;margin:0;}
+.itinerary-groups .stop-location {border:0;padding:0;margin:0 0 4px;font-size:var(--text-help);line-height:1.4;}
+.itinerary-groups .visit-toggle {margin:0;}
+.itinerary-groups .visit-circle {width:22px;height:22px;}
+.itinerary-groups .visit-circle .ic {width:18px;height:18px;}
+.itinerary-groups .next-stop .stop-title {font-weight:650;}
+.itinerary-groups .next-info {font-size:var(--text-small);margin:0;line-height:1.45;}
+.itinerary-groups .next-info p+p {margin-top:3px;}
+.itinerary-groups .stop-actions {margin:0;gap:2px 10px;}
+.itinerary-groups .direction-btn,.itinerary-groups .details-btn {font-size:var(--text-small);padding-inline:0;gap:5px;}
+.itinerary-groups .direction-btn .ic {width:17px;height:17px;}
+@media(min-width:700px){
+ .itinerary-groups .companion-stop {grid-template-columns:4.5rem minmax(0,1fr) 44px;column-gap:14px;}
+ .itinerary-area-title {font-size:var(--text-heading);}
+}
+@media(max-width:359px){
+ .day-caption {align-items:flex-start;}
+ .day-caption h2 {font-size:var(--text-body);}
+ .itinerary-groups .companion-stop {grid-template-columns:2.75rem minmax(0,1fr) 44px;column-gap:6px;}
+}
+/* Let user text enlargement change the layout rather than squeeze titles into
+   the remaining sliver beside fixed controls. Font-relative container queries
+   apply at large text while the ordinary phone timeline stays compact. */
+.day-caption>div:first-child {flex:1 1 7rem;min-width:min(100%,7rem);}
+.itinerary-groups {container-type:inline-size;container-name:itinerary;}
+@container itinerary (max-width:14em){
+ .itinerary-groups .companion-stop {grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"time visit" "title visit" "place place" "info info" "actions actions";column-gap:8px;}
+ .itinerary-groups .stop-time {display:flex;gap:8px;padding:0;flex-wrap:wrap;}
+ .itinerary-groups .stop-time>span {margin:0;align-self:center;}
+ .itinerary-groups .stop-title {padding-block:4px;}
+}
