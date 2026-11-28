@@ -108,7 +108,7 @@
     padding: 18px 16px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 28px);
     min-height: 60vh;
   }
-  /* Content is readable immediately; only sheets animate between states. */
+  /* Content remains readable immediately; tab fades are owned by the router. */
   .stagger > * { opacity:1; animation:none; }
 
   @media (prefers-reduced-motion: reduce) {
@@ -139,7 +139,7 @@
     content:''; position: absolute; top: 0; width: 22px; height: 3px; border-radius: 3px;
     background: var(--red); animation: tabPop .3s var(--ease) both;
   }
-  @keyframes tabPop { from { transform: scaleX(0); opacity:0 } to { transform: none; opacity:1 } }
+  @keyframes tabPop { from { opacity:0 } to { opacity:1 } }
 
   /* ─── Generic UI ─── */
   .eyebrow { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
@@ -161,7 +161,7 @@
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     padding: 11px 18px; border-radius: var(--r-sm); font-size: 14px; font-weight: 500;
-    background: var(--navy); color: #fff; transition: transform .15s, opacity .15s, box-shadow .15s;
+    background: var(--navy); color: #fff; transition: transform .15s;
   }
   [data-theme="dark"] .btn { color: var(--navy-text); background: color-mix(in srgb, var(--gold) 26%, var(--card)); }
   .btn:active { transform: scale(.97); }
@@ -214,12 +214,12 @@
     transition: stroke-dasharray 1s var(--ease); }
   .donut-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
   .donut-center span { font-family:var(--font-ui); font-size: 24px; font-weight: 700; color: var(--navy-text); letter-spacing: -.01em; }
-  .donut-badge { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px; animation: badgePop .5s var(--ease) both; }
+  .donut-badge { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px; animation: badgePop .14s ease-out both; }
   .donut-badge .db-ic { width: 38px; height: 38px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); box-shadow: 0 6px 16px rgba(20, 28, 50, .16); display: flex; align-items: center; justify-content: center; color: var(--seg, var(--navy-text)); }
   .donut-badge .db-ic svg { width: 19px; height: 19px; }
   .donut-badge .db-lbl { font-size: 10.5px; font-weight: 600; color: var(--text-muted); white-space: nowrap; letter-spacing: -.01em; }
   .donut-badge .db-lbl b { font-weight: 600; opacity: .7; margin-right: 1px; }
-  @keyframes badgePop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); } 60% { opacity: 1; } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+  @keyframes badgePop { from { opacity:0; } to { opacity:1; } }
   @media (prefers-reduced-motion: reduce) { .donut-badge { animation: none; } .donut .d-seg { transition: none; } }
 
   /* section heading */
@@ -463,10 +463,10 @@
   .cat-pick button:active { transform: scale(.9); }
 
   /* In-app print/PDF report overlay (keeps a Back button so users aren't stranded) */
-  .pdf-overlay { position: fixed; inset: 0; z-index: 120; background: #fff; color: #1a2230; display: flex; flex-direction: column; animation: pdfIn .38s var(--ease) both; }
-  .pdf-overlay.closing { animation: pdfOut .32s var(--ease) forwards; }
-  @keyframes pdfIn { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
-  @keyframes pdfOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(100%); } }
+  .pdf-overlay { position: fixed; inset: 0; z-index: 120; background: #fff; color: #1a2230; display: flex; flex-direction: column; animation: pdfIn .18s var(--ease) both; }
+  .pdf-overlay.closing { animation: pdfOut .18s var(--ease) forwards; }
+  @keyframes pdfIn { from { transform: translateY(100%); } to { transform: none; } }
+  @keyframes pdfOut { from { transform: none; } to { transform: translateY(100%); } }
   .pdf-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; border-bottom: 1px solid #e3e7ee; background: #fff; }
   .pdf-bar .appbar-btn { width: 38px; height: 38px; border-radius: 11px; background: #f1f3f7; color: #1a2230; font-size: 22px; line-height: 1; display: grid; place-items: center; flex: none; }
   .pdf-bar .pdf-title { flex: 1; font-weight: 600; font-size: 15px; color: #162032; }
@@ -492,9 +492,9 @@
   }
 
   /* toast */
-  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 22px); z-index: 100; background: var(--navy); color: #fff; padding: 11px 18px; border-radius: 999px; font-size: 13px; box-shadow: var(--shadow-pop); animation: toastIn .3s var(--ease) both; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 22px); z-index: 100; background: var(--navy); color: #fff; padding: 11px 18px; border-radius: 999px; font-size: 13px; box-shadow: var(--shadow-pop); animation: toastIn .14s ease-out both; }
   [data-theme="dark"] .toast { background: var(--card); border: 1px solid var(--border); color: var(--text); }
-  @keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(12px); } to { opacity: 1; transform: translateX(-50%); } }
+  @keyframes toastIn { from { opacity: 0; } to { opacity: 1; } }
 
   /* update banner */
   .update-banner { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 14px); z-index: 95; max-width: var(--maxw); margin: 0 auto; background: var(--navy); color: #fff; border-radius: 14px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow-pop); animation: sheetUp .3s var(--ease) both; }

@@ -53,7 +53,7 @@ class CompanionSpendingView extends View {
     this.title = 'Spending'; this.tab = 'spend'; this.companion = true; this.showBack = false;
     // View preferences are ephemeral; expense/backup schemas remain unchanged.
     app._spendingStates = app._spendingStates || new Map();
-    if (!app._spendingStates.has(params.id)) app._spendingStates.set(params.id, {panel:'overview', period:'all', selected:null, activityPeriod:'all', category:'all', search:'', filters:false});
+    if (!app._spendingStates.has(params.id)) app._spendingStates.set(params.id, {panel:'overview', period:'all', activityPeriod:'all', category:'all', search:'', filters:false});
     this.state = app._spendingStates.get(params.id);
   }
   build() { const el = super.build(); el.classList.add('companion-view', 'spending-view'); return el; }
@@ -75,7 +75,6 @@ class CompanionSpendingView extends View {
     const t = this.trip, s = this.state, periods = SpendingModel.periods(t, records);
     if (!periods.some(p => p.value === s.period)) s.period = 'all';
     const expenses = SpendingModel.inPeriod(records, s.period), summary = spendingSummary(this.app,t,expenses);
-    if (!summary.segments.some(c => c.key === s.selected)) s.selected = null;
     const index = periods.findIndex(p => p.value === s.period);
     const prev = index > 0 && index < periods.length - 1, next = index > 1;
     const hasForeign = expenses.some(e => e.cur !== t.homeCurrency);
@@ -83,17 +82,15 @@ class CompanionSpendingView extends View {
     const amountOnly = amount => spendingMoney(amount,t.homeCurrency).slice(t.homeCurrency.length + 1);
     const display = summary.convertedCount ? amountOnly(summary.total) : expenses.length ? '—' : amountOnly(0);
     const ring = summary.ringMode === 'segments' ? summary.segments.map(segment => {
-      const circumference=2*Math.PI*106, roundedGap=(15/2+1.25)/circumference;
+      const circumference=2*Math.PI*106, roundedGap=(12/2+1.25)/circumference;
       const rounded=segment.share>roundedGap*2+.002;
       const gap=summary.segments.length===1?0:rounded?roundedGap:Math.min(1.25/circumference,segment.share*.15);
-      const selected = s.selected === segment.key;
-      return `<path data-ring-category="${esc(segment.key)}" d="${spendingArc(segment.start + gap, segment.end - gap)}" fill="none" stroke="${spendingColor(segment.key)}" stroke-width="${selected ? 15 : 12}" stroke-linecap="${rounded ? 'round' : 'butt'}" opacity="${s.selected && !selected ? .24 : 1}"/>`;
+      return `<path data-ring-category="${esc(segment.key)}" d="${spendingArc(segment.start + gap, segment.end - gap)}" fill="none" stroke="${spendingColor(segment.key)}" stroke-width="12" stroke-linecap="${rounded ? 'round' : 'butt'}"/>`;
     }).join('') : '';
     const originals = Object.entries(summary.originalTotals).filter(([currency]) => currency !== t.homeCurrency);
     const categories = summary.categoryRows.map(category => {
-      const canSelect = summary.ringMode === 'segments' && category.total > 0;
       const missing = Object.entries(category.unknownOriginalTotals).map(([currency, amount]) => spendingMoney(amount,currency)).join(' + ');
-      return `<li><button type="button" class="spend-category" data-category="${esc(category.key)}" style="--category-color:${spendingColor(category.key)}" ${canSelect ? `aria-pressed="${s.selected === category.key}"` : 'disabled'} aria-label="${esc(category.label)}, ${esc(spendingMoney(category.total,t.homeCurrency))}${missing ? ', plus ' + esc(missing) + ' without exchange rate' : ''}"><span class="spend-category-dot" aria-hidden="true"></span><span class="spend-category-name">${esc(category.label)}${missing ? `<small>${esc(missing)} · no rate</small>` : ''}</span><span class="spend-category-share">${esc(category.percentage || '')}</span><span class="spend-category-amount">${category.convertedCount ? esc(spendingMoney(category.total,t.homeCurrency)) : '—'}</span></button></li>`;
+      return `<li><button type="button" class="spend-category" data-category="${esc(category.key)}" style="--category-color:${spendingColor(category.key)}" aria-label="Show ${esc(category.label)} expenses, ${esc(spendingMoney(category.total,t.homeCurrency))}${missing ? ', plus ' + esc(missing) + ' without exchange rate' : ''}"><span class="spend-category-dot" aria-hidden="true"></span><span class="spend-category-name">${esc(category.label)}${missing ? `<small>${esc(missing)} · no rate</small>` : ''}</span><span class="spend-category-share">${esc(category.percentage || '')}</span><span class="spend-category-amount">${category.convertedCount ? esc(spendingMoney(category.total,t.homeCurrency)) : '—'}</span></button></li>`;
     }).join('');
     return `<header class="spend-period"><div class="spend-period-arrows"><button type="button" id="spendPrevious" class="spend-icon-button" aria-label="Previous month" ${prev ? '' : 'disabled'}>${cIcon('chevron')}</button><button type="button" id="spendNext" class="spend-icon-button" aria-label="Next month" ${next ? '' : 'disabled'}>${cIcon('chevron')}</button></div><label class="spend-period-select"><span class="spend-period-value" aria-hidden="true"><span>${esc(periods[index].label)}</span>${cIcon('down')}</span><select id="spendPeriod" aria-label="Spending period">${periods.map(p => `<option value="${esc(p.value)}" ${p.value === s.period ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label><div class="spend-period-actions">${this.actions()}</div></header>
       ${s.period === 'all' ? `<p class="spend-trip-range">${esc(spendingRange(t))}</p>` : ''}
@@ -145,20 +142,20 @@ class CompanionSpendingView extends View {
     this.el.addEventListener('click', event => {
       const button = event.target.closest('button'); if (!button || button.disabled) return;
       if (button.dataset.expenseId != null) { const expense = this.records().find(e => String(e.id) === button.dataset.expenseId); if (expense) this.app.openExpenseSheet(this.trip,refresh,expense); return; }
-      if (button.dataset.category != null) { this.state.selected = this.state.selected === button.dataset.category ? null : button.dataset.category; this.rerender(); return; }
+      if (button.dataset.category != null) { const s=this.state; s.overviewScroll=window.scrollY; s.overviewCategory=button.dataset.category; s.panel='activity'; s.activityPeriod=s.period; s.category=button.dataset.category; s.search=''; s.filters=true; this.rerender(true); this.el.querySelector('#spendBack').focus({preventScroll:true}); return; }
       const s = this.state;
       if (button.id === 'addExpBtn') this.app.openExpenseSheet(this.trip,refresh);
-      else if (button.id === 'spendSeeAll') { s.overviewScroll=window.scrollY; s.panel='activity'; s.activityPeriod='all'; s.category='all'; s.search=''; s.filters=false; this.rerender(true); this.el.querySelector('#spendBack').focus({preventScroll:true}); }
-      else if (button.id === 'spendBack') { s.panel='overview'; this.rerender(); window.scrollTo(0,s.overviewScroll||0); const target=this.el.querySelector('#spendSeeAll'); target.focus({preventScroll:true}); const rect=target.getBoundingClientRect(); if(rect.top<0||rect.bottom>innerHeight-document.querySelector('#tabbar').getBoundingClientRect().height)target.scrollIntoView({block:'center',behavior:'auto'}); }
+      else if (button.id === 'spendSeeAll') { s.overviewScroll=window.scrollY; s.overviewCategory=null; s.panel='activity'; s.activityPeriod='all'; s.category='all'; s.search=''; s.filters=false; this.rerender(true); this.el.querySelector('#spendBack').focus({preventScroll:true}); }
+      else if (button.id === 'spendBack') { s.panel='overview'; this.rerender(); window.scrollTo(0,s.overviewScroll||0); const target=s.overviewCategory ? [...this.el.querySelectorAll('[data-category]')].find(el=>el.dataset.category===s.overviewCategory) || this.el.querySelector('#spendSeeAll') : this.el.querySelector('#spendSeeAll'); target.focus({preventScroll:true}); const rect=target.getBoundingClientRect(); if(rect.top<0||rect.bottom>innerHeight-document.querySelector('#tabbar').getBoundingClientRect().height)target.scrollIntoView({block:'center',behavior:'auto'}); }
       else if (button.id === 'spendFilters') { s.filters=!s.filters; this.rerender(); }
       else if (button.id === 'spendClear') { s.search=''; s.category='all'; s.activityPeriod='all'; this.rerender(); }
-      else if (button.id === 'spendPrevious' || button.id === 'spendNext') { const periods=SpendingModel.periods(this.trip,this.records()), i=periods.findIndex(p=>p.value===s.period), n=i+(button.id==='spendPrevious'?1:-1); if(n>0&&n<periods.length){s.period=periods[n].value;s.selected=null;this.rerender();} }
-      else if (button.id === 'spendMenu') { const ui=this.app.sheet(`<div class="spend-options-header"><h2>Spending options</h2><button type="button" id="spendMenuClose" class="spend-icon-button" aria-label="Close spending options">${cIcon('close')}</button></div><div class="menu-list"><button type="button" id="spendPDF">${cIcon('document')} Export spending report</button></div>`);ui.$('#spendPDF').onclick=()=>{ui.close();this.app.exportSpendPDF(this.trip);};ui.$('#spendMenuClose').onclick=ui.close; }
+      else if (button.id === 'spendPrevious' || button.id === 'spendNext') { const periods=SpendingModel.periods(this.trip,this.records()), i=periods.findIndex(p=>p.value===s.period), n=i+(button.id==='spendPrevious'?1:-1); if(n>0&&n<periods.length){s.period=periods[n].value;this.rerender();} }
+      else if (button.id === 'spendMenu') { const ui=this.app.sheet(`<div class="spend-options-header"><h2>Spending options</h2><button type="button" id="spendMenuClose" class="spend-icon-button" aria-label="Close spending options">${cIcon('close')}</button></div><div class="menu-list"><button type="button" id="spendConverter"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/></svg> Currency converter</button><button type="button" id="spendPDF">${cIcon('document')} Export spending report</button></div>`);ui.$('#spendConverter').onclick=()=>{ui.close();this.app.openCurrencyConverter(this.trip,this.trip.homeCurrency);};ui.$('#spendPDF').onclick=()=>{ui.close();this.app.exportSpendPDF(this.trip);};ui.$('#spendMenuClose').onclick=ui.close; }
     });
     this.el.addEventListener('input', event => { if(event.target.id==='spendSearch'){this.state.search=event.target.value;this.updateActivityList();} });
     this.el.addEventListener('change', event => {
       const id=event.target.id, value=event.target.value, s=this.state;
-      if(id==='spendPeriod'){s.period=value;s.selected=null;this.rerender();}
+      if(id==='spendPeriod'){s.period=value;this.rerender();}
       else if(id==='spendCategoryFilter'){s.category=value;this.rerender();}
       else if(id==='spendDateFilter'){s.activityPeriod=value;this.rerender();}
       else if(id==='spendHomeCurrency'){

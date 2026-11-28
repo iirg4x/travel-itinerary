@@ -356,6 +356,8 @@ App.prototype.refreshDayRoute = function (day, previousTimeline) {
 /* One sheet owns focus and motion at a time, including during replacement. */
 App.prototype.sheet = function (innerHTML) {
   const app = this;
+  // A quickly opened sheet should not slide over a still-fading tab.
+  if (app.router && app.router._tabAnimation) { app.router._tabAnimation.cancel(); app.router._tabAnimation = null; }
   const previous = app._activeSheet;
   const pending = app._pendingSheetFocus;
   const handoff = previous || (pending && pending.returnRoute === location.hash ? pending : null);
@@ -366,7 +368,6 @@ App.prototype.sheet = function (innerHTML) {
   const focusToken = {};
   app._sheetFocusToken = focusToken;
   app._pendingSheetFocus = null;
-  const backdropOpacity = previous && previous.back.isConnected ? getComputedStyle(previous.back).opacity : '0';
   if (previous) previous.close({ immediate: true, restoreFocus: false, keepScrollLock: true });
 
   const back = h('<div class="sheet-backdrop"></div>');
@@ -392,10 +393,11 @@ App.prototype.sheet = function (innerHTML) {
     return true;
   };
   const cancelMotion = () => { animations.forEach(animation => animation.cancel()); animations = []; };
-  const animate = (sheetFrames, backdropFrames) => {
+  const animate = sheetFrames => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof sheet.animate !== 'function') return null;
     const timing = { duration: 180, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both' };
-    animations = [sheet.animate(sheetFrames, timing), back.animate(backdropFrames, timing)];
+    // The backdrop stays still throughout a sheet slide.
+    animations = [sheet.animate(sheetFrames, timing)];
     return Promise.all(animations.map(animation => animation.finished.catch(() => {})));
   };
   const removeListeners = () => {
@@ -415,7 +417,7 @@ App.prototype.sheet = function (innerHTML) {
     back.remove(); sheet.remove();
     if (app._activeSheet === ui) {
       app._activeSheet = null;
-      if (!options.keepScrollLock) document.body.classList.remove('no-scroll');
+      if (!options.keepScrollLock && !document.querySelector('.pdf-overlay')) document.body.classList.remove('no-scroll');
       if (options.restoreFocus !== false && mayRestoreFocus) {
         // Callers may synchronously refresh the current view after close().
         // Resolve its replacement control before the next paint, even when
@@ -446,16 +448,14 @@ App.prototype.sheet = function (innerHTML) {
     if (phase === 'closed') return closed;
     if (options.immediate) { finish(options); return closed; }
     if (phase === 'closing') return closed;
-    const sheetStyle = getComputedStyle(sheet), backStyle = getComputedStyle(back);
-    const fromSheet = { opacity: sheetStyle.opacity, transform: sheetStyle.transform };
-    const fromBackdrop = { opacity: backStyle.opacity };
+    const fromSheet = { transform: getComputedStyle(sheet).transform };
     phase = 'closing';
     cancelMotion();
     delete sheet.dataset.dirty;
     sheet.classList.add('closing'); back.classList.add('closing');
     sheet.inert = true;
     removeListeners();
-    const motion = animate([fromSheet, { opacity: 0, transform: 'translateY(24px)' }], [fromBackdrop, { opacity: 0 }]);
+    const motion = animate([fromSheet, { transform: 'translateY(100%)' }]);
     if (motion) motion.then(() => { if (phase === 'closing') finish(options); });
     else finish(options);
     return closed;
@@ -484,9 +484,8 @@ App.prototype.sheet = function (innerHTML) {
   document.body.append(back, sheet);
   document.body.classList.add('no-scroll');
   focus();
-  // A menu-to-editor handoff is one continuous sheet surface. Fading a
-  // replacement from zero would briefly expose the page between the two.
-  const motion = handoff ? null : animate([{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'translateY(0)' }], [{ opacity: backdropOpacity }, { opacity: 1 }]);
+  // Menu-to-editor handoffs stay on one surface; other sheets slide only.
+  const motion = handoff ? null : animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }]);
   if (motion) motion.then(() => { if (phase === 'opening' && app._activeSheet === ui) { phase = 'open'; cancelMotion(); } });
   else phase = 'open';
   return ui;

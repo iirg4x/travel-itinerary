@@ -208,6 +208,12 @@ const companionOriginalThemeIcon=App.prototype._syncThemeIcon;
 App.prototype._syncThemeIcon=function(){companionOriginalThemeIcon.call(this);companionThemeColor();};
 function companionThemeColor(){const m=document.querySelector('#themeColorMeta');if(m)m.content=document.documentElement.dataset.theme==='dark'?'#09090b':'#f5f5f7';}
 companionThemeColor();
+// Text inputs match :focus-visible after touch too. Navigation focus is explicit.
+document.documentElement.dataset.inputModality='pointer';
+document.addEventListener('pointerdown',()=>{document.documentElement.dataset.inputModality='pointer';},true);
+document.addEventListener('keydown',event=>{
+ if(['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter',' '].includes(event.key)) document.documentElement.dataset.inputModality='keyboard';
+},true);
 let companionKeyboardOpen=false;
 function companionViewport(){
  const v=window.visualViewport;
@@ -226,6 +232,7 @@ function companionViewport(){
  style.setProperty('--visual-viewport-height',h+'px');
  style.setProperty('--keyboard-inset',inset+'px');
  style.setProperty('--sheet-safe-bottom',companionKeyboardOpen?'0px':'env(safe-area-inset-bottom)');
+ document.documentElement.dataset.keyboardOpen=String(companionKeyboardOpen);
 }
 if(window.visualViewport){visualViewport.addEventListener('resize',companionViewport);visualViewport.addEventListener('scroll',companionViewport);}
 window.addEventListener('resize',companionViewport);

@@ -84,7 +84,7 @@ const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtMoney(n,cur){ if(n==null||isNaN(n)) return '—'; const dp = (n>=1000||Number.isInteger(n))?0:2; return (cur?cur+' ':'')+Number(n).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:2}); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
-function toast(msg){ const t=h('<div class="toast"></div>'); t.textContent=msg; document.body.appendChild(t); setTimeout(()=>{ t.style.opacity='0'; t.style.transition='opacity .25s'; setTimeout(()=>t.remove(),250); },1700); }
+function toast(msg){ const t=h('<div class="toast"></div>'); t.textContent=msg; document.body.appendChild(t); setTimeout(()=>{ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){t.remove();return;} t.style.animation='none'; t.style.transition='opacity .14s'; t.style.opacity='0'; setTimeout(()=>t.remove(),140); },1700); }
 
 /* ─── Storage: safe localStorage wrapper ─── */
 class Storage {
@@ -98,11 +98,19 @@ class Storage {
 class FX {
   constructor(){
     this.rates = Object.assign({}, FX_FALLBACK);
+    this.rateSources = Object.fromEntries(Object.keys(FX_FALLBACK).map(code=>[code,'fallback']));
     this.live = false; this.status = 'fallback'; this.fetchedAt = null;
     const c = Storage.getJSON('fx_cache', null);
     if(c && c.rates && typeof c.rates==='object' && !Array.isArray(c.rates)){
       const valid = Object.fromEntries(Object.entries(c.rates).filter(([key,value])=>CURRENCIES.includes(key) && Number.isFinite(value) && value>0));
-      if(Object.keys(valid).length){ Object.assign(this.rates, valid); this.rates.CHF=1; this.fetchedAt=c.at; this.status='saved'; }
+      if(Object.keys(valid).length){
+        Object.assign(this.rates, valid);
+        // Older caches have no per-currency provenance: they are saved
+        // estimates. New caches retain which entries are built-in estimates.
+        const estimated = new Set(Array.isArray(c.estimatedRates) ? c.estimatedRates : []);
+        Object.keys(valid).forEach(code=>{ this.rateSources[code]=estimated.has(code)?'fallback':'saved'; });
+        this.rates.CHF=1; this.fetchedAt=c.at; this.status='saved';
+      }
     }
     window.__fxRate = this.rates.AED || 4.67;
   }
@@ -116,10 +124,13 @@ class FX {
         CURRENCIES.forEach(c => { if(Number.isFinite(d.rates[c]) && d.rates[c]>0) out[c] = d.rates[c]; });
         out.CHF=1;
         if(Object.keys(out).length<2) return false;
+        Object.keys(this.rateSources).forEach(code=>{ if(this.rateSources[code]==='live') this.rateSources[code]='saved'; });
         Object.assign(this.rates, out);
+        Object.keys(out).forEach(code=>{ this.rateSources[code]='live'; });
         this.live = true; this.status = 'live'; this.fetchedAt = Date.now();
         window.__fxRate = this.rates.AED || 4.67;
-        Storage.setJSON('fx_cache', { rates:this.rates, at:this.fetchedAt });
+        const estimatedRates=Object.keys(this.rateSources).filter(code=>this.rateSources[code]==='fallback');
+        Storage.setJSON('fx_cache', { rates:this.rates, at:this.fetchedAt, estimatedRates });
         return true;
       }
     } catch(e){}
@@ -359,6 +370,10 @@ class Router {
     if(this._renderPath && this._renderPath !== path && this.app._activeSheet){
       this.app._activeSheet.close({ immediate:true, restoreFocus:false });
     }
+    const tabChange = this.current && this.current.companion && view.companion
+      && ['trip','spend'].includes(this.current.tab) && ['trip','spend'].includes(view.tab)
+      && this.current.tab !== view.tab && !(opts && opts.instant);
+    if(this._tabAnimation){ this._tabAnimation.cancel(); this._tabAnimation=null; }
     if(this.current && this.current.unmount) try{ this.current.unmount(); }catch(e){}
     const node = view.build();
     const outlet = document.getElementById('outlet');
@@ -373,6 +388,13 @@ class Router {
     }
     // Exactly one restoration, after layout/mount and before the next paint.
     window.scrollTo({ top:target, left:0, behavior:'instant' });
+    // The selected tab updates immediately. Only its new content fades;
+    // day switches and in-place updates remain immediate. No outgoing copies.
+    if(tabChange && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof node.animate==='function'){
+      const motion=node.animate([{opacity:.55},{opacity:1}],{duration:120,easing:'ease-out'});
+      this._tabAnimation=motion;
+      motion.finished.catch(()=>{}).then(()=>{if(this._tabAnimation===motion)this._tabAnimation=null;});
+    }
   }
 }
 /* ════════════ Views ════════════ */
@@ -1232,11 +1254,12 @@ class App {
     const cleanup=()=>{
       if(closed) return; closed=true;
       window.removeEventListener('popstate', onPop);
-      // Slide the report back down before removing it, mirroring the open animation.
-      overlay.classList.add('closing');
+      // Continue from the visible position if Back interrupts its entrance.
+      const from=getComputedStyle(overlay).transform;
+      overlay.style.animation='none';
       const done=()=>{ overlay.remove(); if(!document.querySelector('.sheet') && !document.querySelector('.pdf-overlay')) document.body.classList.remove('no-scroll'); };
-      overlay.addEventListener('animationend', done, { once:true });
-      setTimeout(done, 420);
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof overlay.animate!=='function'){done();return;}
+      overlay.animate([{transform:from},{transform:'translateY(100%)'}],{duration:180,easing:'cubic-bezier(.2,.7,.2,1)',fill:'both'}).finished.then(done,done);
     };
     // One history entry guards the overlay so the hardware/browser back gesture closes
     // it (and lands back in the app) instead of leaving the user stranded on the report.
