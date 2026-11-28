@@ -54,7 +54,7 @@ button.chip,a.chip {min-height:var(--touch-target);}
 .saved-trip small,.trip-switch>span {font-size:var(--text-secondary);line-height:1.4;}
 .import-header h1 {font-size:var(--text-subheading);}
 .import-intro h2 {font-size:var(--text-intro);}
-/* Trip retains its connected timeline and responsive columns. */
+/* Shared Trip control sizing; the reading layout is in itinerary.css. */
 .trip-header {gap:var(--space-3);margin-inline:0;}
 .trip-switch strong {font-size:var(--text-title);line-height:1.15;}
 .essentials-btn,.direction-btn,.details-btn,.day-tools-link {font-size:var(--text-secondary);}

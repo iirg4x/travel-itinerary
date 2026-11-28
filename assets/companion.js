@@ -63,15 +63,12 @@ class CompanionTripView extends View {
    '<button class="day-tools-link" id="dayTools">Day information '+cIcon('chevron')+'</button>';
  }
  renderStop(s,i,next,visits,context){
-  const t=this.trip,done=!!(s._visitId&&visits[s._visitId]),active=i===next,info=s.stopInfo||{};
-  const fee=typeof info.fee==='object'&&info.fee?info.fee.chf:info.fee;
-  const feeText=fee==null?'':Number(fee)===0?'Free entry':companionFee(fee,t.baseCurrency)+' entry';
-  const opening=[info.hours?'Open '+info.hours:'',feeText].filter(Boolean).join(' · ');
-  const loc=ItineraryModel.locationLabel(s,context),url=ItineraryModel.directions(s);
-  const rowKey=s._visitId?'visit:'+s._visitId:'index:'+i;
-  return '<article class="companion-stop'+(active?' next-stop':'')+(done?' visited':'')+'" data-stop="'+i+'" data-stop-key="'+esc(rowKey)+'"><span class="rail-dot" aria-hidden="true"></span><div class="stop-time">'+esc(s.time||'')+(active?'<span>Next</span>':'')+'</div><div class="stop-main"><button class="stop-title" data-details="'+i+'">'+esc(s.label||'Stop')+'</button>'+(loc?'<div class="stop-location">'+esc(loc)+'</div>':'')+
-   (active?(opening||info.parking?'<div class="next-info">'+(opening?'<p>'+esc(opening)+'</p>':'')+(info.parking?'<p>'+esc(info.parking)+'</p>':'')+'</div>':'')+'<div class="stop-actions">'+(url?'<a class="direction-btn" href="'+esc(url)+'" target="_blank" rel="noopener">'+cIcon('arrow')+'Directions</a>':'')+'<button class="details-btn" data-details="'+i+'">Details '+cIcon('down')+'</button></div>':'')+
-   '</div><button class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+esc(s.label||'Stop')+'"><span class="visit-circle">'+(done?cIcon('check'):'')+'</span><span>'+(done?'Visited':'Mark<br>visited')+'</span></button></article>';
+  const done=!!(s._visitId&&visits[s._visitId]),active=i===next;
+  const url=ItineraryModel.directions(s),rowKey=s._visitId?'visit:'+s._visitId:'index:'+i;
+  const meta=(s.time?'<span class="stop-time">'+esc(s.time)+'</span>':'')+(active?'<span class="stop-status">Next</span>':'');
+  return '<article class="companion-stop'+(active?' next-stop':'')+(done?' visited':'')+'" data-stop="'+i+'" data-stop-key="'+esc(rowKey)+'"><div class="stop-main"><button class="stop-title" data-details="'+i+'" aria-haspopup="dialog" aria-label="Details for '+esc(s.label||'Stop')+'"'+(meta?' aria-describedby="stop-meta-'+i+'"':'')+'><span class="stop-name">'+esc(s.label||'Stop')+'</span><span class="stop-meta" id="stop-meta-'+i+'">'+meta+cIcon('chevron')+'</span>'+'</button>'+
+   (active&&url?'<div class="stop-actions"><a class="direction-btn" href="'+esc(url)+'" target="_blank" rel="noopener" aria-label="Directions to '+esc(s.label||'Stop')+'">'+cIcon('arrow')+'Directions</a></div>':'')+
+   '</div><button class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+esc(s.label||'Stop')+'"><span class="visit-circle">'+(done?cIcon('check'):'')+'</span><span>'+(done?'Visited':'Mark visited')+'</span></button></article>';
  }
  /* Mutation refresh has no entrance animation. Keyed row elements survive a
     regroup/reorder so the editor can apply one transform-only FLIP sequence. */
@@ -219,7 +216,8 @@ App.prototype.openDayInformation=function(t,i){
 };
 App.prototype.openStopDetails=function(t,i,j){
  const s=t.days[i].timeline[j],p=s.stopInfo||{};
- const values=[['Notes',s.note],['Parking',p.parking],['Opening hours',p.hours],['Duration',p.duration],['Tip',p.tip]];
+ const place=ItineraryModel.projectDay(t.days[i],t)[j]||{};
+ const values=[['Location',ItineraryModel.locationLabel(s,place)],['Notes',s.note],['Parking',p.parking],['Opening hours',p.hours],['Duration',p.duration],['Tip',p.tip]];
  if(p.fee!=null)values.push(['Entry',typeof p.fee==='object'?fmtMoney(p.fee.chf,t.baseCurrency)+(p.fee.note?' · '+p.fee.note:''):fmtMoney(p.fee,t.baseCurrency)]);
  const url=ItineraryModel.directions(s);
  const book=s.bookLink&&companionURL(s.bookLink.url);
