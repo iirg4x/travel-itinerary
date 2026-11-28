@@ -204,7 +204,7 @@ html[data-input-modality="pointer"] .sheet :is(input,textarea):focus{box-shadow:
  .next-info{margin-top:8px;}
  .stop-actions{gap:12px;}
 }
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
 @media print{.tabbar,.appbar,.sheet,.sheet-backdrop,.toast,.update-banner{display:none!important;}}
 
 /* Sheets have one cancellable animation owner in App.sheet. */

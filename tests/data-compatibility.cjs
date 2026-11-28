@@ -44,6 +44,30 @@ function fakeSheet(app, entries = {}) {
  test('Trip-only export remains itinerary-only and separate from full backup',()=>{const x=setup(fixture);x.app.exportTrip(x.app.store.get('bellora'));const value=JSON.parse(x.app.lastDownload.text);assert.equal(value.id,'bellora');assert(!value.storage);assert(!value.expenses);assert(!value.format);});
  test('Stop normalization preserves coords, parking metadata, booking URL and stable visit identity',()=>{const x=setup(),trip=JSON.parse(fixture.trips_v1).bellora;trip.days[2].timeline[1]._visitId='visit-123';const id=x.app.importTripJSON(trip),stop=x.app.store.get(id).days[2].timeline[1];assert.equal(stop.lat,45.01);assert.equal(stop.stopInfo.parking,'East gate parking');assert.equal(stop.bookLink.url,'https://example.com/garden');assert.equal(stop._visitId,'visit-123');});
  test('Single-day JSON preserves existing stop visit identity and remaps checked item by text',()=>{const x=setup(fixture),trip=x.app.store.trips.bellora;trip.days[2].timeline[1]._visitId='visit-preserved';x.app.store.save();const replacement=JSON.parse(JSON.stringify(trip.days[2]));delete replacement.timeline[1]._visitId;replacement.checklist=['Save ticket','Bring water'];x.app.replaceDayJSON('bellora',2,replacement);assert.equal(x.app.store.get('bellora').days[2].timeline[1]._visitId,'visit-preserved');equal(JSON.parse(x.localStorage.getItem('chk_bellora_2')),[1]);assert.equal(x.localStorage.getItem('prep_bellora_passport'),fixture.prep_bellora_passport);});
+ test('Single-day replacement matches identical stop occurrences one-to-one',()=>{
+  const x=setup(fixture),trip=x.app.store.trips.bellora;
+  const repeated={time:'10:00',label:'Synthetic pickup',placeQuery:'Fictional port',lat:10,lon:20,area:'Port district',subarea:'Arrival hall',unknown:{retain:true}};
+  trip.days[0].timeline=[{...repeated},{...repeated,_visitId:'visited-second'}];
+  trip.days[1].timeline=[{...repeated,_visitId:'different-day'}];
+  x.app.store.save();x.localStorage.setItem('visited_bellora',JSON.stringify({'visited-second':true}));
+  const replacement=JSON.parse(JSON.stringify(trip.days[0]));replacement.timeline.forEach(stop=>delete stop._visitId);
+  x.app.replaceDayJSON('bellora',0,replacement);
+  const saved=x.app.store.get('bellora');assert.equal(saved.days[0].timeline[0]._visitId,undefined);assert.equal(saved.days[0].timeline[1]._visitId,'visited-second');assert.equal(saved.days[1].timeline[0]._visitId,'different-day');
+  const restored=setup();restored.app.restoreBackup(x.app.exportBackup());equal(restored.app.store.trips.bellora.days,saved.days);equal(JSON.parse(restored.localStorage.getItem('visited_bellora')),{'visited-second':true});
+ });
+ test('Day replacement never reuses an explicitly retained visited identity for a duplicate row',()=>{
+  const x=setup(fixture),trip=x.app.store.trips.bellora;
+  const repeated={time:'10:00',label:'Synthetic pickup',placeQuery:'Fictional port'};
+  trip.days[0].timeline=[{...repeated,_visitId:'first-occurrence'},{...repeated,_visitId:'second-occurrence'}];x.app.store.save();
+  const replacement={...trip.days[0],timeline:[{...repeated},{...repeated,_visitId:'first-occurrence'}]};x.app.replaceDayJSON('bellora',0,replacement);
+  equal(x.app.store.get('bellora').days[0].timeline.map(stop=>stop._visitId),['second-occurrence','first-occurrence']);
+ });
+ test('Optional hierarchy and directions metadata round-trip through legacy import and trip export',()=>{
+  const x=setup(),raw={id:'synthetic-areas',name:'Synthetic areas',startDate:'2028-01-01',endDate:'2028-01-01',days:[{title:'One day',timeline:[{time:'10:00',label:'East gate',area:'Garden district',subarea:'East garden',directionsUrl:'https://example.com/route',lat:10,lon:20,_visitId:'stable-old-id',unknown:{nested:['keep']}}]}]};
+  const id=x.app.importTripJSON(raw);const actual=x.app.store.get(id).days[0].timeline[0];
+  assert.equal(actual.area,'Garden district');assert.equal(actual.subarea,'East garden');assert.equal(actual.directionsUrl,'https://example.com/route');assert.equal(actual._visitId,'stable-old-id');equal(actual.unknown,{nested:['keep']});
+  x.app.exportTrip(x.app.store.get(id));const exported=JSON.parse(x.app.lastDownload.text);equal(exported.days[0].timeline[0],actual);
+ });
  test('Explicit day date is used instead of implicit start-date offset',()=>{const x=setup(fixture),trip=x.app.store.get('bellora');trip.days[0].date='2027-06-01';assert.equal(x.ctx.window.isoLocal(trip.dayDate(0)),'2027-06-01');});
  test('Stop form editing preserves hidden metadata and visit ID while updating visible fields',()=>{
   const x=setup(fixture),stop=x.app.store.trips.bellora.days[2].timeline[1];stop._visitId='visit-edit';

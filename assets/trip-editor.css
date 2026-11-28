@@ -1,0 +1,41 @@
+/* The same compact controls and sheet geometry as the shared app forms. */
+.day-view-controls {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.trip-edit-toggle {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:8px;color:var(--accent);font:inherit;font-size:var(--text-secondary);border:0;border-radius:8px;background:transparent;}
+.trip-edit-toggle .ic {width:18px;height:18px;}
+.trip-editor-toolbar {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;}
+.trip-editor-toolbar button {display:flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:8px 0;background:transparent;border:0;color:var(--accent);font:inherit;font-size:var(--text-secondary);}
+.trip-editor-toolbar #editItineraryDay {color:var(--text-muted);}
+.trip-editor-toolbar button:disabled {opacity:.4;}
+.stop-editor-actions {grid-column:2 / -1;display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:4px;}
+.stop-editor-actions button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:8px;background:transparent;border:0;border-radius:6px;color:var(--text-muted);font:inherit;font-size:var(--text-small);}
+.stop-editor-actions button:disabled {opacity:.3;}
+.stop-editor-actions button[data-editor-action=move] {color:var(--accent);}
+.stop-editor-actions .ic {width:20px;height:20px;}
+.trip-is-editing .next-info,.trip-is-editing .stop-actions {display:none;}
+.trip-edit-sheet {--sheet-pad-top:0px;--sheet-pad-bottom:16px;--sheet-scroll-top:60px;}
+.trip-edit-sheet .sheet-grip {margin:8px auto 0;}
+.trip-edit-header {position:sticky;top:0;z-index:2;display:grid;grid-template-columns:minmax(44px,max-content) minmax(0,1fr) minmax(44px,max-content);align-items:center;gap:8px;min-height:48px;background:var(--card);}
+.trip-edit-header h2 {font-size:var(--text-subheading);font-weight:600;line-height:1.3;text-align:center;margin:0;overflow-wrap:anywhere;}
+.trip-edit-header button {min-width:44px;min-height:44px;padding:8px 0;border:0;border-radius:6px;background:transparent;color:var(--accent);font:inherit;font-size:var(--text-body);font-weight:550;}
+.trip-edit-header #teCancel {justify-self:start;display:grid;place-items:center;color:var(--text);margin-left:-8px;}
+.trip-edit-header #teSave {justify-self:end;}
+.trip-edit-field {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);align-items:center;gap:12px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--border);font-size:var(--text-secondary);line-height:1.4;color:var(--text-muted);}
+.trip-edit-field input,.trip-edit-field select,.trip-edit-field textarea {display:block;width:100%;min-width:0;min-height:44px;margin:0;padding:8px 0;border:0;border-radius:0;background:transparent;color:var(--text);caret-color:var(--text);font:inherit;font-size:max(var(--text-body),16px);line-height:1.4;box-shadow:none;outline:0;}
+.trip-edit-field input,.trip-edit-field select {text-align:right;}
+.trip-edit-field select {text-overflow:ellipsis;}
+.trip-edit-field textarea {min-height:88px;resize:vertical;}
+.trip-edit-field:has(textarea) {grid-template-columns:minmax(0,1fr);gap:0;padding-top:16px;}
+.trip-edit-field input::placeholder,.trip-edit-field textarea::placeholder {color:var(--text-muted);opacity:.75;}
+.trip-edit-field select option {color:var(--text);background:var(--card);}
+.trip-edit-more summary {display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:8px;list-style:none;cursor:pointer;color:var(--accent);font-size:var(--text-secondary);}
+.trip-edit-more summary::-webkit-details-marker {display:none;}
+.trip-edit-more[open] summary .ic {transform:rotate(180deg);}
+.trip-edit-more summary .ic {width:16px;height:16px;}
+.trip-edit-delete {display:block;width:100%;min-height:44px;padding:12px 0;margin:12px 0 0;border:0;border-radius:6px;background:transparent;color:var(--red);font:inherit;font-size:var(--text-body);}
+.trip-edit-sheet .trip-edit-error {margin:8px 0;color:var(--error-text);font-size:var(--text-small);}
+.trip-edit-error[hidden] {display:none;}
+.trip-edit-sheet .trip-edit-subtitle {margin:4px 0 12px;color:var(--text-muted);font-size:var(--text-small);overflow-wrap:anywhere;}
+html[data-keyboard-open=true] .trip-edit-delete {display:none;}
+html[data-input-modality=keyboard] .trip-edit-field:has(:focus),html[data-input-modality=keyboard] .trip-edit-sheet button:focus,html[data-input-modality=keyboard] .trip-edit-more summary:focus {outline:2px solid var(--accent);outline-offset:2px;}
+.new-trip-action {display:flex;align-items:center;justify-content:center;gap:6px;}
+@media(max-width:360px){.trip-edit-field {grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr);gap:8px;}.stop-editor-actions {grid-column:1 / -1;}}

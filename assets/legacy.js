@@ -84,7 +84,19 @@ const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtMoney(n,cur){ if(n==null||isNaN(n)) return '—'; const dp = (n>=1000||Number.isInteger(n))?0:2; return (cur?cur+' ':'')+Number(n).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:2}); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
-function toast(msg){ const t=h('<div class="toast"></div>'); t.textContent=msg; document.body.appendChild(t); setTimeout(()=>{ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){t.remove();return;} t.style.animation='none'; t.style.transition='opacity .14s'; t.style.opacity='0'; setTimeout(()=>t.remove(),140); },1700); }
+function toast(msg){
+  const t=h('<div class="toast"></div>');t.textContent=msg;
+  const sliding=()=>[...document.querySelectorAll('.sheet,.pdf-overlay')].some(el=>el.getAnimations().some(animation=>animation.playState==='running'));
+  // A save message is immediate while its sheet slides away; two different
+  // motion styles must not compete for the same interaction.
+  if(document.querySelector('.sheet,.pdf-overlay'))t.style.animation='none';
+  document.body.appendChild(t);
+  setTimeout(()=>{
+    if(AppMotion.reduced() || sliding()){t.remove();return;}
+    t.style.animation='none';t.style.transition='opacity .14s';t.style.opacity='0';
+    setTimeout(()=>t.remove(),140);
+  },1700);
+}
 
 /* ─── Storage: safe localStorage wrapper ─── */
 class Storage {
@@ -309,7 +321,7 @@ class View {
   unmount(){}
 }
 
-/* Hash routes render once, without animated copies of entire screens. */
+/* Route content fades through one invisible commit; no duplicate screens. */
 class Router {
   constructor(app){
     this.app = app; this.routes = []; this.current = null;
@@ -318,7 +330,7 @@ class Router {
     // it and can attribute the destination's position to the outgoing screen.
     if(typeof history !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration='manual';
     window.addEventListener('hashchange', ()=>this.resolve());
-    // Commit internal navigation in the tap itself, including the selected tab.
+    // Record navigation and selected controls in the tap itself.
     // Back/forward and externally supplied hashes still use hashchange.
     if(document.addEventListener) document.addEventListener('click', event=>{
       if(event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -357,44 +369,94 @@ class Router {
     try{ Storage.set('last_route', path); }catch(e){}
     this._render(view, 'none', opts);
   }
+  _selectionFeedback(view, path){
+    // Selection responds to the tap before content fades. Keep the surrounding
+    // chrome/layout in place until the invisible route commit.
+    const bar=document.getElementById('tabbar');
+    if(view.tab && bar?.classList.contains('show')){
+      const focused=[...bar.querySelectorAll('.tab')].indexOf(document.activeElement);
+      bar.innerHTML=this.app._tabs(view.params.id||this.app.store.activeId(),view.tab,view);
+      if(focused>=0)bar.querySelectorAll('.tab')[focused]?.focus({preventScroll:true});
+    }
+    if(this.current?.trip?.id===view.trip?.id && Number.isInteger(view.idx)){
+      this.current.el?.querySelectorAll('[data-day]').forEach(button=>{
+        const selected=Number(button.dataset.day)===view.idx;
+        button.classList.toggle('selected',selected);
+        button.setAttribute('aria-current',selected?'date':'false');
+      });
+    }
+    this.current?.el?.querySelectorAll('a.map-chip').forEach(link=>{
+      const selected=link.getAttribute('href')==='#'+path;
+      link.classList.toggle('on',selected);
+      if(selected)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+    });
+  }
+  finishTransition(){if(this._finishTransition)this._finishTransition();}
   _render(view, dir, opts){
-    const prevY = window.scrollY;
-    const focusDay = opts && opts.resetScroll && document.activeElement?.dataset?.day;
-    const path = location.hash.slice(1);
-    // Overview, Days and Day links can display the same day. Share its reading
-    // position so returning through the Trip tab does not jump to the top.
-    const key = view.companion && view.tab==='trip' && view.trip
+    const prevY=window.scrollY, path=location.hash.slice(1);
+    const focusDay=opts && opts.resetScroll && document.activeElement?.dataset?.day;
+    // Aliases of a day share its reading position. Save only the mounted view,
+    // never a pending destination interrupted by another tap.
+    const key=view.companion && view.tab==='trip' && view.trip
       ? 'trip:'+view.trip.id+':day:'+view.idx : path;
-    if(this._scrollKey) this._scrollPositions.set(this._scrollKey, prevY);
-    const target = opts && opts.resetScroll ? 0 : opts && opts.keepScroll ? prevY : (this._scrollPositions.get(key) || 0);
-    if(this._renderPath && this._renderPath !== path && this.app._activeSheet){
-      this.app._activeSheet.close({ immediate:true, restoreFocus:false });
+    if(this._scrollKey)this._scrollPositions.set(this._scrollKey,prevY);
+    const target=opts?.resetScroll ? 0 : opts?.keepScroll ? prevY : (this._scrollPositions.get(key)||0);
+    const outlet=document.getElementById('outlet');
+    const revision=this._navigationRevision=(this._navigationRevision||0)+1;
+    const interrupted=!!this._routeAnimation;
+    const opacity=interrupted?Number(getComputedStyle(outlet).opacity):1;
+    if(this._routeAnimation){this._routeAnimation.cancel();this._routeAnimation=null;}
+    outlet.style.opacity=String(opacity);
+    if(this._renderPath && this._renderPath!==path && this.app._activeSheet){
+      this.app._activeSheet.close({immediate:true,restoreFocus:false});
     }
-    const tabChange = this.current && this.current.companion && view.companion
-      && ['trip','spend'].includes(this.current.tab) && ['trip','spend'].includes(view.tab)
-      && this.current.tab !== view.tab && !(opts && opts.instant);
-    if(this._tabAnimation){ this._tabAnimation.cancel(); this._tabAnimation=null; }
-    if(this.current && this.current.unmount) try{ this.current.unmount(); }catch(e){}
-    const node = view.build();
-    const outlet = document.getElementById('outlet');
-    outlet.replaceChildren(node);
-    this.current = view;
-    this._scrollKey = key;
-    this._renderPath = path;
-    this.app.applyChrome(view);
-    try{ view.mount(); }catch(e){ console.error(e); }
-    if(focusDay !== undefined && focusDay !== false){
-      node.querySelector('[data-day="'+focusDay+'"]')?.focus({preventScroll:true});
+    this._selectionFeedback(view,path);
+    const commit=()=>{
+      if(revision!==this._navigationRevision)return;
+      if(this.current?.unmount)try{this.current.unmount();}catch(e){}
+      const node=view.build();
+      outlet.replaceChildren(node);
+      this.current=view;this._scrollKey=key;this._renderPath=path;
+      this.app.applyChrome(view);
+      try{view.mount();}catch(e){console.error(e);}
+      if(focusDay!==undefined && focusDay!==false){
+        node.querySelector('[data-day="'+focusDay+'"]')?.focus({preventScroll:true});
+      }
+      // The DOM and reading position change while content is invisible.
+      window.scrollTo({top:target,left:0,behavior:'instant'});
+    };
+    const canAnimate=!opts?.instant && !AppMotion.reduced() && typeof outlet.animate==='function';
+    const finish=()=>{
+      if(revision!==this._navigationRevision)return;
+      if(this._routeAnimation){this._routeAnimation.cancel();this._routeAnimation=null;}
+      if(this._renderPath!==path)commit();
+      outlet.style.removeProperty('opacity');this._finishTransition=null;
+    };
+    this._finishTransition=finish;
+    if(interrupted && this._renderPath===path && canAnimate){
+      // Returning before the pending destination commits keeps the mounted
+      // screen and recovers its current opacity instead of flashing to full.
+      const recovery=outlet.animate([{opacity},{opacity:1}],{duration:AppMotion.fadeIn,easing:AppMotion.easing,fill:'both'});
+      this._routeAnimation=recovery;recovery.finished.then(finish,()=>{});return;
     }
-    // Exactly one restoration, after layout/mount and before the next paint.
-    window.scrollTo({ top:target, left:0, behavior:'instant' });
-    // The selected tab updates immediately. Only its new content fades;
-    // day switches and in-place updates remain immediate. No outgoing copies.
-    if(tabChange && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof node.animate==='function'){
-      const motion=node.animate([{opacity:.55},{opacity:1}],{duration:120,easing:'ease-out'});
-      this._tabAnimation=motion;
-      motion.finished.catch(()=>{}).then(()=>{if(this._tabAnimation===motion)this._tabAnimation=null;});
-    }
+    const animated=this.current && this._renderPath!==path && canAnimate;
+    if(!animated){commit();outlet.style.removeProperty('opacity');this._finishTransition=null;return;}
+    const fadeIn=()=>{
+      if(revision!==this._navigationRevision)return;
+      outlet.style.opacity='0';
+      if(this._routeAnimation){this._routeAnimation.cancel();this._routeAnimation=null;}
+      commit();
+      const motion=outlet.animate([{opacity:0},{opacity:1}],{duration:AppMotion.fadeIn,easing:AppMotion.easing,fill:'both'});
+      this._routeAnimation=motion;
+      motion.finished.then(()=>{
+        if(revision!==this._navigationRevision || this._routeAnimation!==motion)return;
+        outlet.style.removeProperty('opacity');motion.cancel();this._routeAnimation=null;this._finishTransition=null;
+      },()=>{});
+    };
+    if(opacity<=.01){fadeIn();return;}
+    const motion=outlet.animate([{opacity},{opacity:0}],{duration:AppMotion.fadeOut*opacity,easing:AppMotion.easing,fill:'both'});
+    this._routeAnimation=motion;
+    motion.finished.then(fadeIn,()=>{});
   }
 }
 /* ════════════ Views ════════════ */
@@ -685,93 +747,111 @@ class DayDetailView extends View {
 
 /* Map */
 class MapView extends View {
-  constructor(app,p){ super(app,p); this.trip = app.store.get(p.id); this.tab='map'; this.showBack=true;
-    this.focus = (p.n!=null) ? ((parseInt(p.n,10)||1)-1) : null;
-    this.title = this.focus!=null ? ('Day '+(this.focus+1)+' · Map') : 'Route Map';
-    this.back = this.focus!=null ? ('/trip/'+p.id+'/day/'+(this.focus+1)) : ('/trip/'+p.id+'/overview');
-    if(this.focus!=null && this.trip && this.trip.days[this.focus]) app.setLastDay(p.id, this.focus);
-    else if(this.focus==null) app.clearLastDay(p.id); // full route view pins no day
+  constructor(app,p){
+    super(app,p); this.trip=app.store.get(p.id); this.tab='map'; this.showBack=true;
+    const count=this.trip?.days.length||0;
+    this.focus=p.n!=null?Math.max(0,Math.min(Math.max(0,count-1),(parseInt(p.n,10)||1)-1)):null;
+    this.title=this.focus!=null?'Day '+(this.focus+1)+' · Map':'Trip map';
+    const previous=Math.max(0,Math.min(Math.max(0,count-1),app.lastDay(p.id)||0));
+    this.back=tripPath(p.id,'day/'+((this.focus??previous)+1));
+    if(this.trip&&this.focus!=null)app.setLastDay(p.id,this.focus);
+    this._markers=new Map(); this._mounted=false;
   }
-  /* Stops of day f that carry coordinates (stop.lat/lon). */
-  _dayStops(f){
-    const t=this.trip, d=t.days[f]; if(!d) return [];
-    return d.timeline.map(s=>{
-      return (typeof s.lat==='number' && typeof s.lon==='number')
-        ? { lat:s.lat, lon:s.lon, time:s.time, label:s.label, kind:s.kind } : null;
-    }).filter(Boolean);
+  build(){const el=super.build();el.classList.add('map-route');return el;}
+  // Keep every occurrence, including unlocated stops. Pin numbers are itinerary
+  // positions, never the index of a filtered set of coordinates.
+  _records(){
+    const records=[];let number=0;
+    (this.trip?.days||[]).forEach((day,dayIndex)=>{
+      (day.timeline||[]).forEach((stop,index)=>{
+        number++;
+        if(this.focus!=null&&dayIndex!==this.focus)return;
+        records.push({stop,dayIndex,index,key:dayIndex+':'+index,number:this.focus==null?number:index+1,
+          point:ItineraryModel.coordinates(stop),...ItineraryModel.metadata(stop)});
+      });
+    });return records;
   }
-  /* One representative point for day f (for the whole-trip overview).
-     Prefer the day's own centre (lat/lon/town), else fall back to its first located stop. */
-  _dayPoint(f){
-    const t=this.trip, d=t.days[f];
-    if(d && typeof d.lat==='number' && typeof d.lon==='number') return { lat:d.lat, lon:d.lon, town:d.town||'' };
-    const s=this._dayStops(f)[0];
-    return s ? { lat:s.lat, lon:s.lon, town:(d && d.town)||'' } : null;
-  }
-  _mappableDays(){ return this.trip.days.map((d,i)=>this._dayPoint(i)?i:-1).filter(i=>i>=0); }
   render(){
-    const t=this.trip; if(!t) return this.app.notFound();
-    if(!this._mappableDays().length) return `<div class="empty"><div class="e-ico">${svg('map')}</div><h3>No map for this trip</h3><p>Add coordinates to the stops (the AI prompt can include them) to see them here.</p></div>`;
-    const f=this.focus;
-    const town = f!=null ? (this._dayPoint(f)?this._dayPoint(f).town:'') : '';
-    const heading = f!=null
-      ? `<div class="eyebrow">${esc(town)}</div><div class="display" style="margin-bottom:10px">Day ${f+1} · stops</div>`
-      : `<div class="eyebrow">${esc(t.name)}</div><div class="display" style="margin-bottom:10px">Full route</div>`;
-    const chips = t.days.map((d,i)=>this._dayPoint(i)
-      ? `<a class="map-chip${i===f?' on':''}" href="#/trip/${esc(t.id)}/map/${i+1}">${i+1}</a>` : '').join('')
-      + `<a class="map-chip${f==null?' on':''}" href="#/trip/${esc(t.id)}/map" style="width:auto;padding:0 12px">All</a>`;
-    return `<div class="map-view">${heading}
-      <div class="map-chips">${chips}</div>
-      <div id="mapEl"></div>
-      <div class="map-legend" id="mapLegend"></div></div>`;
+    const t=this.trip;if(!t)return this.app.notFound();
+    this.records=this._records();const mapped=this.records.filter(r=>r.point),f=this.focus;
+    const chips=t.days.map((day,i)=>'<a class="map-chip'+(i===f?' on':'')+'" href="#'+esc(tripPath(t.id,'map/'+(i+1)))+'"'+(i===f?' aria-current="page"':'')+'>Day '+(i+1)+'</a>').join('');
+    const title=f==null?t.name:t.days[f]?.title;
+    const route=f!=null?companionURL(t.days[f]?.routeMapUrl):'';
+    let currentDay=-1;
+    const rows=this.records.map(r=>{
+      const s=r.stop,context=[r.area,r.subarea].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' · ');
+      const location=ItineraryModel.locationLabel(s,r),details=[s.time,context,location].filter(Boolean).join(' · ');
+      const heading=this.focus==null&&r.dayIndex!==currentDay?'<li class="map-day-heading"><h2>Day '+(r.dayIndex+1)+(t.days[r.dayIndex].title?' · '+esc(t.days[r.dayIndex].title):'')+'</h2></li>':'';
+      currentDay=r.dayIndex;
+      const directions=ItineraryModel.directions(s);
+      const title=r.point?'<button class="map-stop-name" data-map-select="'+r.key+'" aria-label="Show '+r.number+'. '+esc(s.label||'Stop')+' on map">'+esc(s.label||'Stop')+'</button>':'<strong class="map-stop-name">'+esc(s.label||'Stop')+'</strong>';
+      return heading+'<li class="map-stop" data-map-row="'+r.key+'"><span class="map-stop-number" aria-hidden="true">'+r.number+'</span><div class="map-stop-content">'+title+(details?'<p>'+esc(details)+'</p>':'')+(!r.point?'<p class="map-unlocated">Location not saved</p>':'')+'<div class="map-stop-actions">'+(directions?'<a href="'+esc(directions)+'" target="_blank" rel="noopener">Directions '+cIcon('arrow')+'</a>':'')+'<button data-map-details="'+r.key+'">Details '+cIcon('down')+'</button></div></div></li>';
+    }).join('');
+    return '<div class="map-view"><nav class="map-chips" aria-label="Map day"><a class="map-chip'+(f==null?' on':'')+'" href="#'+esc(tripPath(t.id,'map'))+'"'+(f==null?' aria-current="page"':'')+'>Whole trip</a>'+chips+'</nav>'+(title?'<h1 class="map-heading">'+esc(title)+'</h1>':'')+
+      '<div class="map-layout"><section class="map-panel" aria-label="Stop map">'+(mapped.length?'<div id="mapEl" role="region" aria-label="Map of itinerary stops"><p class="map-placeholder">Loading map…</p></div>':'<div class="map-no-locations">'+svg('map')+'<p>No saved stop locations'+(f==null?' for this trip':' for this day')+'.</p></div>')+
+      '<div class="map-legend"><p id="mapStatus" role="status">'+(mapped.length?mapped.length+' of '+this.records.length+' stops mapped · Online map':'Your stops and saved directions are below.')+'</p><button id="mapRetry" hidden>Retry map</button>'+(route?'<a class="map-route-link" href="'+esc(route)+'" target="_blank" rel="noopener">Open route in Maps '+cIcon('arrow')+'</a>':'')+'</div></section>'+
+      '<section class="map-stop-list" aria-label="Stops in itinerary order"><ol>'+rows+'</ol>'+(!rows?'<p class="map-empty-list">No stops for this day.</p>':'')+'</section></div></div>';
   }
   mount(){
-    const t=this.trip; const el=$('#mapEl', this.el); if(!el || !this._mappableDays().length) return;
-    const f=this.focus;
-    this.app.loadLeaflet()
-      .then(L=> f!=null ? this._mountDay(L,el,f) : this._mountAll(L,el))
-      .catch(()=>{ el.innerHTML = `<div class="empty"><div class="e-ico">${svg('offline')}</div><h3>Map needs a connection</h3><p>Tiles couldn't load offline.</p></div>`; });
+    if(!this.trip)return;this._mounted=true;
+    this.el.querySelectorAll('[data-map-select]').forEach(button=>button.onclick=()=>this._select(button.dataset.mapSelect,true));
+    this.el.querySelectorAll('[data-map-details]').forEach(button=>button.onclick=()=>{const r=this.records.find(row=>row.key===button.dataset.mapDetails);if(r)this.app.openStopDetails(this.trip,r.dayIndex,r.index);});
+    this.el.querySelector('#mapRetry').onclick=()=>{
+      if(this._tilesLayer){this._status('Loading map tiles…');this._tilesLayer.redraw();}
+      else this._loadMap();
+    };
+    this._onOnline=()=>{if(!this._map)this._loadMap();else this._tilesLayer?.redraw();};
+    this._onOffline=()=>{if(this.el.querySelector('#mapEl'))this._status('Offline · your saved stops remain available.',true);};
+    window.addEventListener('online',this._onOnline);window.addEventListener('offline',this._onOffline);
+    const strip=this.el.querySelector('.map-chips'),current=strip?.querySelector('.map-chip.on');if(strip&&current)strip.scrollLeft=Math.max(0,current.offsetLeft-strip.offsetLeft-(strip.clientWidth-current.offsetWidth)/2);
+    this._loadMap();
   }
-  _tiles(L,map){ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map); }
-  /* Whole-trip overview: one pin per day, connected. */
-  _mountAll(L,el){
-    const t=this.trip;
-    const all = t.days.map((d,i)=>{ const p=this._dayPoint(i); return p?{...p,i}:null; }).filter(Boolean);
-    const latlngs = all.map(p=>[p.lat,p.lon]);
-    const map = L.map(el,{scrollWheelZoom:false,doubleClickZoom:false}); this._tiles(L,map);
-    L.polyline(latlngs,{color:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),weight:3,opacity:.65,dashArray:'6 7'}).addTo(map);
-    all.forEach(p=>{
-      const icon = L.divIcon({className:'',html:`<div class="map-pin"><span>${p.i+1}</span></div>`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-28]});
-      L.marker([p.lat,p.lon],{icon}).addTo(map).bindPopup(`<b>Day ${p.i+1}${p.town?' · '+esc(p.town):''}</b><br>${esc(t.days[p.i].title)}`);
+  _alive(){return this._mounted&&this.el?.isConnected&&this.app.router.current===this;}
+  _status(message,retry=false){if(!this._alive())return;this.el.querySelector('#mapStatus').textContent=message;this.el.querySelector('#mapRetry').hidden=!retry;}
+  _loadMap(){
+    const el=this.el.querySelector('#mapEl');if(!el||this._loading||this._map)return;
+    if(navigator.onLine===false){el.innerHTML='<p class="map-placeholder">Map needs a connection</p>';this._onOffline();return;}
+    this._loading=true;this._status('Loading map…');
+    this.app.loadLeaflet().then(L=>{if(this._alive())this._mountMap(L,el);}).catch(()=>{
+      if(!this._alive())return;el.innerHTML='<p class="map-placeholder">Map needs a connection</p>';this._status('Map unavailable · your saved stops remain below.',true);
+    }).finally(()=>{this._loading=false;});
+  }
+  _mountMap(L,el){
+    const mapped=this.records.filter(r=>r.point);if(!mapped.length)return;
+    el.replaceChildren();const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const map=L.map(el,{scrollWheelZoom:false,doubleClickZoom:false,zoomAnimation:!reduced,fadeAnimation:false,markerZoomAnimation:false});this._map=map;
+    // No route geometry is stored by this app. Pins show supplied locations;
+    // connecting them with a road-looking line would imply a route we do not have.
+    const points=mapped.map(r=>r.point);
+    if(points.every(p=>p[0]===points[0][0]&&p[1]===points[0][1]))map.setView(points[0],13,{animate:false});
+    else map.fitBounds(points,{padding:[36,36],maxZoom:15,animate:false});
+    this._tilesLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'});
+    this._tilesLayer.on('tileerror',()=>this._status('Map tiles unavailable · saved stops remain below.',true));
+    this._tilesLayer.on('tileload',()=>this._status(mapped.length+' of '+this.records.length+' stops mapped · Online map'));
+    this._tilesLayer.addTo(map);
+    mapped.forEach(r=>{
+      const s=r.stop,meta=[this.focus==null?'Day '+(r.dayIndex+1):'',s.time,r.area,r.subarea].filter(Boolean).join(' · ');
+      const icon=L.divIcon({className:'itinerary-map-marker',html:'<span class="map-pin-number">'+r.number+'</span>',iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-18]});
+      const marker=L.marker(r.point,{icon,title:r.number+'. '+(s.label||'Stop'),alt:r.number+'. '+(s.label||'Stop'),keyboard:true,riseOnHover:true}).addTo(map);
+      marker.bindPopup('<strong>'+r.number+'. '+esc(s.label||'Stop')+'</strong>'+(meta?'<p>'+esc(meta)+'</p>':''),{autoPan:false});
+      marker.on('click',()=>this._select(r.key,false));this._markers.set(r.key,marker);
     });
-    map.fitBounds(latlngs,{padding:[44,44]});
-    const lg=$('#mapLegend',this.el); if(lg) lg.innerHTML = `Tap a day above to see that day's stops in detail.`;
-    this._map = map; setTimeout(()=>map.invalidateSize(), 160);
+    this._status(mapped.length+' of '+this.records.length+' stops mapped · Online map');
+    this._resize=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(this._alive())map.invalidateSize({animate:false,pan:false});}):null;
+    this._resize?.observe(el);
   }
-  /* Single day: every located stop, numbered in order and connected. */
-  _mountDay(L,el,f){
-    const stops = this._dayStops(f);
-    const map = L.map(el,{scrollWheelZoom:false,doubleClickZoom:false}); this._tiles(L,map);
-    if(!stops.length){
-      const p=this._dayPoint(f);
-      if(p) map.setView([p.lat,p.lon],12); else map.setView([46.8,8.2],7);
-      const lg=$('#mapLegend',this.el); if(lg) lg.innerHTML = `No mappable stops for this day.`;
-      this._map=map; setTimeout(()=>map.invalidateSize(),160); return;
-    }
-    const latlngs = stops.map(s=>[s.lat,s.lon]);
-    L.polyline(latlngs,{color:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),weight:3.5,opacity:.8}).addTo(map);
-    let first=null;
-    stops.forEach((s,n)=>{
-      const icon = L.divIcon({className:'',html:`<div class="map-pin"><span>${n+1}</span></div>`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-28]});
-      const m=L.marker([s.lat,s.lon],{icon}).addTo(map).bindPopup(`<b>${n+1}. ${esc(s.label)}</b>${s.time?'<br>'+esc(s.time):''}`);
-      if(n===0) first=m;
-    });
-    if(stops.length===1) map.setView(latlngs[0],13); else map.fitBounds(latlngs,{padding:[50,50]});
-    setTimeout(()=>{ try{ first && first.openPopup(); }catch(e){} }, 240);
-    const lg=$('#mapLegend',this.el); if(lg) lg.innerHTML = `<b>${stops.length}</b> stop${stops.length===1?'':'s'} · in visiting order`;
-    this._map = map; setTimeout(()=>map.invalidateSize(), 160);
+  _select(key,fromList){
+    if(!this._alive())return;const marker=this._markers.get(key),row=this.el.querySelector('[data-map-row="'+key+'"]');
+    this.el.querySelectorAll('[data-map-row]').forEach(node=>node.classList.toggle('selected',node===row));
+    for(const [id,pin]of this._markers){pin.getElement()?.classList.toggle('selected',id===key);pin.setZIndexOffset(id===key?1000:0);}
+    if(!marker){this._status('Map unavailable · this stop’s saved details are below.',true);return;}
+    if(fromList){const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;this.el.querySelector('.map-panel').scrollIntoView({block:'nearest',behavior:reduced?'instant':'smooth'});this._map.panTo(marker.getLatLng(),{animate:!reduced,duration:.15});}
+    marker.openPopup();
   }
-  unmount(){ if(this._map){ try{ this._map.remove(); }catch(e){} this._map=null; } }
+  unmount(){
+    this._mounted=false;this._resize?.disconnect();window.removeEventListener('online',this._onOnline);window.removeEventListener('offline',this._onOffline);
+    if(this._map){this._map.remove();this._map=null;}this._markers.clear();
+  }
 }
 
 /* Currency converter */
@@ -1145,15 +1225,22 @@ class App {
   saveExpenses(id,arr){ Storage.setJSON('expenses_'+id, arr); }
   spentHome(trip, exp){ return (exp||[]).reduce((a,e)=>a + (this.fx.convert(e.amt, e.cur, trip.homeCurrency)||0), 0); }
   loadLeaflet(){
-    if(window.L) return Promise.resolve(window.L);
-    if(this._leafletP) return this._leafletP;
-    this._leafletP = new Promise((res,rej)=>{
-      const css=document.createElement('link'); css.rel='stylesheet'; css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
-      const s=document.createElement('script'); s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-      s.onload=()=>res(window.L); s.onerror=rej; document.head.appendChild(s);
+    if(window.L&&this._leafletStylesReady)return Promise.resolve(window.L);
+    if(this._leafletP)return this._leafletP;
+    const assets=[];
+    const load=(tag,url)=>new Promise((resolve,reject)=>{
+      const node=document.createElement(tag);assets.push(node);let timer;
+      const done=error=>{clearTimeout(timer);node.onload=node.onerror=null;error?reject(error):resolve();};
+      node.onload=()=>{if(tag==='link')this._leafletStylesReady=true;done();};node.onerror=()=>done(new Error('Map assets unavailable'));
+      if(tag==='link'){node.rel='stylesheet';node.href=url;}else node.src=url;
+      timer=setTimeout(()=>done(new Error('Map loading timed out')),12000);document.head.appendChild(node);
     });
+    this._leafletP=Promise.all([load('link','https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'),window.L?Promise.resolve():load('script','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js')])
+      .then(()=>{if(!window.L)throw new Error('Map assets unavailable');return window.L;})
+      .catch(error=>{assets.forEach(node=>node.remove());this._leafletStylesReady=false;this._leafletP=null;throw error;});
     return this._leafletP;
   }
+
   openExpenseSheet(trip, onDone, existing){
     const editing=!!existing;
     let cat = editing ? (existing.cat||'food') : 'food';
@@ -1248,7 +1335,10 @@ class App {
         <button class="pdf-print" id="pdfPrint">${svg('file')} Save as PDF</button>
       </div>
       <div class="pdf-scroll">${report}</div>`;
+    overlay.style.animation='none';
     document.body.appendChild(overlay);
+    let reportMotion=!AppMotion.reduced() && overlay.animate
+      ? overlay.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:AppMotion.duration,easing:AppMotion.easing,fill:'both'}) : null;
     document.body.classList.add('no-scroll');
     let closed=false;
     const cleanup=()=>{
@@ -1256,10 +1346,13 @@ class App {
       window.removeEventListener('popstate', onPop);
       // Continue from the visible position if Back interrupts its entrance.
       const from=getComputedStyle(overlay).transform;
-      overlay.style.animation='none';
+      if(reportMotion){reportMotion.cancel();reportMotion=null;}
       const done=()=>{ overlay.remove(); if(!document.querySelector('.sheet') && !document.querySelector('.pdf-overlay')) document.body.classList.remove('no-scroll'); };
-      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof overlay.animate!=='function'){done();return;}
-      overlay.animate([{transform:from},{transform:'translateY(100%)'}],{duration:180,easing:'cubic-bezier(.2,.7,.2,1)',fill:'both'}).finished.then(done,done);
+      if(AppMotion.reduced() || typeof overlay.animate!=='function'){done();return;}
+      const y=from==='none'?0:new DOMMatrixReadOnly(from).m42;
+      const remaining=Math.max(0,Math.min(1,1-y/Math.max(1,overlay.offsetHeight)));
+      reportMotion=overlay.animate([{transform:from},{transform:'translateY(100%)'}],{duration:AppMotion.duration*remaining,easing:AppMotion.easing,fill:'both'});
+      reportMotion.finished.then(done,done);
     };
     // One history entry guards the overlay so the hardware/browser back gesture closes
     // it (and lands back in the app) instead of leaving the user stranded on the report.
