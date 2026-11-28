@@ -4,16 +4,20 @@ const AppMotion = (() => {
  const duration=180,easing='cubic-bezier(.2,.7,.2,1)';
  const fades=new WeakMap(),activeFades=new Set(),reveals=new WeakMap();
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function removeSnapshot(layer){
+  [layer,...layer.querySelectorAll('.motion-snapshot')].forEach(copy=>copy._motionStyle?.remove());
+  layer.remove();
+ }
  function settle(state,keepSnapshot=false){
   state.animation?.cancel();
-  if(!keepSnapshot)state.snapshot.remove();
+  if(!keepSnapshot)removeSnapshot(state.snapshot);
   if(fades.get(state.element)===state)fades.delete(state.element);
   activeFades.delete(state);state.resolve();
  }
  function cancelFade(element){const state=fades.get(element);if(state)settle(state);}
  let snapshotId=0,styleKey='',snapshotRules='';
  function clonedIdRules(prefix){
-  const sheets=[...document.styleSheets].filter(sheet=>!sheet.ownerNode?.closest('.motion-snapshot')),key=sheets.map(sheet=>{try{return (sheet.href||'inline')+':'+sheet.cssRules.length;}catch{return '';}}).join('|');
+  const sheets=[...document.styleSheets].filter(sheet=>!sheet.ownerNode?.hasAttribute('data-motion-style')),key=sheets.map(sheet=>{try{return (sheet.href||'inline')+':'+sheet.cssRules.length;}catch{return '';}}).join('|');
   if(key!==styleKey){
    const copyRules=rules=>[...rules].map(rule=>{
     if(rule.selectorText?.includes('#'))return rule.selectorText.replace(/#([\w-]+)/g,'#__motion_prefix__$1')+'{'+rule.style.cssText+'}';
@@ -39,8 +43,11 @@ const AppMotion = (() => {
   Object.assign(copy.style,{position:'absolute',top:rect.top+'px',left:rect.left+'px',width:rect.width+'px',height:rect.height+'px',maxWidth:'none',margin:'0',opacity:'1',animation:'none',transition:'none'});
   const layer=document.createElement('div');layer.className='motion-snapshot';layer.inert=true;layer.setAttribute('aria-hidden','true');
   Object.assign(layer.style,{position:'fixed',inset:'0',zIndex:'40',overflow:'hidden',pointerEvents:'none',background:'var(--bg)',contain:'strict'});
-  const style=document.createElement('style');style.textContent=clonedIdRules(prefix);
-  layer.append(style,copy);document.body.append(layer);
+  // WebKit does not consistently apply a stylesheet inserted in an inert
+  // snapshot. Keep its uniquely scoped rules in head for the same lifetime.
+  const style=document.createElement('style');style.dataset.motionStyle=prefix;style.textContent=clonedIdRules(prefix);
+  layer._motionStyle=style;document.head.append(style);
+  layer.append(copy);document.body.append(layer);
   originals.forEach((node,i)=>{if(node.scrollTop)copies[i].scrollTop=node.scrollTop;if(node.scrollLeft)copies[i].scrollLeft=node.scrollLeft;});
   return layer;
  }
@@ -48,7 +55,7 @@ const AppMotion = (() => {
   for(const child of layer.children){
    if(!child.classList.contains('motion-snapshot'))continue;
    const visible=opacity*Number(child.style.opacity||1);
-   if(visible<.025)child.remove();else pruneSnapshots(child,visible);
+   if(visible<.025)removeSnapshot(child);else pruneSnapshots(child,visible);
   }
  }
  function fadeSwap(element,commit){
