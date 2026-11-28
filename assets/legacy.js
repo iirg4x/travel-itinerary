@@ -716,8 +716,8 @@ class MapView extends View {
     const t=this.trip;
     const all = t.days.map((d,i)=>{ const p=this._dayPoint(i); return p?{...p,i}:null; }).filter(Boolean);
     const latlngs = all.map(p=>[p.lat,p.lon]);
-    const map = L.map(el,{scrollWheelZoom:false}); this._tiles(L,map);
-    L.polyline(latlngs,{color:'#C8102E',weight:3,opacity:.65,dashArray:'6 7'}).addTo(map);
+    const map = L.map(el,{scrollWheelZoom:false,doubleClickZoom:false}); this._tiles(L,map);
+    L.polyline(latlngs,{color:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),weight:3,opacity:.65,dashArray:'6 7'}).addTo(map);
     all.forEach(p=>{
       const icon = L.divIcon({className:'',html:`<div class="map-pin"><span>${p.i+1}</span></div>`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-28]});
       L.marker([p.lat,p.lon],{icon}).addTo(map).bindPopup(`<b>Day ${p.i+1}${p.town?' · '+esc(p.town):''}</b><br>${esc(t.days[p.i].title)}`);
@@ -729,7 +729,7 @@ class MapView extends View {
   /* Single day: every located stop, numbered in order and connected. */
   _mountDay(L,el,f){
     const stops = this._dayStops(f);
-    const map = L.map(el,{scrollWheelZoom:false}); this._tiles(L,map);
+    const map = L.map(el,{scrollWheelZoom:false,doubleClickZoom:false}); this._tiles(L,map);
     if(!stops.length){
       const p=this._dayPoint(f);
       if(p) map.setView([p.lat,p.lon],12); else map.setView([46.8,8.2],7);
@@ -737,7 +737,7 @@ class MapView extends View {
       this._map=map; setTimeout(()=>map.invalidateSize(),160); return;
     }
     const latlngs = stops.map(s=>[s.lat,s.lon]);
-    L.polyline(latlngs,{color:'#C8102E',weight:3.5,opacity:.8}).addTo(map);
+    L.polyline(latlngs,{color:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),weight:3.5,opacity:.8}).addTo(map);
     let first=null;
     stops.forEach((s,n)=>{
       const icon = L.divIcon({className:'',html:`<div class="map-pin"><span>${n+1}</span></div>`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-28]});
@@ -1084,7 +1084,7 @@ class App {
     const next=cur==='dark'?'light':'dark';
     document.documentElement.setAttribute('data-theme',next);
     Storage.set('theme',next);
-    const meta=$('#themeColorMeta'); if(meta) meta.setAttribute('content', next==='dark'?'#0E141C':'#162032');
+    const meta=$('#themeColorMeta'); if(meta) meta.setAttribute('content', next==='dark'?'#09090b':'#f5f5f7');
     this._syncThemeIcon();
   }
   _syncThemeIcon(){ const b=$('#themeBtn'); if(b) b.innerHTML = (document.documentElement.getAttribute('data-theme')==='dark') ? svg('sun') : svg('moon'); }
@@ -1440,7 +1440,7 @@ class App {
       <h3>Edit JSON</h3>
       <div class="hint">Edit this itinerary's raw data. The <code>id</code> is kept fixed so your expenses and checklist stay attached. Invalid JSON won't be saved.</div>
       <button class="btn ghost block" id="jeCopy" style="margin-bottom:12px">${svg('copy')} Copy JSON</button>
-      <textarea id="jeText" spellcheck="false" autocapitalize="off" autocomplete="off" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;min-height:46vh;white-space:pre"></textarea>
+      <textarea id="jeText" spellcheck="false" autocapitalize="off" autocomplete="off" style="font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.5;min-height:46vh;white-space:pre"></textarea>
       <div class="sheet-actions"><button class="btn ghost block" id="jeCancel">Cancel</button><button class="btn block" id="jeSave">Save changes</button></div>`);
     ui.$('#jeText').value = JSON.stringify(data, null, 2);
     ui.$('#jeCopy').addEventListener('click', ()=> this.copyText(ui.$('#jeText').value).then(()=>toast('JSON copied')).catch(()=>toast('Copy failed')) );
@@ -1464,7 +1464,7 @@ class App {
       <h3>Edit day ${idx+1} JSON</h3>
       <div class="hint">Edit just this day's raw data — <code>title</code>, <code>date</code>, <code>tags</code> and <code>timeline</code>. Invalid JSON won't be saved.</div>
       <button class="btn ghost block" id="djCopy" style="margin-bottom:12px">${svg('copy')} Copy JSON</button>
-      <textarea id="djText" spellcheck="false" autocapitalize="off" autocomplete="off" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;min-height:46vh;white-space:pre"></textarea>
+      <textarea id="djText" spellcheck="false" autocapitalize="off" autocomplete="off" style="font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.5;min-height:46vh;white-space:pre"></textarea>
       <div class="sheet-actions"><button class="btn ghost block" id="djCancel">Cancel</button><button class="btn block" id="djSave">Save changes</button></div>`);
     ui.$('#djText').value = JSON.stringify(data.days[idx], null, 2);
     ui.$('#djCopy').addEventListener('click', ()=> this.copyText(ui.$('#djText').value).then(()=>toast('JSON copied')).catch(()=>toast('Copy failed')) );
