@@ -1,170 +1,175 @@
 # AI Trip JSON — Generation Guide
 
-This guide turns any LLM (**Claude / ChatGPT / Gemini**) into a trip-planning assistant for the **Travel Itinerary** app. Paste this whole file into the chat, tell the AI about your trip, and it will **(1)** interview you to fill any gaps, then **(2)** output one JSON object you paste into the app's **📁 Import JSON** dialog.
+Use this guide to turn a travel plan into the itinerary JSON accepted by the app. Keep the traveller's real itinerary in their local app or private export; do not add it to the source repository, screenshots, or public previews.
 
----
+Every destination, hotel, date, coordinate, price, and booking example below is fictional. Bellora and Orven are sample destinations, and `example.com` links are placeholders, not working travel recommendations. Verify real opening times, prices, coordinates, and booking links when preparing an actual requested trip.
 
 ## About the app you're generating for
 
-The Travel Itinerary app is an offline-capable PWA that installs to the home screen. Here's what the JSON powers, so you know what you're writing for:
+The app is a static, installable travel companion with two primary tabs: **Trip** and **Spending**. Trip presents the selected day's ordered stops, visited controls, directions, and stop details. **Essentials** opens the imported accommodation, booking, checklist, and trip utilities.
 
-- **Overview** — a hero countdown to the trip, a "today / up next" card, a spending-budget donut, a **"Your Hotels"** section (`hotels`), optional **"Book in Advance"** chips (`bookings`), and an optional **Pre-Departure** checklist tile (`prep`).
-- **Day by Day** — every entry in `days` becomes a card; tapping one opens that day's timeline of stops, each with a time, label, optional note, info pills, a map pin and a booking link.
-- **Per-day map** — every stop with `lat`/`lon` becomes a numbered pin, connected in time order.
-- **Spending tracker** — multi-currency expense log totalled in `homeCurrency` and charted by category; driven by `baseCurrency` / `homeCurrency` / `budget`.
-- **Currency converter** — live FX between `baseCurrency` and `homeCurrency`.
-- **In-app editing** — the user can edit any day, and can paste JSON for **a single day** via that day's **"Edit JSON"** button. So you may hand back either a whole-trip object **or** just one day object — see **"Single-day JSON"** near the end.
+Trip data lives locally on the device. There are no accounts or backend sync. An itinerary JSON file contains the trip plan, including checklist definitions, but **not expenses, checklist completion, visited progress, or app selections**. The app's separately labelled **full backup and restore** flow handles that local state. Do not invent a backup file from this itinerary schema.
 
----
+On first launch, **Choose from Files** opens the file picker for a `.json` itinerary. Whole-trip file import, whole-trip JSON paste, and single-day JSON paste are separate flows:
+
+- Import one whole-trip JSON file using **Choose from Files**, or paste a whole trip through **Paste itinerary JSON** / the import dialog.
+- To replace one day, select that day, open **Essentials → Day information & checklist**, then **Paste or edit this day’s JSON**.
+- Use **Restore a backup** only for a full backup exported by this app.
+
+The app accepts existing hash links and the legacy itinerary shape documented here. Its two-tab interface does not require a new JSON format.
 
 ## Your task as the AI — a two-phase flow
 
-**Phase 1 — interview.** Don't guess at a plan from thin information. If the user's request doesn't already answer the questions below, **ask them first** (batch several questions into one message so it's quick, and skip anything they've already told you):
+1. **Agree on the plan.** Ask for missing trip dates, travellers, transport, accommodation, budget, and priorities only when they materially affect the itinerary. Propose a realistic sequence with time for travel, meals, and rest. Resolve uncertain bookings or restrictions before treating them as confirmed.
+2. **Return the agreed JSON.** Once the user asks for the importable result, return one complete trip object, or one day object if they requested a single-day replacement. Use raw JSON without code fences or explanatory prose in that final output. A downloadable itinerary should be a single `.json` file.
 
-1. **Trip type / vibe** — relaxed, packed sightseeing, road trip, food crawl, hiking/outdoors, city break, family-with-kids, romantic, budget backpacking…?
-2. **Destination(s)** and the rough route or order to visit them.
-3. **Dates** — exact dates, or a start date plus number of days.
-4. **Travellers** — how many, plus any kids, mobility, or dietary constraints.
-5. **Pace** — how many stops per day feels right; are early starts OK?
-6. **Interests** — museums, nature, nightlife, shopping, history, food, photography…
-7. **Budget & currency** — the currency they'll spend in (`baseCurrency`), their home/bank currency (`homeCurrency`), and any overall budget.
-8. **Hotels** — do they already have hotels booked (get the names + areas), or should you **suggest hotel options** for each location? Either way you'll fill the `hotels` field.
-9. **Extras (optional)** — would they like a **pre-departure checklist** (`prep`: documents, packing, apps) and a **"book in advance"** list (`bookings`)? These are worth adding for international or activity-heavy trips; skip them for a simple weekend.
-
-**Phase 2 — generate.** Once you have enough to plan well, stop asking and output **one valid JSON object** matching the schema below — and **nothing else**. No markdown fences, no commentary, no leading or trailing text. The JSON *is* the entire final message.
-
----
+Do not fabricate reservations, hotel confirmations, prices, or verified opening hours. Omit unknown optional fields rather than filling them with plausible-sounding facts. Do not include the user's expenses or completion state in generated itinerary JSON.
 
 ## The single most important thing
 
-**The `label` and `note` fields carry the trip's voice.** Don't dump everything into `stopInfo`. A good entry reads like a travel writer's note — descriptive, specific, evocative. A bad entry reads like a database row.
+**Write specific stop labels.** A traveller should understand what they are doing without opening every detail field. Use `note` for context and `stopInfo` for practical information that changes what they need to do.
 
 | ❌ Bad | ✅ Good |
 |---|---|
-| `label`: "Visit a viewpoint" | `label`: "Lavaux Vineyards — Chexbres Viewpoint" |
-| `label`: "Mountain top" | `label`: "Jungfraujoch — Top of Europe (3,454m)" |
-| `label`: "Bridge" | `label`: "Chapel Bridge (Kapellbrücke) + Old Town" |
-| `label`: "Sherlock Holmes waterfall", `stopInfo.tip`: "It's where Holmes died" | `label`: "Reichenbach Falls — the Sherlock Holmes waterfall" |
-| `label`: "Lake walk", `stopInfo.tip`: "Take rowboat optional" | `label`: "Lake walk + optional rowboat hire", `note`: "3+ hours — one of the must-dos of the trip" |
+| `label`: "Visit a viewpoint" | `label`: "Orven ridge — west lookout" |
+| `label`: "Mountain top" | `label`: "Orven summit — ridge walk" |
+| `label`: "Bridge" | `label`: "Bellora stone bridge + old town" |
+| `label`: "Waterfall", `stopInfo.tip`: "A short woodland walk" | `label`: "Orven falls — woodland walk" |
+| `label`: "Lake walk", `stopInfo.tip`: "Rowboat optional" | `label`: "Orven lake walk + optional rowboat hire", `note`: "Leave time for the lakeside path" |
 
-**Use `note` to add atmosphere and context** — the kind of thing a friend would tell you:
-- ✅ "UNESCO terraced vineyards overlooking Lake Geneva — the Riviera's signature view"
-- ✅ "Europe's oldest covered wooden bridge, built 1333"
-- ✅ "Marmots included with your ticket · La Rambertia alpine garden opens Jun–Sep"
-- ✅ "Mountain road atmosphere — better than a long cruise if you enjoy driving"
-- ✅ "Sphinx Observatory · Aletsch Glacier · Ice Palace · 3.5 hrs on summit"
-- ❌ "Beautiful place" *(generic)*
-- ❌ "Pick up rental SUV" *(belongs in `label`, not `note`)*
-
----
+Use natural, concise labels rather than generic activity categories. Keep transport and accommodation stops clear, and place the final overnight stop at the end of the day when it belongs in the plan.
 
 ## When to use `stopInfo` — and when NOT to
 
-`stopInfo` pills appear as small coloured rows under the label. **Every pill must earn its place.** If removing a pill loses no information, leave it out.
+Use practical fields sparingly. A casual meal, open public viewpoint, or routine hotel arrival usually does not need a block of opening hours, fees, duration, parking, and tips.
 
 ### `parking` — only when it actually matters
+
 | ✅ Worth saying | ❌ Don't bother |
 |---|---|
-| "Grindelwald Terminal multi-storey (CHF 18/day)" | "Free street parking" *(everyone assumes this)* |
-| "P+R Allmend CHF 12/day or Kesselturm garage CHF 3/h" | "Hotel parking" *(obvious from the day's hotel)* |
-| "Park OUTSIDE Iseltwald village — metered access" | omit when not driving (airports, train stations, walking days) |
+| "Bellora gardens east gate car park" | "Parking available" without useful detail |
+| "Orven ridge shuttle car park; walk to the trailhead" | "Hotel parking" when the hotel instructions already cover it |
+| "Park at Bellora's outer gate and walk into the old town" | Parking information on a walking-only day |
+
+Only include parking information that has been checked for the actual destination. All examples here are fictional.
 
 ### `fee` — only for **paid** attractions
-- `fee: 0` is only worth using as a **deliberate counterpoint** to nearby paid items ("Chillon — exterior photos only · Free"). For airports, beaches, viewpoints, public squares, casual walks: **omit `fee` entirely**. The user knows airports are free.
-- `fee: <number>` → real entry/ticket cost, e.g. `fee: 18` for Trümmelbach Falls.
-- `fee: { chf: 129.60, note: "RT from Grindelwald + seat res" }` → when the price needs context.
+
+Use a number for the entry fee, or the existing `{ "chf": number, "note": string }` shape when the amount needs context. The historical key name `chf` is retained for compatibility; the app displays both forms in the trip's `baseCurrency`. Do not rename this key to the selected currency code.
+
+Omit `fee` when the price is unknown or the stop does not need a cost callout. The app accepts `0` for free entry, but there is no need to mark every free public place. Never guess a real ticket price.
 
 ### `hours` — only for **non-obvious** operating times
+
 | ✅ Worth saying | ❌ Don't bother |
 |---|---|
-| "Last gondola down 17:00 (May)" | "Open all day" *(meaningless)* |
-| "First train 08:24" | "24/7" *(for airports — obvious)* |
-| "Last cogwheel up 16:10" | "Open during business hours" *(no info)* |
-| "Funicular every 30 min until 17:50" | repeating Google Maps' listed hours verbatim |
+| "Bellora gardens: 10:00–18:00; last entry 17:00" | "Open all day" without a reason to mention it |
+| "Orven ridge shuttle: last return 17:30" | "Open during business hours" |
+| "Bellora museum: timed entry at 11:00" | A generic "24/7" on an airport arrival |
 
 ### `duration` — only when worth budgeting
+
 | ✅ Worth saying | ❌ Don't bother |
 |---|---|
-| "3.5 hr on summit" | "1 hr" for an airport arrival |
-| "~75 min lake walk" | "1.5 hr" for an obvious dinner |
-| "45 min photo stop" | every casual stop |
+| "Allow 2 hours for Orven ridge walk" | A duration on every casual stop |
+| "About 75 minutes around Orven lake" | A guessed duration for an airport arrival |
+| "45-minute Bellora garden visit" | "1.5 hours" for an ordinary dinner without a timing constraint |
 
 ### `tip` — only **actionable** insider advice
+
 | ✅ Worth saying | ❌ Don't bother |
 |---|---|
-| "Sit on the right side going up for lake views" | "It's beautiful" |
-| "Check live webcam night before — only go if clear" | "Bring a camera" |
-| "Park OUTSIDE village & walk in — village access metered" | "Have fun" |
-| "Tattoos OK — rare for Japanese onsen" | "Make a reservation" *(unless you've named the place)* |
+| "Use Bellora gardens' east entrance to avoid the stairway" | "It's beautiful" |
+| "Check the Orven ridge conditions before leaving" | "Bring a camera" |
+| "Collect the Bellora museum ticket before joining the entry line" | "Have fun" |
+| "Keep the saved booking ready at the entrance" | "Make a reservation" without naming what needs booking |
 
 ### Rule of thumb
-> If a stop has **only generic** info (`fee:0`, `hours:"Open all day"`, `duration:"1 hr"`), drop `stopInfo` entirely. A clean label with a good `note` is better than a label cluttered with empty pills.
 
----
+Keep contextual description in `note`. Include only the `stopInfo` fields that are useful for that stop, and omit the entire object when none applies. A day with many stops does not need many highlighted stops: one to three meaningful highlights is usually enough.
 
 ## Schema
 
+The following is a fictional one-day trip. `jsonc` comments explain optional values; the final file returned to the user must be ordinary JSON with no comments.
+
 ```jsonc
 {
-  // ── REQUIRED ──
-  "name":          "string",      // "Japan 2026", "Iceland Ring Road"
-  "startDate":     "YYYY-MM-DD",
-  "endDate":       "YYYY-MM-DD",
-
-  // ── OPTIONAL trip metadata ──
-  "travelers":     2,
-  "tagline":       "🗾 Tokyo + Kyoto", // short pill in hero
-  "baseCurrency":  "JPY",              // ISO code, currency you spend in
-  "homeCurrency":  "AED",              // ISO code, your bank's currency
-  "budget":        12000,              // in homeCurrency, optional
-
-  // ── HOTELS (optional) — render as cards in the Overview "Your Hotels" section ──
+  "id": "bellora-day", // Optional for a new trip; preserve an existing ID when editing.
+  "name": "A day in Bellora",
+  "tagline": "Gardens, old town and harbour",
+  "startDate": "2027-05-16",
+  "endDate": "2027-05-16",
+  "travelers": 2,
+  "baseCurrency": "EUR",
+  "homeCurrency": "AED",
+  "budget": 800,
+  "tags": ["🌿 Gardens", "🌊 Coast"],
   "hotels": [
     {
-      "nights": "Nights 1–3 · 15–17 Oct",   // freeform label (which nights / dates)
-      "name":   "Park Hyatt Tokyo",         // required
-      "loc":    "Shinjuku, Tokyo",          // area / city — optional
-      "url":    "https://www.google.com/travel/hotels/Park%20Hyatt%20Tokyo" // booking/info link — optional
+      "name": "Harbour House",
+      "nights": "16 May 2027",
+      "loc": "Bellora harbour",
+      "url": "https://example.com/harbour-house"
     }
   ],
-
-  // ── BOOKINGS (optional) — "Book in Advance" chips on the Overview ──
   "bookings": [
-    { "ico": "🏔", "label": "Mt Fuji day tour", "url": "https://www.klook.com/search/?query=mount%20fuji" }
+    {
+      "ico": "🎟",
+      "label": "Bellora gardens",
+      "url": "https://example.com/bellora-gardens"
+    }
   ],
-
-  // ── PREP (optional) — powers the "Pre-Departure" packing & documents checklist ──
   "prep": [
     {
-      "title": "📄 Documents",
+      "title": "Before leaving",
       "items": [
-        { "id": "doc-passport", "text": "Passport valid 6+ months", "hint": "check expiry vs return date" }
+        {
+          "id": "garden-booking",
+          "text": "Save the Bellora gardens booking",
+          "hint": "Have the booking available on the device"
+        }
       ]
     }
   ],
-
-  // ── DAYS ──
   "days": [
     {
-      "title":        "Tokyo Arrival",       // required, descriptive
-      "date":         "2026-10-15",          // required
-      "town":         "Tokyo",
-      "lat":          35.6762,               // optional day-centre pin (whole-trip map)
-      "lon":          139.6503,
-      "tags":         ["🛫 Arrival", "🏨 Park Hyatt"],
-      "routeMapUrl":  "",                    // leave blank — auto-built from stops
-      "checklist":    ["Pick up Suica card", "Buy pocket wifi at airport"], // optional per-day to-dos
-      "costs":        [ { "n": "Airport express", "c": 3000 } ],            // optional, per-person, in baseCurrency
+      "title": "Gardens and harbour",
+      "date": "2027-05-16",
+      "town": "Bellora",
+      "lat": 45.0,
+      "lon": 12.0,
+      "tags": ["🌿 Gardens", "🚶 Old town"],
+      "routeMapUrl": "",
+      "checklist": ["Save garden tickets", "Bring a water bottle"],
+      "costs": [{ "n": "Garden entry", "c": 12 }],
       "timeline": [
         {
-          "time":       "14:00",
-          "label":      "Haneda Airport — clear customs & pick up Suica",
-          "placeQuery": "Tokyo Haneda Airport",
-          "lat":        35.5494,            // decimal degrees — powers the in-app map
-          "lon":        139.7798,
-          "note":       "JR ticket counter is left of arrivals — quicker than the kiosks",
-          "kind":       "normal"
-          // ← no stopInfo needed for an airport
+          "time": "11:00",
+          "label": "Bellora gardens — east entrance",
+          "placeQuery": "Bellora gardens east entrance",
+          "lat": 45.001,
+          "lon": 12.002,
+          "kind": "highlight",
+          "note": "Follow the shaded garden path",
+          "stopInfo": {
+            "parking": "East gate car park",
+            "fee": { "chf": 12, "note": "Fictional adult ticket" },
+            "hours": "10:00–18:00",
+            "duration": "2 hours",
+            "tip": "Use the east entrance"
+          },
+          "bookLink": {
+            "label": "Garden tickets",
+            "url": "https://example.com/bellora-gardens"
+          }
+        },
+        {
+          "time": "19:00",
+          "label": "Harbour House — return for the evening",
+          "placeQuery": "Harbour House Bellora",
+          "lat": 45.003,
+          "lon": 12.004,
+          "kind": "sleep"
         }
       ]
     }
@@ -174,379 +179,375 @@ The Travel Itinerary app is an offline-capable PWA that installs to the home scr
 
 ### Field reference
 
-| Field | Type | Notes |
+| Field | Type | Meaning |
 |---|---|---|
-| `name` | string | Trip name. |
-| `startDate` / `endDate` | `YYYY-MM-DD` | Inclusive. |
-| `travelers` | integer | Default 2. |
-| `tagline` | string | Hero pill. Emoji + short. |
-| `baseCurrency` / `homeCurrency` | ISO 4217 | E.g. `JPY` / `AED`. |
-| `budget` | number | In `homeCurrency`. Tracker shows % used. Omit for no cap. |
-| `hotels` | array | Optional. Cards in the Overview "Your Hotels" section. See "Hotels" below. |
-| `bookings` | array | Optional. "Book in Advance" chips on the Overview. See "Bookings & Prep" below. |
-| `prep` | array | Optional. Powers the "Pre-Departure" packing/documents checklist. See "Bookings & Prep" below. |
+| `id` | string | Optional on creation. Keep an existing trip's ID unchanged when editing it. |
+| `name` | string | Required trip name. |
+| `startDate` / `endDate` | `YYYY-MM-DD` | Required valid dates; end must not precede start. |
+| `travelers` | integer | Number of travellers. |
+| `tagline` | string | Short description, without unverified claims. |
+| `baseCurrency` / `homeCurrency` | ISO 4217 code | Local itinerary amounts and the traveller's display currency. |
+| `budget` | number | Optional cap in `homeCurrency`; omit if unused. |
+| `tags` | string[] | Short trip themes. |
+| `hotels` | array | Optional accommodation in stay order. |
+| `bookings` | array | Optional trip-level booking links. |
+| `prep` | array | Optional checklist sections and item definitions. Completion is stored separately. |
+| `days` | array | Day objects in travel order. |
 | **Hotel** | | |
-| `name` | string | **Required.** Hotel name. |
-| `nights` | string | Freeform — which nights/dates this covers ("Nights 1–3 · 15–17 Oct"). Optional. |
-| `loc` | string | Area / city. Optional. |
-| `url` | string | Booking or info link (`http(s)://…`). Optional — a "Book / View" button. |
+| `name` | string | Accommodation name. |
+| `nights` | string | Human-readable stay dates or nights. |
+| `loc` | string | Area or location. |
+| `url` | string | Optional verified HTTP(S) website or map link. |
 | **Day** | | |
-| `title` | string | What's the day about? Specific not generic. |
-| `date` | `YYYY-MM-DD` | |
-| `town` | string | Optional. |
-| `lat` / `lon` | number | Optional **day-centre** pin (decimal degrees) for the whole-trip map. Falls back to the day's first located stop if omitted. |
-| `tags` | string[] | Emoji + short label each. |
-| `routeMapUrl` | string | **Leave blank** — auto-built from stops' `placeQuery`. Only override if you have a specific waypoint sequence. |
-| `checklist` | string[] | Optional per-day to-dos (a tickable "Checklist" block on the day). Device-only state. |
-| `costs` | `{n,c}[]` | Optional paid items for the day. `n` = name, `c` = **per-person** cost in `baseCurrency`. App multiplies by `travelers` and shows a `homeCurrency` estimate. `[]` (empty) shows "No paid attractions today". |
-| `timeline` | array | **Sorted by time ascending.** |
+| `title` | string | Specific description of the day. |
+| `date` | `YYYY-MM-DD` | Use the intended calendar date. |
+| `town` | string | Optional base town. |
+| `lat` / `lon` | number | Optional map centre in decimal degrees. |
+| `tags` | string[] | Short, specific day themes. |
+| `routeMapUrl` | string | Usually leave blank; directions can be built from stops' `placeQuery`. Supply a verified HTTP(S) route only when needed. |
+| `checklist` | string[] | Concrete day-of tasks. Completion is stored separately. |
+| `costs` | `{n,c}[]` | Optional paid items: `n` is the name, `c` the per-person amount in `baseCurrency`. |
+| `timeline` | array | Stops in time order. |
 | **Stop** | | |
-| `time` | `HH:MM` | 24-hour. |
-| `label` | string | The descriptive line. **This is where the trip's voice lives.** See examples. |
-| `placeQuery` | string | Google Maps search query. Specific names only. Omit for vague stops ("Dinner nearby"). |
-| `lat` / `lon` | number | **Decimal degrees** (e.g. `46.5197`, `6.6323`). Plot the stop on the in-app per-day map. Include for every stop with a real physical location; omit both for vague stops ("dinner nearby", "drive back"). See "Geolocation" below. |
-| `note` | string | Atmospheric / context line. One sentence. |
-| `kind` | enum | `"normal"` / `"highlight"` (red dot, ~1–3 per day) / `"sleep"` (last item of the day). |
-| `stopInfo` | object | **Only when it actually adds value.** See "When to use stopInfo" above. |
-| `bookLink` | `{label, url}` | Klook search URLs only. Skip for free / non-bookable stops. |
+| `time` | `HH:MM` | 24-hour local time. |
+| `label` | string | Specific, readable stop name. |
+| `placeQuery` | string | A precise map-search name, omitted for vague activities. |
+| `lat` / `lon` | number | Optional exact location; supply both together in decimal degrees. |
+| `note` | string | Context, atmosphere, or a short explanation. |
+| `kind` | enum | `"normal"`, `"highlight"`, or `"sleep"`. Use highlights sparingly. |
+| `stopInfo` | object | Optional `parking`, `fee`, `hours`, `duration`, and `tip` fields. |
+| `bookLink` | `{label, url}` | Optional readable label and verified HTTP(S) booking URL. |
 
-### `bookLink` — Klook only
+### `bookLink` — Klook preference
+
+For real ticket recommendations under this guide, use Klook when an appropriate listing is available; do not invent a listing. The app itself accepts HTTP(S) booking links and does not enforce a provider. Use another verified provider when the user asks for it. The fictional documentation example uses a placeholder:
 
 ```json
-"bookLink": {
-  "label": "Book on Klook",
-  "url":   "https://www.klook.com/search/?query=jungfraujoch"
+{
+  "bookLink": {
+    "label": "Bellora garden tickets",
+    "url": "https://example.com/bellora-gardens"
+  }
 }
 ```
 
-Add **only** for paid attractions / experiences that exist as a bookable product (cable cars, cog railways, castle entries, guided tours, day cruises, museum tickets). **Skip** for restaurants, free sights, airport arrivals, hotel check-ins, transit.
+Only include a ticket link when it is relevant. Never imply that a linked booking has already been purchased unless the user has confirmed that.
 
----
+## Hotels — accommodation in Essentials
 
-## Hotels — the Overview "Your Hotels" cards
-
-The `hotels` array drives the Overview's hotel cards. Two situations:
-
-- **The traveller already has hotels** → ask for the names + areas (and dates if they have them) and transcribe them into `hotels`. Don't invent links you can't trust; use a Google-Hotels or maps search URL if no direct booking link was given, or omit `url`.
-- **The traveller wants suggestions** → propose 1 hotel per location (or per leg of the trip), matched to their vibe and budget, with a one-line `loc`. Set `url` to a search link they can act on, e.g. `https://www.google.com/travel/hotels/<hotel%20name>` or a Booking/Kayak search. Don't fabricate exact prices or a specific room booking.
+Use the `hotels` array for known or requested accommodation. Keep stays in travel order. Include a readable location and dates when known; do not invent a booking, room price, or confirmation.
 
 ```json
-"hotels": [
-  { "nights": "Nights 1–3 · 15–17 Oct", "name": "Park Hyatt Tokyo", "loc": "Shinjuku, Tokyo",
-    "url": "https://www.google.com/travel/hotels/Park%20Hyatt%20Tokyo" },
-  { "nights": "Nights 4–6 · 18–20 Oct", "name": "Hoshinoya Kyoto", "loc": "Arashiyama, Kyoto" }
-]
+{
+  "hotels": [
+    {
+      "name": "Harbour House",
+      "nights": "14–20 May 2027",
+      "loc": "Bellora harbour",
+      "url": "https://example.com/harbour-house"
+    }
+  ]
+}
 ```
 
-Order hotels by stay sequence. `name` is the only required field — `nights`, `loc`, `url` are all optional and the card adapts to whatever you provide. Keep `tags` like `"🏨 Park Hyatt"` on the matching day so the day cards and hotel list line up.
+A final `kind: "sleep"` stop can identify where the day ends. The hotel array supplies trip-level stay information; these are related fields, not expense transactions.
 
----
+## Bookings & Prep — imported information in Essentials
 
-## Bookings & Prep — Overview chips and the Pre-Departure checklist
+### `bookings` — useful booking links
 
-Both are **optional**, trip-level arrays. Add them when the trip has things worth booking ahead or packing for; omit them entirely for a simple trip (the app just hides those sections).
-
-### `bookings` — "Book in Advance" chips
-
-A short row of tappable chips on the Overview for the experiences worth reserving before arrival (cable cars, summit railways, popular tours, day cruises). Mirror the `bookLink`s you used in the timeline so the traveller has a one-tap list.
+Keep the trip-level booking list short and relevant. It can repeat a stop's `bookLink` for convenient access. A link is not proof of a paid reservation.
 
 ```json
-"bookings": [
-  { "ico": "🏔", "label": "Mt Fuji day tour", "url": "https://www.klook.com/search/?query=mount%20fuji" },
-  { "ico": "⛩", "label": "TeamLab tickets",   "url": "https://www.klook.com/search/?query=teamlab%20tokyo" }
-]
+{
+  "bookings": [
+    {
+      "ico": "🎟",
+      "label": "Bellora gardens",
+      "url": "https://example.com/bellora-gardens"
+    }
+  ]
+}
 ```
 
-- `label` and `url` are required (`http(s)://…`, Klook search URLs preferred, same as `bookLink`); `ico` is one optional emoji (defaults to 🎟).
-- Keep it to the genuinely book-ahead items — 4–8 chips, not every paid stop.
+Use `label` and `url` for each item. `ico` is optional display text. Do not add links merely to fill this section.
 
-### `prep` — the Pre-Departure checklist
+### `prep` — the preparation checklist
 
-Powers a grouped, tickable packing & documents list reached from an Overview tile. Organise into a handful of titled sections (Documents, Money, Pre-Book, Pack, Apps, Flight Day…), each with `items`. Ticks are saved per-device.
+Tailor item definitions to the trip and keep each `id` stable when editing an existing plan. Checklist completion is local app state and is not generated by this schema.
 
 ```json
-"prep": [
-  { "title": "📄 Documents", "items": [
-    { "id": "doc-passport", "text": "Passport valid 6+ months", "hint": "check expiry vs return date" },
-    { "id": "doc-visa", "text": "Visa / eTA approved", "hint": "" }
-  ]},
-  { "title": "🎒 Pack", "items": [
-    { "id": "pack-adapter", "text": "Type A/B power adapter", "hint": "Japan is 100V" }
-  ]}
-]
+{
+  "prep": [
+    {
+      "title": "Before departure",
+      "items": [
+        {
+          "id": "save-bookings",
+          "text": "Save Bellora accommodation and ticket bookings",
+          "hint": "Keep the confirmations available on the device"
+        },
+        {
+          "id": "pack-walking-shoes",
+          "text": "Pack walking shoes for Orven ridge",
+          "hint": "Check the actual forecast before packing"
+        }
+      ]
+    }
+  ]
+}
 ```
 
-- Each section needs a `title` and an `items` array; each item needs `text`. `id` should be a short stable slug (used to remember the tick — auto-generated if omitted); `hint` is an optional sub-line of context.
-- Tailor it to the actual trip: weather-appropriate clothing, the destination's plug type, local emergency numbers, any visa/insurance rules, and the specific attractions to pre-book.
-
----
+For a real trip, verify destination-specific requirements rather than copying fictional examples or guessing visa, insurance, weather, plug, or emergency-number details. Omit this section if the user does not need it or the facts are unknown.
 
 ## Geolocation — `lat` / `lon`
 
-The app draws a **per-day map**: every stop that has coordinates becomes a numbered pin, connected in time order. To make this work, give each physically-located stop a `lat` and `lon` in **decimal degrees**.
+Supply both coordinates together for a known fixed location. Use decimal degrees: latitude from -90 to 90 and longitude from -180 to 180. Omit both if the location is vague or uncertain.
 
 ```json
 {
-  "time": "09:45",
-  "label": "Chapel Bridge (Kapellbrücke) + Old Town",
-  "placeQuery": "Kapellbrucke Chapel Bridge Lucerne",
-  "lat": 47.0517,
-  "lon": 8.3076,
-  "note": "Europe's oldest covered wooden bridge, built 1333",
-  "kind": "highlight"
+  "time": "11:00",
+  "label": "Bellora gardens — east entrance",
+  "placeQuery": "Bellora gardens east entrance",
+  "lat": 45.001,
+  "lon": 12.002,
+  "kind": "highlight",
+  "note": "Fictional location used only to demonstrate the schema"
 }
 ```
 
-Rules:
-- **Decimal degrees only.** `47.0517`, not `47°3'6"N`. Negative for South/West (`-33.8688`, `151.2093`).
-- **4–5 decimal places** is plenty (~1–10 m accuracy). Don't pad with fake precision.
-- **Be accurate.** Coordinates should point at the actual named place — the bridge, the summit station, the trailhead — not the town centre. If you're unsure of a precise spot, use the **town/landmark** coordinates rather than guessing wildly; a roughly-right pin beats a pin in the wrong country.
-- **Omit both** `lat` and `lon` for vague stops with no fixed point ("dinner nearby", "scenic drive back", "free afternoon"). A day with no located stops simply shows no detailed map — that's fine.
-- `lat`/`lon` and `placeQuery` are independent: `placeQuery` opens Google Maps, `lat`/`lon` draws the in-app pin. Provide both when you can.
-
----
+The coordinates above are synthetic fixture values. They do not identify a verified attraction. For real itineraries, use the entrance or stop the traveller needs, not a guessed town centre. Keep `placeQuery` useful even when coordinates are supplied.
 
 ## Anti-patterns to avoid
 
-These are the most common mistakes AIs make when generating trip JSON. Don't.
-
 ### 1. Pill spam on obvious stops
-```jsonc
-// ❌ Bad — every airport gets the same useless triplet
-{
-  "time": "11:00",
-  "label": "Arrive at Salalah Airport",
-  "stopInfo": { "fee": 0, "duration": "1 hr", "hours": "24/7" }
-}
 
-// ✅ Good — clean, lets the next item shine
+```jsonc
+// Bad: a routine arrival does not need a metadata field for everything.
 {
-  "time": "11:00",
-  "label": "Arrive at Salalah Airport — pick up rental SUV",
-  "placeQuery": "Salalah Airport",
-  "kind": "normal"
+  "time": "09:00",
+  "label": "Arrive in Bellora",
+  "placeQuery": "Bellora arrival point",
+  "kind": "normal",
+  "stopInfo": {
+    "fee": 0,
+    "hours": "Open all day",
+    "duration": "1 hour"
+  }
 }
 ```
+
+For an ordinary arrival, use a clear label and any necessary transport note; omit the unhelpful `stopInfo` fields.
 
 ### 2. Generic labels with info dumped to fields
-```jsonc
-// ❌ Bad — label is bland, real info hidden in note/tip
-{
-  "time": "16:00",
-  "label": "Visit a viewpoint",
-  "note": "It's a famous vineyard area",
-  "stopInfo": { "tip": "Best at sunset" }
-}
 
-// ✅ Good — label is the headline, note is the colour
+```jsonc
+// Bad: the label hides the actual stop.
 {
-  "time": "16:00",
-  "label": "Lavaux Vineyards — Chexbres Viewpoint",
-  "placeQuery": "Lavaux Vineyards Chexbres Viewpoint",
-  "note": "UNESCO terraced vineyards overlooking Lake Geneva — the Riviera's signature view",
-  "kind": "highlight"
+  "time": "16:30",
+  "label": "Viewpoint",
+  "placeQuery": "Bellora lighthouse north headland",
+  "kind": "highlight",
+  "stopInfo": { "tip": "This is the north headland lighthouse walk" }
 }
 ```
 
-### 3. Hours / fee filled with meaningless values
-```jsonc
-// ❌ Bad — adds pills, removes nothing if deleted
-"stopInfo": { "fee": 0, "hours": "Open all day", "duration": "1 hr" }
+Use `label: "Bellora lighthouse — north headland walk"`. Put atmosphere in `note`, and reserve `tip` for advice that changes what the traveller does.
 
-// ✅ Good — only what's worth saying
-"stopInfo": { "tip": "Rocks become slippery during Khareef rain" }
+### 3. Hours / fee filled with meaningless values
+
+```jsonc
+// Avoid generic filler like this; omit unknown or unnecessary fields.
+{
+  "stopInfo": {
+    "fee": 0,
+    "hours": "Business hours",
+    "duration": "Some time",
+    "tip": "Enjoy the visit"
+  }
+}
 ```
 
 ### 4. Restating the obvious
-```jsonc
-// ❌ Bad — duration on a dinner
-{ "label": "Dinner at Le Mary Celeste", "stopInfo": { "duration": "1.5 hr" } }
 
-// ✅ Good — no stopInfo needed
-{ "label": "Dinner at Le Mary Celeste", "placeQuery": "Le Mary Celeste Paris",
-  "stopInfo": { "tip": "Book a table 1 week ahead — small natural-wine bar" } }
+```jsonc
+// Bad: the practical fields add no information.
+{
+  "label": "Lunch at Bellora harbour",
+  "placeQuery": "Bellora harbour",
+  "stopInfo": { "tip": "Eat lunch", "duration": "Lunch time" }
+}
 ```
 
 ### 5. Generic tags
+
 ```jsonc
-// ❌ Bad
-"tags": ["Day 1", "Travel"]
-
-// ✅ Good — distinct emoji + concrete content
-"tags": ["🚗 Scenic Drive", "🏰 Chillon", "🛏 Le Mirador"]
+// Prefer specific themes such as these over generic "Travel" or "Activities".
+{ "tags": ["🌿 Bellora gardens", "🥾 Orven ridge"] }
 ```
-
----
 
 ## Two good examples to model on
 
 ### Example A — a richly-labelled day (mountain trip)
 
+This example is fictional. Its names, coordinates, transport details, and times are placeholders.
+
 ```json
 {
-  "title": "Rochers-de-Naye + Alpine Scenic Drive Loop",
-  "date": "2026-05-27",
-  "tags": ["🚞 Cog Railway", "⛰ 2,042m Peak", "🚗 Alpine Loop"],
+  "title": "Orven ridge and lake",
+  "date": "2027-09-09",
+  "town": "Orven",
+  "lat": 46.1,
+  "lon": 10.2,
+  "tags": ["🥾 Ridge walk", "🏞 Lake path"],
   "timeline": [
     {
-      "time": "08:30",
-      "label": "Drive down to Montreux station — board the cog railway",
-      "placeQuery": "Montreux Railway Station Switzerland",
-      "lat": 46.4337, "lon": 6.9106,
-      "kind": "normal"
-    },
-    {
-      "time": "09:24",
-      "label": "Rochers-de-Naye — 50-min cog railway to 2,042m",
-      "placeQuery": "Rochers-de-Naye Switzerland",
-      "lat": 46.4318, "lon": 6.9761,
-      "note": "Sweeping panorama over Lake Geneva to the Alps · climbs 1,600m",
+      "time": "09:00",
+      "label": "Orven ridge — shuttle to the trailhead",
+      "placeQuery": "Orven ridge shuttle car park",
+      "lat": 46.101,
+      "lon": 10.201,
       "kind": "highlight",
-      "stopInfo": { "tip": "Sit on the right going up for lake views" },
-      "bookLink": { "label": "Book on Klook", "url": "https://www.klook.com/search/?query=rochers-de-naye" }
+      "note": "Start with the ridge section while there is time to spare",
+      "stopInfo": {
+        "parking": "Shuttle car park below Orven ridge",
+        "hours": "Last return shuttle 17:30",
+        "tip": "Check trail conditions before leaving"
+      },
+      "bookLink": {
+        "label": "Orven shuttle tickets",
+        "url": "https://example.com/orven-shuttle"
+      }
     },
     {
-      "time": "10:30",
-      "label": "Marmot Paradise + summit ridge walks",
-      "placeQuery": "Marmot Paradise Rochers-de-Naye",
-      "lat": 46.4322, "lon": 6.9772,
-      "note": "Marmots included with your ticket · La Rambertia alpine garden opens Jun–Sep",
-      "kind": "highlight"
+      "time": "13:00",
+      "label": "Orven lake — picnic and lakeside walk",
+      "placeQuery": "Orven lake picnic area",
+      "lat": 46.102,
+      "lon": 10.202,
+      "kind": "normal",
+      "note": "Leave a relaxed afternoon for the lake path"
     },
     {
-      "time": "14:00",
-      "label": "Start alpine scenic drive: Villars-sur-Ollon",
-      "placeQuery": "Villars-sur-Ollon Switzerland",
-      "lat": 46.2978, "lon": 7.0553,
-      "note": "Mountain road atmosphere — better than a long cruise if you enjoy driving",
-      "kind": "highlight"
-    },
-    {
-      "time": "16:30",
-      "label": "Gstaad — coffee stop + short village walk",
-      "placeQuery": "Gstaad Switzerland",
-      "lat": 46.4722, "lon": 7.2888,
-      "kind": "normal"
-    },
-    {
-      "time": "18:15",
-      "label": "Gruyères — medieval village evening stop",
-      "placeQuery": "Gruyeres Switzerland",
-      "lat": 46.5841, "lon": 7.0827,
-      "note": "Short walk, photos, dinner nearby",
-      "kind": "highlight"
-    },
-    {
-      "time": "21:30",
-      "label": "Scenic drive back to Le Mirador",
+      "time": "18:00",
+      "label": "Pine Lodge — return for the evening",
+      "placeQuery": "Pine Lodge Orven",
+      "lat": 46.103,
+      "lon": 10.203,
       "kind": "sleep"
     }
   ]
 }
 ```
 
-Note how:
-- Most stops have **no** `stopInfo`. The label + note do the work.
-- Only one stop has `stopInfo`, and it's a single actionable tip.
-- Labels include specific details (50-min cog, 2,042m, "scenic drive: Villars-sur-Ollon").
-- Notes add atmosphere ("Mountain road atmosphere — better than a long cruise…").
-- Every fixed location has `lat`/`lon`; the final "scenic drive back" stop **omits** them (no single point).
-- Last stop is `kind: "sleep"`.
+Specific labels carry the plan. Practical metadata appears where the shuttle and trail decision need it, rather than on every stop. No stop implies a real booking or verified mountain condition.
 
 ### Example B — a richly-labelled day (city + nature)
 
+This is also fictional. The fee uses the legacy `chf` key, but the containing trip's `baseCurrency` determines the displayed currency.
+
 ```json
 {
-  "title": "Lucerne + Chapel Bridge + Mount Pilatus",
-  "date": "2026-05-31",
-  "tags": ["🌉 Old Town", "⛰ Pilatus 2,132m"],
+  "title": "Bellora gardens and harbour",
+  "date": "2027-05-16",
+  "town": "Bellora",
+  "lat": 45.0,
+  "lon": 12.0,
+  "tags": ["🌿 Gardens", "🌊 Harbour"],
   "timeline": [
     {
-      "time": "08:00",
-      "label": "Lungern Viewpoint — lake-in-valley panorama",
-      "placeQuery": "Lungern Viewpoint Switzerland",
-      "lat": 46.7872, "lon": 8.1588,
-      "kind": "highlight"
-    },
-    {
-      "time": "09:45",
-      "label": "Chapel Bridge (Kapellbrücke) + Old Town",
-      "placeQuery": "Kapellbrucke Chapel Bridge Lucerne",
-      "lat": 47.0517, "lon": 8.3076,
-      "note": "Europe's oldest covered wooden bridge, built 1333",
-      "kind": "highlight"
-    },
-    {
-      "time": "14:30",
-      "label": "Mount Pilatus — cable car from Kriens (2,132m)",
-      "placeQuery": "Mount Pilatus Switzerland",
-      "lat": 46.9790, "lon": 8.2525,
-      "note": "World's steepest cogwheel railway option",
+      "time": "11:00",
+      "label": "Bellora gardens — east entrance",
+      "placeQuery": "Bellora gardens east entrance",
+      "lat": 45.001,
+      "lon": 12.002,
       "kind": "highlight",
+      "note": "Follow the shaded paths before heading to the harbour",
       "stopInfo": {
-        "fee": { "chf": 59.90, "note": "Golden Round Trip incl. boat + cogwheel + cableway" },
-        "hours": "Last cogwheel up 16:10",
-        "duration": "4–5 hr",
-        "tip": "UP via cogwheel from Alpnachstad is scarier; DOWN via cableway is faster"
+        "fee": { "chf": 12, "note": "Fictional adult ticket" },
+        "hours": "10:00–18:00",
+        "duration": "2 hours",
+        "parking": "East gate car park",
+        "tip": "Keep the saved booking ready at the entrance"
       },
-      "bookLink": { "label": "Book on Klook", "url": "https://www.klook.com/search/?query=mount%20pilatus%20golden%20round%20trip" }
+      "bookLink": {
+        "label": "Garden tickets",
+        "url": "https://example.com/bellora-gardens"
+      }
     },
     {
-      "time": "22:00",
-      "label": "Drive back to Interlaken (~1h 20m)",
-      "note": "⚠ Longest day — expect ~23:30 hotel arrival",
+      "time": "13:00",
+      "label": "Bellora harbour — lunch by the waterfront",
+      "placeQuery": "Bellora harbour waterfront",
+      "lat": 45.002,
+      "lon": 12.003,
+      "kind": "normal"
+    },
+    {
+      "time": "19:00",
+      "label": "Harbour House — return for the evening",
+      "placeQuery": "Harbour House Bellora",
+      "lat": 45.003,
+      "lon": 12.004,
       "kind": "sleep"
     }
   ]
 }
 ```
 
-Note the variety: **most stops are minimal**, only the Pilatus highlight earns a full `stopInfo` block because every field there carries real information (the multi-modal fee, the operating cutoff, the genuine "which way is scarier" insight).
-
----
+The paid stop has a fee, hours, parking, duration, and useful booking link. Lunch and the overnight stop remain simple.
 
 ## Single-day JSON (editing one day in-app)
 
-The app lets the user open any day and tap **"Edit JSON"** to replace just that one day. So if they only want to add or rework a single day, **return one *day* object** — not a whole trip:
+For a request to add or rework just one existing day, return one **day object**, not a whole trip. In the app, select the intended day, open **Essentials → Day information & checklist**, then **Paste or edit this day’s JSON**. Pasting there replaces that day's plan; whole-trip import is a different flow.
 
 ```json
 {
-  "title": "Kyoto — Fushimi Inari at dawn",
-  "date": "2026-10-18",
-  "town": "Kyoto",
-  "tags": ["⛩ Fushimi Inari", "🍵 Gion"],
+  "title": "Bellora old town and harbour",
+  "date": "2027-05-17",
+  "town": "Bellora",
+  "tags": ["🚶 Old town"],
   "timeline": [
-    { "time": "06:30", "label": "Fushimi Inari — climb the torii gates before the crowds",
-      "placeQuery": "Fushimi Inari Taisha", "lat": 34.9671, "lon": 135.7727,
-      "note": "Thousands of vermilion gates — the lower loop takes ~45 min", "kind": "highlight" },
-    { "time": "21:00", "label": "Back to the ryokan", "kind": "sleep" }
+    {
+      "time": "10:00",
+      "label": "Bellora stone bridge — old town walk",
+      "placeQuery": "Bellora stone bridge",
+      "lat": 45.004,
+      "lon": 12.005,
+      "kind": "highlight",
+      "note": "Fictional example of a replacement day"
+    },
+    {
+      "time": "19:00",
+      "label": "Harbour House — return for the evening",
+      "placeQuery": "Harbour House Bellora",
+      "lat": 45.003,
+      "lon": 12.004,
+      "kind": "sleep"
+    }
   ]
 }
 ```
 
-A day object follows the **Day** schema exactly (the object inside the `days` array): `title` and `date` required, `timeline` sorted by time, last stop `kind: "sleep"`. The same voice and `stopInfo` rules apply. Make clear in your reply which mode you've used — whole trip vs. single day — so the user pastes it into the right dialog (📁 Import JSON for a whole trip, a day's **Edit JSON** for one day).
-
----
+A day follows the **Day** schema: provide its `title`, intended `date`, and ordered `timeline`; add optional fields only when useful. The same label, note, geolocation, and `stopInfo` guidance applies. Agree on whole-trip versus single-day mode before returning raw JSON so the user chooses the correct import control.
 
 ## Pre-flight checklist before you return JSON
 
-- [ ] Every label is **specific** — names places, includes useful detail (elevation, distance, era, signature dish)
-- [ ] Atmospheric / contextual text lives in `note`, not `stopInfo.tip`
-- [ ] No `fee: 0` on airports, beaches, viewpoints, casual stops
-- [ ] No `hours: "Open all day"` / `"24/7"` / `"08:00–22:00"` for non-noteworthy times
-- [ ] No `duration` on trivial stops (airport arrivals, casual meals)
-- [ ] `tip` is **actionable** — would change what the traveller does
-- [ ] `kind: "highlight"` is on 1–3 stops per day, not every stop
-- [ ] Last stop of the day is `kind: "sleep"`
-- [ ] `placeQuery` is a specific Google-searchable name, omitted when stop is vague
-- [ ] `lat`/`lon` in **decimal degrees** on every fixed-location stop; both omitted for vague stops; coordinates point at the actual place
-- [ ] `bookLink` only on paid attractions; only Klook URLs
-- [ ] `tags` use emoji + short label (no "Day 1" / "Travel" generics)
-- [ ] `hotels` filled when known/requested — `name` always, plus `loc`/`url` where you can; ordered by stay; no fabricated prices
-- [ ] `bookings` chips (if used) mirror the timeline's `bookLink`s — `label` + `url` each; 4–8 max
-- [ ] `prep` (if used) is tailored to *this* destination — right plug type, weather, local emergency numbers, real visa/insurance rules
-- [ ] `costs` (if used) are **per-person** in `baseCurrency`; `checklist` items are concrete day-of to-dos
-- [ ] Dates ISO, times 24h, days sorted, timeline within each day sorted by time
-- [ ] No prose outside the JSON. No code fences. Raw JSON only.
+- [ ] Every stop label is specific and useful without opening a detail sheet.
+- [ ] Context lives in `note`; practical information lives in `stopInfo`.
+- [ ] Optional fees, hours, duration, parking, and tips are meaningful and verified for a real trip.
+- [ ] Unknown facts are omitted rather than invented.
+- [ ] Highlights are selective; the final overnight stop uses `kind: "sleep"` when appropriate.
+- [ ] `placeQuery` identifies a useful map destination; vague activities omit it.
+- [ ] Coordinates are decimal degrees, supplied as a pair, and verified for real fixed-location stops.
+- [ ] Booking URLs are relevant HTTP(S) links; no invented confirmations or ticket listings.
+- [ ] Tags describe the day; hotel stays are ordered; prices are not fabricated.
+- [ ] Prep item IDs remain stable when editing; checklist definitions do not include completion state.
+- [ ] `costs`, if supplied, use per-person amounts in `baseCurrency`.
+- [ ] Trip dates are valid ISO dates; days and 24-hour stop times are ordered coherently.
+- [ ] Existing trip IDs and relevant metadata are retained when revising an exported itinerary.
+- [ ] The output matches the requested whole-trip file/paste or single-day paste flow.
+- [ ] The output is itinerary JSON, not a full backup and not an expense export.
+- [ ] The final response is one raw JSON object, without prose or code fences, or one downloadable `.json` file when requested.
 
-Return only the JSON object. Nothing else.
+Return only the agreed JSON deliverable once the plan is ready.
