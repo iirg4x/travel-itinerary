@@ -1,5 +1,5 @@
 /* Compact calculator, using the same flat surface and native sheet lifecycle. */
-.converter-sheet { padding:0 18px calc(12px + var(--sheet-safe-bottom, env(safe-area-inset-bottom))); }
+.converter-sheet { --sheet-pad-top:0px; --sheet-pad-inline:18px; --sheet-pad-bottom:12px; }
 .converter-sheet .sheet-grip { margin:8px auto 0; }
 .converter-header { position:sticky; top:0; z-index:2; display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; min-height:44px; margin-bottom:10px; background:var(--card); }
 .converter-header h2 { margin:0; font-size:var(--type-control); font-weight:var(--weight-medium); line-height:1.3; text-align:center; }
@@ -24,4 +24,4 @@
 .converter-error[hidden] { display:none; }
 html[data-input-modality="keyboard"] .converter-sheet #converterAmount:focus,
 html[data-input-modality="keyboard"] .converter-currency:has(select:focus) { outline:2px solid var(--accent); outline-offset:3px; border-radius:4px; }
-@media (max-width:380px) { .converter-sheet { padding-left:16px; padding-right:16px; } }
+@media (max-width:380px) { .converter-sheet { --sheet-pad-inline:16px; } }

@@ -229,10 +229,22 @@ function companionViewport(){
  // During pinch, offsetTop is zoom panning rather than keyboard displacement.
  const inset=companionKeyboardOpen?Math.max(0,layoutHeight-h-(zoomed?0:v.offsetTop)):0;
  const style=document.documentElement.style;
+ style.setProperty('--layout-viewport-height',layoutHeight+'px');
  style.setProperty('--visual-viewport-height',h+'px');
  style.setProperty('--keyboard-inset',inset+'px');
  style.setProperty('--sheet-safe-bottom',companionKeyboardOpen?'0px':'env(safe-area-inset-bottom)');
  document.documentElement.dataset.keyboardOpen=String(companionKeyboardOpen);
+ // Scroll the inner pane only. Scrolling the page here would displace the
+ // saved itinerary position and recreate the gap around keyboard accessories.
+ if(companionKeyboardOpen && textEntry && active.closest('.sheet-scroll')) requestAnimationFrame(()=>{
+  if(document.activeElement!==active || !active.isConnected) return;
+  const pane=active.closest('.sheet-scroll'), field=active.getBoundingClientRect(), box=pane.getBoundingClientRect();
+  const header=pane.querySelector('.expense-sheet-header,.converter-header');
+  const top=box.top+(header?header.getBoundingClientRect().height:0)+8;
+  const bottom=box.bottom-52;
+  if(field.height>bottom-top || field.top<top) pane.scrollTop+=field.top-top;
+  else if(field.bottom>bottom) pane.scrollTop+=field.bottom-bottom;
+ });
 }
 if(window.visualViewport){visualViewport.addEventListener('resize',companionViewport);visualViewport.addEventListener('scroll',companionViewport);}
 window.addEventListener('resize',companionViewport);

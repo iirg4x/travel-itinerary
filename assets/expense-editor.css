@@ -1,5 +1,5 @@
 /* Flat native controls; the viewport owns keyboard placement, never autofocus. */
-.expense-sheet { padding:0 18px calc(16px + var(--sheet-safe-bottom, env(safe-area-inset-bottom))); max-height:calc(var(--visual-viewport-height, 100dvh) - var(--app-safe-top) - 8px); bottom:var(--keyboard-inset, 0px); scroll-padding-top:60px; }
+.expense-sheet { --sheet-pad-top:0px; --sheet-pad-inline:18px; --sheet-pad-bottom:16px; --sheet-scroll-top:60px; }
 .expense-sheet .sheet-grip { margin:8px auto 0; }
 .expense-sheet .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .expense-sheet-header { position:sticky; top:0; z-index:2; display:grid; grid-template-columns:minmax(44px,1fr) minmax(0,max-content) minmax(44px,1fr); align-items:center; gap:8px; min-height:48px; padding:0; background:var(--card); }
@@ -30,7 +30,6 @@
 .expense-delete { display:block; width:100%; min-height:44px; margin:12px 0 0; padding:10px 0; color:var(--red); font-size:var(--type-control); line-height:1.4; border:0; border-radius:6px; background:transparent; }
 /* The native accessory may overlap the lowest part of the visual viewport.
    Delete returns with the viewport, rather than becoming a covered action. */
-html[data-keyboard-open="true"] .expense-sheet { padding-bottom:60px; scroll-padding-bottom:60px; }
 html[data-keyboard-open="true"] .expense-sheet .expense-delete { display:none; }
 html[data-input-modality="keyboard"] .expense-sheet button:focus,
 html[data-input-modality="keyboard"] .expense-amount-control:has(input:focus),
@@ -39,4 +38,4 @@ html[data-input-modality="keyboard"] .expense-currency:has(select:focus),
 html[data-input-modality="keyboard"] .expense-detail-row:has(:focus) { outline:2px solid var(--accent); outline-offset:2px; }
 .expense-sheet .expense-form-error { color:var(--error-text); font-size:var(--type-body); line-height:1.4; margin:4px 0 8px; }
 .expense-form-error[hidden] { display:none; }
-@media (max-width:380px) { .expense-sheet { padding-left:16px; padding-right:16px; } }
+@media (max-width:380px) { .expense-sheet { --sheet-pad-inline:16px; } }

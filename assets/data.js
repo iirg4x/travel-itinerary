@@ -371,7 +371,7 @@ App.prototype.sheet = function (innerHTML) {
   if (previous) previous.close({ immediate: true, restoreFocus: false, keepScrollLock: true });
 
   const back = h('<div class="sheet-backdrop"></div>');
-  const sheet = h('<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="sheet-grip"></div>' + innerHTML + '</div>');
+  const sheet = h('<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="sheet-scroll"><div class="sheet-grip"></div>' + innerHTML + '</div></div>');
   const heading = sheet.querySelector('h1,h2,h3');
   if (heading) { heading.id = heading.id || 'sheet-title-' + uid(); sheet.setAttribute('aria-labelledby', heading.id); }
   else sheet.setAttribute('aria-label', 'Trip details');
