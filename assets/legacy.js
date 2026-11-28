@@ -298,16 +298,34 @@ class View {
   unmount(){}
 }
 
-/* ─── Router: hash routes + directional transitions ─── */
+/* Hash routes render once, without animated copies of entire screens. */
 class Router {
-  constructor(app){ this.app = app; this.routes = []; this.current = null; this.lastLevel = 0; window.addEventListener('hashchange', ()=>this.resolve()); }
+  constructor(app){
+    this.app = app; this.routes = []; this.current = null;
+    this._scrollPositions = new Map();
+    // The router owns reading positions; native history restoration would race
+    // it and can attribute the destination's position to the outgoing screen.
+    if(typeof history !== 'undefined' && 'scrollRestoration' in history) history.scrollRestoration='manual';
+    window.addEventListener('hashchange', ()=>this.resolve());
+    // Commit internal navigation in the tap itself, including the selected tab.
+    // Back/forward and externally supplied hashes still use hashchange.
+    if(document.addEventListener) document.addEventListener('click', event=>{
+      if(event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link=event.target.closest && event.target.closest('a[href^="#/"]');
+      if(!link || link.target || link.hasAttribute('download')) return;
+      event.preventDefault(); this.go(link.getAttribute('href').slice(1));
+    });
+  }
   add(pattern, factory, level){
     const keys = [];
     const rx = new RegExp('^' + pattern.replace(/:[^/]+/g, m => { keys.push(m.slice(1)); return '([^/]+)'; }) + '$');
     this.routes.push({ rx, keys, factory, level: level||0 });
     return this;
   }
-  go(path){ if(('#'+path) === location.hash) this.resolve(); else location.hash = path; }
+  go(path, opts){
+    if(('#'+path) !== location.hash) history.pushState(null, '', '#'+path);
+    this.resolve(opts);
+  }
   resolve(opts){
     // Match the encoded path first: decoding the whole path turns an ID's %2F
     // into a route separator and double-decodes literal percent signs.
@@ -324,62 +342,37 @@ class Router {
     if(!match){ location.hash = '/trips'; return; }
     const view = def.factory(params);
     view.level = def.level;
-    let dir = view.level > this.lastLevel ? 'fwd' : (view.level < this.lastLevel ? 'back' : 'fade');
-    // Staying inside the Map view (switching day chips) shouldn't replay the transition.
-    if(this.current && this.current.tab==='map' && view.tab==='map') dir = 'none';
-    else if(this.current){
-      // Tab-to-tab: swipe in the direction of the tab bar, so it always matches the row.
-      const TAB_ORDER=['overview','days','map','spend','convert'];
-      const a=TAB_ORDER.indexOf(this.current.tab), b=TAB_ORDER.indexOf(view.tab);
-      if(a!==-1 && b!==-1 && a!==b) dir = b>a ? 'fwd' : 'back';
-      // Day-to-day navigation (same tab/level): swipe in the direction of travel.
-      else if(dir==='fade' && this.current.params && view.params
-              && this.current.params.n!=null && view.params.n!=null){
-        const x=+this.current.params.n, y=+view.params.n;
-        if(y>x) dir='fwd'; else if(y<x) dir='back';
-      }
-    }
-    this.lastLevel = view.level;
     // Remember the current location so a cold app launch can restore it.
     try{ Storage.set('last_route', path); }catch(e){}
-    this._render(view, (opts && opts.instant) ? 'none' : dir, opts);
+    this._render(view, 'none', opts);
   }
   _render(view, dir, opts){
-    const keepScroll = !!(opts && opts.keepScroll);
-    const prevY = keepScroll ? window.scrollY : 0;
+    const prevY = window.scrollY;
+    const focusDay = opts && opts.resetScroll && document.activeElement?.dataset?.day;
+    const path = location.hash.slice(1);
+    // Overview, Days and Day links can display the same day. Share its reading
+    // position so returning through the Trip tab does not jump to the top.
+    const key = view.companion && view.tab==='trip' && view.trip
+      ? 'trip:'+view.trip.id+':day:'+view.idx : path;
+    if(this._scrollKey) this._scrollPositions.set(this._scrollKey, prevY);
+    const target = opts && opts.resetScroll ? 0 : opts && opts.keepScroll ? prevY : (this._scrollPositions.get(key) || 0);
+    if(this._renderPath && this._renderPath !== path && this.app._activeSheet){
+      this.app._activeSheet.close({ immediate:true, restoreFocus:false });
+    }
     if(this.current && this.current.unmount) try{ this.current.unmount(); }catch(e){}
     const node = view.build();
     const outlet = document.getElementById('outlet');
-    // Flush any in-flight transition before starting a new one. Rapid taps can leave
-    // several view nodes mid-animation in the outlet; collapse them to just the most
-    // recent (the real current view) so pages never stack/mix on top of each other.
-    const kids = [...outlet.children];
-    const oldNode = kids.length ? kids[kids.length - 1] : null;
-    for(const k of kids){ if(k !== oldNode) k.remove(); }
-    if(oldNode) oldNode.classList.remove('view-enter-fwd','view-enter-back','view-leave-fwd','view-leave-back','view-anim-fade');
-    const swipe = (dir==='fwd' || dir==='back') && oldNode;
-    if(swipe){
-      // Two-phase swipe: old view slides off while the new view slides in.
-      outlet.classList.add('swiping');
-      oldNode.classList.add(dir==='fwd' ? 'view-leave-fwd' : 'view-leave-back');
-      const drop = ()=>{ if(oldNode.parentNode) oldNode.remove(); if(outlet.children.length <= 1) outlet.classList.remove('swiping'); };
-      oldNode.addEventListener('animationend', drop, { once:true });
-      setTimeout(drop, 650);
-      node.classList.add(dir==='fwd' ? 'view-enter-fwd' : 'view-enter-back');
-      node.addEventListener('animationend', ()=>node.classList.remove('view-enter-fwd','view-enter-back'), { once:true });
-      outlet.appendChild(node);
-    } else {
-      if(dir!=='none') node.classList.add('view-anim-fade');
-      outlet.innerHTML = '';
-      outlet.appendChild(node);
-    }
-    // Snap to top instantly on a fresh page (html has scroll-behavior:smooth,
-    // which would otherwise animate the jump).
-    if(keepScroll) window.scrollTo({ top: prevY, left: 0, behavior: 'instant' });
-    else window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    outlet.replaceChildren(node);
     this.current = view;
+    this._scrollKey = key;
+    this._renderPath = path;
     this.app.applyChrome(view);
     try{ view.mount(); }catch(e){ console.error(e); }
+    if(focusDay !== undefined && focusDay !== false){
+      node.querySelector('[data-day="'+focusDay+'"]')?.focus({preventScroll:true});
+    }
+    // Exactly one restoration, after layout/mount and before the next paint.
+    window.scrollTo({ top:target, left:0, behavior:'instant' });
   }
 }
 /* ════════════ Views ════════════ */
@@ -1349,7 +1342,7 @@ class App {
       ui.close(); toast(n>1?('Imported '+n+' trips'):'Itinerary imported');
       onDone && onDone(lastId);
     });
-    setTimeout(()=>ui.$('#impText').focus(), 80);
+    if (ui.focus) ui.focus('#impText');
   }
 
   /* ── Create / edit trip meta ── */
@@ -1409,7 +1402,7 @@ class App {
         }
       }catch(e){ toast(e.message||'Could not save'); }
     });
-    setTimeout(()=>ui.$('#tfName').focus(), 80);
+    if (ui.focus) ui.focus('#tfName');
   }
 
   /* ── Per-trip action menu (edit / export / activate / delete) ── */
@@ -1460,7 +1453,7 @@ class App {
       try { this.store.update(trip.id, normalized); } catch(e){ toast(e.message || 'Could not save'); return; }
       ui.close(); toast('Itinerary updated'); onDone && onDone(trip.id);
     });
-    setTimeout(()=>ui.$('#jeText').focus(), 80);
+    if (ui.focus) ui.focus('#jeText');
   }
 
   /* ── Edit a single day's raw JSON directly ── */
@@ -1480,7 +1473,7 @@ class App {
       try { this.replaceDayJSON(trip.id, idx, this._parseImport(ui.$('#djText').value)); } catch(e){ toast(e.message || 'Could not update this day'); return; }
       ui.close(); toast('Day updated'); onDone && onDone(idx);
     });
-    setTimeout(()=>ui.$('#djText').focus(), 80);
+    if (ui.focus) ui.focus('#djText');
   }
 
   /* ── Add / edit / delete a day ── */
@@ -1514,7 +1507,7 @@ class App {
       try { this.store.update(trip.id, next); } catch(e){ toast(e.message || 'Could not save day'); return; }
       ui.close(); toast(editing?'Day saved':'Day added'); onDone && onDone(editing?idx:next.days.length-1);
     });
-    setTimeout(()=>ui.$('#dfTitle').focus(), 80);
+    if (ui.focus) ui.focus('#dfTitle');
   }
 
   /* ── Add / edit / delete a timeline stop ── */
@@ -1564,7 +1557,7 @@ class App {
       try { this.store.update(trip.id, next); } catch(e){ toast(e.message || 'Could not save stop'); return; }
       ui.close(); toast(editing?'Stop saved':'Stop added'); onDone && onDone();
     });
-    setTimeout(()=>ui.$('#sfLabel').focus(), 80);
+    if (ui.focus) ui.focus('#sfLabel');
   }
 }
 

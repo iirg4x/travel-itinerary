@@ -58,17 +58,17 @@ function setupPage({ editing = false, focus = false, controlled = true, waiting 
   return { state, document, navigator, window, registration, async ready() { await new Promise(resolve => setImmediate(resolve)); }, fire(type, fields = {}) { swEvents[type](fields); }, button() { return document.getElementById('updateBanner').querySelector('button'); }, message() { return document.querySelector('#updateBanner [data-update-message]').textContent; } };
 }
 (async () => {
-  await test('complete install precaches all 20 local assets without skipWaiting', async () => {
-    const w = setupWorker(); await w.fire('install'); assert.equal(w.stores.get('swiss-shell-v70').size, 20); assert.equal(w.state.skip, 0); assert(w.state.fetched.every(x => x.startsWith('https://example.test/travel-itinerary/')));
+  await test('complete install precaches all 19 local assets without skipWaiting', async () => {
+    const w = setupWorker(); await w.fire('install'); assert.equal(w.stores.get('swiss-shell-v71').size, 19); assert.equal(w.state.skip, 0); assert(w.state.fetched.every(x => x.startsWith('https://example.test/travel-itinerary/')));
   });
   await test('missing script rejects install and preserves the old shell', async () => {
-    const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); w.state.fail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v69')); assert(!w.stores.has('swiss-shell-v70'));
+    const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); w.state.fail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v69')); assert(!w.stores.has('swiss-shell-v71'));
   });
   await test('cache quota failure removes the incomplete new cache', async () => {
-    const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); w.state.putFail = '/assets/coast.png'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v69')); assert(!w.stores.has('swiss-shell-v70'));
+    const w = setupWorker(); await w.cache('swiss-shell-v70').put('./index.html', new Response('old')); w.state.putFail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v70')); assert(!w.stores.has('swiss-shell-v71'));
   });
   await test('HTML fallback masquerading as JavaScript rejects install', async () => {
-    const w = setupWorker(); w.state.html = '/assets/legacy.js'; await assert.rejects(w.fire('install')); assert(!w.stores.has('swiss-shell-v70'));
+    const w = setupWorker(); w.state.html = '/assets/legacy.js'; await assert.rejects(w.fire('install')); assert(!w.stores.has('swiss-shell-v71'));
   });
   await test('incomplete new cache cannot activate or remove old cache', async () => {
     const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); await assert.rejects(w.fire('activate')); assert(w.stores.has('swiss-shell-v69')); assert.equal(w.state.claim, 0);
@@ -80,7 +80,7 @@ function setupPage({ editing = false, focus = false, controlled = true, waiting 
     const w = setupWorker(); await w.fire('install'); w.state.offline = true; const before = w.state.fetched.length; for (const path of ['./index.html?launch=1', './?launch=1', './unknown/deep/path']) { const r = await w.fire('fetch', { request: w.request(path, 'navigate') }); assert.equal(r.status, 200); } assert.equal(w.state.fetched.length, before);
   });
   await test('every cached CSS JS image and manifest serves offline with no network', async () => {
-    const w = setupWorker(); await w.fire('install'); w.state.offline = true; const before = w.state.fetched.length; for (const path of vm.runInContext('SHELL_ASSETS', w.context)) { const r = await w.fire('fetch', { request: w.request(path + '?v=70') }); assert.equal(r.status, 200); } assert.equal(w.state.fetched.length, before);
+    const w = setupWorker(); await w.fire('install'); w.state.offline = true; const before = w.state.fetched.length; for (const path of vm.runInContext('SHELL_ASSETS', w.context)) { const r = await w.fire('fetch', { request: w.request(path + '?v=71') }); assert.equal(r.status, 200); } assert.equal(w.state.fetched.length, before);
   });
   await test('FX HTTP failures fall back to previously cached response', async () => {
     const w = setupWorker(); const request = new Request('https://open.er-api.com/v6/latest/USD'); await w.cache('swiss-runtime-v1').put(request, new Response('{"rates":{"AED":3.67}}')); w.state.fail = '/latest/USD'; const r = await w.fire('fetch', { request }); assert.equal(await r.text(), '{"rates":{"AED":3.67}}');

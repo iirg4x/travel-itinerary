@@ -97,50 +97,19 @@
     font-size: 22px; font-weight: 600; color: var(--navy-text);
     text-align: center;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    opacity: 0; transform: translateY(4px);
-    animation: titleIn .35s var(--ease) forwards;
+    opacity:1; transform:none;
   }
-  @keyframes titleIn { to { opacity: 1; transform: none; } }
   .appbar-spacer { width: 40px; flex: 0 0 auto; }
 
   /* ─── View outlet & transitions ─── */
   .view-outlet { position: relative; overflow-x: clip; }
-  /* While two views overlap during a swipe, clip vertically too so the taller
-     (absolutely-positioned) outgoing view can't briefly add a scrollbar — that
-     would shift every position:fixed element (e.g. the + button) sideways. */
-  .view-outlet.swiping { overflow-y: clip; }
   .view {
     max-width: var(--maxw); margin: 0 auto;
     padding: 18px 16px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 28px);
     min-height: 60vh;
   }
-  /* Full-page swipe: the incoming view glides in from one edge while the
-     outgoing view (positioned absolutely on top) slides off the other edge. */
-  .view-enter-fwd  { position: relative; z-index: 2; animation: swipeInRight .42s var(--ease) both; }
-  .view-enter-back { position: relative; z-index: 2; animation: swipeInLeft  .42s var(--ease) both; }
-  .view-leave-fwd, .view-leave-back {
-    position: absolute; top: 0; left: 0; right: 0; z-index: 1; pointer-events: none;
-  }
-  .view-leave-fwd  { animation: swipeOutLeft  .42s var(--ease) both; }
-  .view-leave-back { animation: swipeOutRight .42s var(--ease) both; }
-  /* Travel = half the viewport + half the element (+ a small buffer past any
-     scrollbar gutter), so a centred column on a wide screen always clears the
-     edge completely. On mobile this is just over 100% — fully off, then clipped. */
-  @keyframes swipeInRight { from { transform: translateX(calc(50vw + 50% + 24px)); }  to { transform: none; } }
-  @keyframes swipeInLeft  { from { transform: translateX(calc(-50vw - 50% - 24px)); } to { transform: none; } }
-  @keyframes swipeOutLeft  { from { transform: none; } to { transform: translateX(calc(-50vw - 50% - 24px)); } }
-  @keyframes swipeOutRight { from { transform: none; } to { transform: translateX(calc(50vw + 50% + 24px)); } }
-  /* Same-level tab swaps keep a soft fade */
-  .view-anim-fade { animation: fadeUp .46s var(--ease) both; }
-  @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-
-  /* staggered list reveal */
-  .stagger > * { opacity: 0; animation: fadeUp .42s var(--ease) forwards; }
-  .stagger > *:nth-child(1){ animation-delay:.02s } .stagger > *:nth-child(2){ animation-delay:.06s }
-  .stagger > *:nth-child(3){ animation-delay:.10s } .stagger > *:nth-child(4){ animation-delay:.14s }
-  .stagger > *:nth-child(5){ animation-delay:.18s } .stagger > *:nth-child(6){ animation-delay:.22s }
-  .stagger > *:nth-child(7){ animation-delay:.26s } .stagger > *:nth-child(8){ animation-delay:.30s }
-  .stagger > *:nth-child(n+9){ animation-delay:.34s }
+  /* Content is readable immediately; only sheets animate between states. */
+  .stagger > * { opacity:1; animation:none; }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }

@@ -220,6 +220,12 @@ App.prototype.restoreBackup = function (raw) {
   this.store.trips = JSON.parse(storage.trips_v1);
   this.store._sessionActive = null;
   this._sessionLastDays = new Map();
+  // Reading positions belong to the previous data, not the restored backup.
+  if (this.router) {
+    this.router._scrollPositions?.clear();
+    this.router._scrollKey = null;
+    this.router._renderPath = null;
+  }
   this.fx = new FX();
   const theme = storage.theme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
@@ -258,7 +264,6 @@ App.prototype.openRestore = function () {
       ui.close();
       const destination = Storage.get('last_route') || (id ? '/trip/' + encodeURIComponent(id) + '/overview' : '/trips');
       this.router.go(destination);
-      this.router.resolve();
       toast('Backup restored');
     } catch (error) { ui.$('#restoreStatus').textContent = error.message || 'Restore failed.'; }
   });
@@ -348,9 +353,22 @@ App.prototype.refreshDayRoute = function (day, previousTimeline) {
   }
 };
 
-/* Accessible native-feeling sheets, with unsaved-input detection for safe updates. */
+/* One sheet owns focus and motion at a time, including during replacement. */
 App.prototype.sheet = function (innerHTML) {
-  const previousFocus = document.activeElement;
+  const app = this;
+  const previous = app._activeSheet;
+  const pending = app._pendingSheetFocus;
+  const handoff = previous || (pending && pending.returnRoute === location.hash ? pending : null);
+  const previousFocus = handoff ? handoff.returnFocus : document.activeElement;
+  const previousFocusId = handoff ? handoff.returnFocusId : (previousFocus && previousFocus.id);
+  const previousFocusKey = handoff ? handoff.returnFocusKey : ['data-expense-id', 'data-details', 'data-visit'].map(attribute => ({ attribute, value: previousFocus && previousFocus.getAttribute && previousFocus.getAttribute(attribute) })).find(key => key.value != null);
+  const returnRoute = handoff ? handoff.returnRoute : location.hash;
+  const focusToken = {};
+  app._sheetFocusToken = focusToken;
+  app._pendingSheetFocus = null;
+  const backdropOpacity = previous && previous.back.isConnected ? getComputedStyle(previous.back).opacity : '0';
+  if (previous) previous.close({ immediate: true, restoreFocus: false, keepScrollLock: true });
+
   const back = h('<div class="sheet-backdrop"></div>');
   const sheet = h('<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="sheet-grip"></div>' + innerHTML + '</div>');
   const heading = sheet.querySelector('h1,h2,h3');
@@ -361,38 +379,103 @@ App.prototype.sheet = function (innerHTML) {
     const field = row.querySelector('input,select,textarea');
     if (label && field) { field.id = field.id || 'field-' + uid(); label.htmlFor = field.id; }
   });
-  let closed = false;
+
+  let phase = 'opening', animations = [];
+  let resolveClosed;
+  const closed = new Promise(resolve => { resolveClosed = resolve; });
+  const isCurrent = () => app._activeSheet === ui && phase !== 'closing' && phase !== 'closed' && sheet.isConnected;
+  const focus = selector => {
+    if (!isCurrent()) return false;
+    const target = typeof selector === 'string' ? sheet.querySelector(selector) : (selector || sheet);
+    if (!target || !sheet.contains(target) || typeof target.focus !== 'function') return false;
+    target.focus({ preventScroll: true });
+    return true;
+  };
+  const cancelMotion = () => { animations.forEach(animation => animation.cancel()); animations = []; };
+  const animate = (sheetFrames, backdropFrames) => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof sheet.animate !== 'function') return null;
+    const timing = { duration: 180, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both' };
+    animations = [sheet.animate(sheetFrames, timing), back.animate(backdropFrames, timing)];
+    return Promise.all(animations.map(animation => animation.finished.catch(() => {})));
+  };
+  const removeListeners = () => {
+    document.removeEventListener('keydown', keydown);
+    window.removeEventListener('popstate', pop);
+    sheet.removeEventListener('input', markDirty);
+    sheet.removeEventListener('change', markDirty);
+    back.removeEventListener('click', requestClose);
+  };
+  const finish = (options = {}) => {
+    if (phase === 'closed') return;
+    const focused = document.activeElement;
+    const mayRestoreFocus = focused === document.body || focused === document.documentElement || sheet.contains(focused);
+    phase = 'closed';
+    cancelMotion();
+    removeListeners();
+    back.remove(); sheet.remove();
+    if (app._activeSheet === ui) {
+      app._activeSheet = null;
+      if (!options.keepScrollLock) document.body.classList.remove('no-scroll');
+      if (options.restoreFocus !== false && mayRestoreFocus) {
+        // Callers may synchronously refresh the current view after close().
+        // Resolve its replacement control before the next paint, even when
+        // Reduce Motion removes the sheet immediately.
+        app._pendingSheetFocus = ui;
+        queueMicrotask(() => {
+          if (app._pendingSheetFocus === ui) app._pendingSheetFocus = null;
+          if (app._sheetFocusToken !== focusToken || app._activeSheet || location.hash !== returnRoute) return;
+          const currentFocus = document.activeElement;
+          if (currentFocus !== document.body && currentFocus !== document.documentElement) return;
+          let target = previousFocus && previousFocus.isConnected && !previousFocus.closest('.sheet') ? previousFocus : null;
+          if (!target && previousFocusId) target = document.getElementById(previousFocusId);
+          if (!target && previousFocusKey) target = [...document.querySelectorAll('[' + previousFocusKey.attribute + ']')].find(element => element.getAttribute(previousFocusKey.attribute) === previousFocusKey.value);
+          if (!target && previousFocusKey && previousFocusKey.attribute === 'data-expense-id') target = document.getElementById('addExpBtn');
+          if (!target || target.closest('.sheet')) target = document.querySelector('#tabbar a[aria-current="page"]') || document.querySelector('#outlet');
+          if (target && typeof target.focus === 'function') {
+            if (target.id === 'outlet' && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+            target.focus({ preventScroll: true });
+          }
+        });
+      }
+    }
+    resolveClosed();
+  };
+  const close = options => {
+    // Event handlers may pass a MouseEvent; only named lifecycle options matter.
+    options = options && typeof options === 'object' ? options : {};
+    if (phase === 'closed') return closed;
+    if (options.immediate) { finish(options); return closed; }
+    if (phase === 'closing') return closed;
+    const sheetStyle = getComputedStyle(sheet), backStyle = getComputedStyle(back);
+    const fromSheet = { opacity: sheetStyle.opacity, transform: sheetStyle.transform };
+    const fromBackdrop = { opacity: backStyle.opacity };
+    phase = 'closing';
+    cancelMotion();
+    delete sheet.dataset.dirty;
+    sheet.classList.add('closing'); back.classList.add('closing');
+    sheet.inert = true;
+    removeListeners();
+    const motion = animate([fromSheet, { opacity: 0, transform: 'translateY(24px)' }], [fromBackdrop, { opacity: 0 }]);
+    if (motion) motion.then(() => { if (phase === 'closing') finish(options); });
+    else finish(options);
+    return closed;
+  };
+  const requestClose = () => { if (sheet.dataset.dirty !== 'true' || confirm('Discard your unsaved changes?')) close(); };
+  const pop = () => close({ immediate: true, restoreFocus: false });
+  const markDirty = () => { if (isCurrent() && sheet.dataset.autosave !== 'true') sheet.dataset.dirty = 'true'; };
   const keydown = event => {
-    if (document.querySelector('.sheet:not(.closing):last-of-type') !== sheet && [...document.querySelectorAll('.sheet:not(.closing)')].pop() !== sheet) return;
+    if (!isCurrent()) return;
     if (event.key === 'Escape') { event.preventDefault(); requestClose(); }
     if (event.key === 'Tab') {
       const focusable = [...sheet.querySelectorAll('button:not([disabled]),a[href],input:not([hidden]),textarea,select,summary,[tabindex="0"]')].filter(el => !el.hidden && el.getClientRects().length);
-      if (!focusable.length) { event.preventDefault(); sheet.focus(); return; }
+      if (!focusable.length) { event.preventDefault(); focus(); return; }
       const first = focusable[0], last = focusable[focusable.length - 1];
-      if (event.shiftKey && (document.activeElement === first || document.activeElement === sheet)) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === sheet)) { event.preventDefault(); focus(last); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); focus(first); }
     }
   };
-  const close = () => {
-    if (closed) return;
-    closed = true;
-    sheet.classList.add('closing'); back.classList.add('closing');
-    document.removeEventListener('keydown', keydown);
-    window.removeEventListener('popstate', pop);
-    delete sheet.dataset.dirty;
-    const done = () => {
-      back.remove(); sheet.remove();
-      if (!document.querySelector('.sheet')) {
-        document.body.classList.remove('no-scroll');
-        if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') previousFocus.focus({ preventScroll: true });
-      }
-    };
-    sheet.addEventListener('animationend', done, { once: true });
-    setTimeout(done, 250);
-  };
-  const requestClose = () => { if (sheet.dataset.dirty !== 'true' || confirm('Discard your unsaved changes?')) close(); };
-  const pop = () => close();
-  const markDirty = () => { if (sheet.dataset.autosave !== 'true') sheet.dataset.dirty = 'true'; };
+  const ui = { back, sheet, close, requestClose, focus, isCurrent, closed, returnFocus: previousFocus, returnFocusId: previousFocusId, returnFocusKey: previousFocusKey, returnRoute, $: selector => sheet.querySelector(selector) };
+  app._activeSheet = ui;
   sheet.addEventListener('input', markDirty);
   sheet.addEventListener('change', markDirty);
   back.addEventListener('click', requestClose);
@@ -400,7 +483,12 @@ App.prototype.sheet = function (innerHTML) {
   window.addEventListener('popstate', pop);
   document.body.append(back, sheet);
   document.body.classList.add('no-scroll');
-  setTimeout(() => { if (!closed && !sheet.contains(document.activeElement)) sheet.focus({ preventScroll: true }); }, 0);
-  return { back, sheet, close, $: selector => sheet.querySelector(selector) };
+  focus();
+  // A menu-to-editor handoff is one continuous sheet surface. Fading a
+  // replacement from zero would briefly expose the page between the two.
+  const motion = handoff ? null : animate([{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'translateY(0)' }], [{ opacity: backdropOpacity }, { opacity: 1 }]);
+  if (motion) motion.then(() => { if (phase === 'opening' && app._activeSheet === ui) { phase = 'open'; cancelMotion(); } });
+  else phase = 'open';
+  return ui;
 };
 window.__hasUnsavedEdits = () => !!document.querySelector('.sheet[data-dirty="true"]');

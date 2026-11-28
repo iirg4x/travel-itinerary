@@ -48,7 +48,6 @@ class CompanionTripView extends View {
    const date=t.dayDate(i);return '<button class="day-choice'+(i===this.idx?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+'" aria-current="'+(i===this.idx?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong></button>';
   }).join('');
   return '<header class="trip-header"><button class="trip-switch" id="tripSwitch" aria-label="Switch trip"><strong>'+esc(t.name)+cIcon('down')+'</strong><span>'+esc(companionRange(t))+'</span></button><button class="essentials-btn" id="essentialsBtn">'+cIcon('document')+'Essentials</button></header>'+
-   '<img class="destination-strip" src="assets/coast.png" alt="" aria-hidden="true" width="1200" height="180">'+
    (days.length?'<div class="day-selector" aria-label="Choose day">'+selector+'</div><div class="day-caption">'+esc(t.dayDate(this.idx).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+' · Day '+(this.idx+1)+' of '+days.length+'</div>':'')+
    '<div class="companion-timeline">'+stops.map((s,i)=>{
     const done=!!(s._visitId&&visits[s._visitId]), active=i===next, info=s.stopInfo||{};
@@ -69,7 +68,7 @@ class CompanionTripView extends View {
   this.el.querySelector('#tripSwitch').onclick=()=>this.app.openTripSwitcher();
   this.el.querySelector('#essentialsBtn').onclick=()=>this.app.openEssentials(this.trip,this.idx);
   this.el.querySelector('#dayTools').onclick=()=>this.app.openDayInformation(this.trip,this.idx);
-  this.el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>this.app.router.go(tripPath(this.trip.id,'day/'+(+b.dataset.day+1))));
+  this.el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>this.app.router.go(tripPath(this.trip.id,'day/'+(+b.dataset.day+1)),{resetScroll:true}));
   this.el.querySelectorAll('[data-details]').forEach(b=>b.onclick=()=>this.app.openStopDetails(this.trip,this.idx,+b.dataset.details));
   this.el.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>{
    const restoreFocus=document.activeElement===b,visitIndex=b.dataset.visit;
@@ -79,7 +78,10 @@ class CompanionTripView extends View {
     const visits={...companionVisits(this.trip.id)};visits[s._visitId]=!visits[s._visitId];
     AppData.commit({trips_v1:JSON.stringify(staged),[key]:JSON.stringify(visits)});
     this.app.store.trips=staged;this.trip=this.app.store.get(this.trip.id);
-    const y=scrollY;this.el.innerHTML=this.render();this.mount();window.scrollTo(0,y);
+    const y=scrollY,stripX=this.el.querySelector('.day-selector')?.scrollLeft||0;
+    this.el.innerHTML=this.render();this.mount();
+    const dayStrip=this.el.querySelector('.day-selector');if(dayStrip)dayStrip.scrollLeft=stripX;
+    window.scrollTo({top:y,left:0,behavior:'instant'});
     if(restoreFocus){const control=this.el.querySelector('[data-visit="'+visitIndex+'"]');if(control)control.focus({preventScroll:true});}
    }catch(e){toast(e.message||'Could not save this visit');}
   });
@@ -121,7 +123,9 @@ App.prototype._routes=function(){
 };
 const originalChrome=App.prototype.applyChrome;
 App.prototype.applyChrome=function(view){
+ const bar=document.querySelector('#tabbar'),focusedTab=bar?[...bar.querySelectorAll('.tab')].indexOf(document.activeElement):-1;
  originalChrome.call(this,view);
+ if(focusedTab>=0)bar.querySelectorAll('.tab')[focusedTab]?.focus({preventScroll:true});
  document.body.classList.toggle('companion-chrome',!!view.companion);
  document.title=view.title+' · Itinerary';
 };
@@ -211,13 +215,3 @@ function companionViewport(){
 }
 if(window.visualViewport){visualViewport.addEventListener('resize',companionViewport);visualViewport.addEventListener('scroll',companionViewport);}
 window.addEventListener('resize',companionViewport);companionViewport();
-// Remember each route's reading position across tab switches and browser Back.
-const companionRender=Router.prototype._render;
-Router.prototype._render=function(view,dir,opts){
- this._scrollPositions=this._scrollPositions||new Map();
- if(this._scrollPath)this._scrollPositions.set(this._scrollPath,window.scrollY);
- const path=location.hash.slice(1),target=opts&&opts.keepScroll?window.scrollY:(this._scrollPositions.get(path)||0);
- companionRender.call(this,view,dir,opts);
- this._scrollPath=path;
- requestAnimationFrame(()=>{if(this.current===view)window.scrollTo({top:target,left:0,behavior:'instant'});});
-};
