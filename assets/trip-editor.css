@@ -2,7 +2,7 @@
 .day-view-controls {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .trip-edit-toggle {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:8px;color:var(--accent);font:inherit;font-size:var(--text-secondary);border:0;border-radius:8px;background:transparent;}
 .trip-edit-toggle .ic {width:18px;height:18px;}
-.trip-editor-toolbar {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;}
+.trip-editor-toolbar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 12px;}
 .trip-editor-toolbar button {display:flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:8px 0;background:transparent;border:0;color:var(--accent);font:inherit;font-size:var(--text-secondary);}
 .trip-editor-toolbar #editItineraryDay {color:var(--text-muted);}
 .trip-editor-toolbar button:disabled {opacity:.4;}
@@ -39,3 +39,12 @@ html[data-keyboard-open=true] .trip-edit-delete {display:none;}
 html[data-input-modality=keyboard] .trip-edit-field:has(:focus),html[data-input-modality=keyboard] .trip-edit-sheet button:focus,html[data-input-modality=keyboard] .trip-edit-more summary:focus {outline:2px solid var(--accent);outline-offset:2px;}
 .new-trip-action {display:flex;align-items:center;justify-content:center;gap:6px;}
 @media(max-width:360px){.trip-edit-field {grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr);gap:8px;}.stop-editor-actions {grid-column:1 / -1;}}
+
+.trip-group-range {grid-template-columns:minmax(0,.55fr) minmax(0,2fr);}
+.trip-group-range select {text-align:left;}
+
+#groupStopsForm {container-type:inline-size;container-name:stop-group-editor;}
+@container stop-group-editor (max-width:16em){
+ .trip-edit-field {grid-template-columns:minmax(0,1fr);gap:0;}
+ .trip-edit-field input {text-align:left;}
+}

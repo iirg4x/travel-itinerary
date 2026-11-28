@@ -49,7 +49,7 @@ class CompanionTripView extends View {
   }).join('');
   return '<header class="trip-header"><button class="trip-switch" id="tripSwitch" aria-label="Switch trip"><strong>'+esc(t.name)+cIcon('down')+'</strong><span>'+esc(companionRange(t))+'</span></button><button class="essentials-btn" id="essentialsBtn">'+cIcon('document')+'Essentials</button></header>'+
    (days.length?'<div class="day-selector" aria-label="Choose day">'+selector+'</div><div class="day-caption"><div><h2>'+esc(t.dayDate(this.idx).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+'</h2><span>Day '+(this.idx+1)+' of '+days.length+'</span></div><div class="day-view-controls"><a class="day-map-link" href="#'+esc(tripPath(t.id,'map/'+(this.idx+1)))+'">'+svg('map')+'<span>Map</span></a></div></div>':'')+
-   '<div class="companion-timeline itinerary-groups">'+ItineraryModel.groupDay(d).map((group,gi)=>{
+   '<div class="companion-timeline itinerary-groups">'+ItineraryModel.groupDay(d,t).map((group,gi)=>{
     const areaTitle=ItineraryModel.heading(group.area,group.entries);
     return '<section class="itinerary-area'+(areaTitle?' has-area':'')+'"'+(areaTitle?' aria-labelledby="area-'+gi+'"':'')+'>'+
      (areaTitle?'<h3 class="itinerary-area-title" id="area-'+gi+'">'+esc(areaTitle)+'</h3>':'')+

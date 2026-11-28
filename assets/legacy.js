@@ -736,11 +736,12 @@ class MapView extends View {
   _records(){
     const records=[];let number=0;
     (this.trip?.days||[]).forEach((day,dayIndex)=>{
+      const places=ItineraryModel.projectDay(day,this.trip);
       (day.timeline||[]).forEach((stop,index)=>{
         number++;
         if(this.focus!=null&&dayIndex!==this.focus)return;
         records.push({stop,dayIndex,index,key:dayIndex+':'+index,number:this.focus==null?number:index+1,
-          point:ItineraryModel.coordinates(stop),...ItineraryModel.metadata(stop)});
+          point:ItineraryModel.coordinates(stop),...places[index]});
       });
     });return records;
   }

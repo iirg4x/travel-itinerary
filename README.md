@@ -4,7 +4,7 @@ A self-hosted travel companion with two main tabs: **Trip** and **Spending**. Im
 
 ## Using the app
 
-- **Trip:** choose a day, read stops in order, open directions, and mark or unmark a visit. Stop details can include opening hours, parking, entry fees, duration, notes and booking links.
+- **Trip:** choose a day, read stops under main-area and optional subarea headings, open directions, and mark or unmark a visit. **Map** shows the selected day; **Edit** provides stop editing and **Group stops** for assigning several adjacent stops together. Stop details can include opening hours, parking, entry fees, duration, notes and booking links.
 - **Essentials:** reach accommodation, bookings, daily and pre-departure checklists, appearance settings and the existing trip tools. Trip/day/stop editing, JSON editing, the online map and currency converter remain available here.
 - **Spending:** add an amount, currency and optional note; tap a transaction to edit it. Date and category are available in the expense sheet. The log groups transactions by date and keeps their original amounts and currencies alongside converted totals.
 - **Spending report:** open Spending options, then **Export spending report**. The report uses the browser's print/save-as-PDF flow and includes a return control.
@@ -28,6 +28,10 @@ The existing import and editing paths remain distinct:
 | Paste or edit one day only | Select the day → **Essentials** → **Day information & checklist** → **Paste or edit this day's JSON** |
 
 A single-day paste is a day object, not a complete trip or backup. Existing hash links to trips, days, maps, spending, currency and prep remain supported; the Trip tab is the main itinerary view.
+
+Existing untagged trips can show source-supported place headings without reimporting or rewriting their data. Explicit area/subarea fields take precedence; limited recognized regional aliases and shared named places supply conservative fallbacks. Unknown or ambiguous locations stay unresolved. The app does not geocode stops or invent coordinates.
+
+To correct a day in place, choose **Edit → Group stops**, select **From** and **Through**, and name the main area. An optional subarea applies to the same range; leaving it blank preserves existing subareas. **Remove grouping** clears the selected range’s grouping and prevents automatic fallback there. These changes preserve stop order, dates, IDs, links, visits, expenses and checklist progress, and are included in itinerary exports and full backups.
 
 ## Itinerary export versus full backup
 

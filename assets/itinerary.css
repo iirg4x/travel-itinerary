@@ -12,6 +12,9 @@
 .itinerary-area:first-child {margin-top:8px;}
 .itinerary-area-title {font-size:var(--text-subheading);font-weight:650;line-height:1.35;letter-spacing:-.15px;margin:0 0 8px;overflow-wrap:anywhere;}
 .itinerary-subarea {min-width:0;}
+/* Named subareas sit one level below the main area. Unassigned regional
+   stops remain at the parent level rather than appearing under the last town. */
+.itinerary-area.has-area>.itinerary-subarea.has-subarea {padding-left:12px;}
 .itinerary-subarea+.itinerary-subarea {margin-top:12px;}
 .itinerary-subarea-title {font-size:var(--text-small);font-weight:600;line-height:1.4;color:var(--text-muted);margin:0 0 4px 14px;overflow-wrap:anywhere;}
 .itinerary-pois {padding-left:14px;}
