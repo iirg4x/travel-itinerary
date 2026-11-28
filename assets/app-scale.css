@@ -1,0 +1,125 @@
+/* Sizing from the published Dirham v35 UI. Typography uses rem so the same
+   default dimensions continue to respond to the reader's text-size setting. */
+:root {
+ --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-10:40px;
+ --page-width:520px;--page-inset:var(--space-5);--card-inset:var(--space-4);--gutter:var(--page-inset);
+ --control-inset:var(--space-4);--control-gap:var(--space-2);--control-icon:20px;--control-height:48px;--control-height-large:56px;--touch-target:44px;
+ --grid-gap:var(--space-3);--form-gap:var(--space-5);--field-min-width:220px;
+ --text-title:2rem;--text-intro:1.5rem;--text-heading:1.25rem;--text-subheading:1.125rem;--text-body:1rem;
+ --text-secondary:.9375rem;--text-small:.875rem;--text-label:.8125rem;--text-help:.75rem;
+ --type-caption:var(--text-help);--type-body:var(--text-body);--type-control:var(--text-body);--type-title:var(--text-title);--type-amount:1.75rem;
+ --maxw:var(--page-width);
+}
+html {-webkit-text-size-adjust:auto;text-size-adjust:auto;}
+body {font-size:var(--text-body);}
+.view,.companion-view {padding-left:max(var(--gutter),var(--app-safe-left));padding-right:max(var(--gutter),var(--app-safe-right));}
+.spending-view {max-width:var(--page-width);}
+/* Text, form fields and utility routes share one scale. Icon-only actions
+   retain the same 44px hit area; their visible glyphs do not grow into labels. */
+.appbar-title,.section-head h2,.empty h3 {font-size:var(--text-heading);line-height:1.3;}
+.appbar-btn,.appbar-spacer {width:var(--touch-target);min-width:var(--touch-target);}
+.appbar-btn {height:var(--touch-target);font-size:var(--text-subheading);}
+.display,.trip-card h2 {font-size:var(--text-title);line-height:1.15;}
+.eyebrow,.field label,.form-row label {font-size:var(--text-label);line-height:1.4;}
+.btn,.sheet .btn,.primary-action {min-height:var(--control-height);padding:var(--space-2) var(--control-inset);gap:var(--control-gap);font-size:var(--text-body);line-height:1.5;}
+.btn-row {gap:var(--grid-gap);}
+.field input,.field select,.form-row input,.form-row select,.sheet .field textarea {min-height:var(--control-height);padding:var(--space-2) var(--control-inset);font-size:max(var(--text-body),16px);line-height:1.5;}
+.field select,.form-row select {padding-right:var(--touch-target);}
+.sheet .field {margin-block:var(--form-gap);}
+.sheet .field label {font-size:var(--text-small);}
+.sheet .hint,.sheet p {font-size:var(--text-secondary);line-height:1.5;}
+.sheet {--sheet-pad-inline:var(--gutter);}
+.sheet h3,.expense-sheet-header h2,.converter-header h2,.spend-options-header h2 {font-size:var(--text-subheading);line-height:1.3;}
+.sheet h4 {font-size:var(--text-body);}
+.menu-list button,.essential-link {min-height:var(--control-height);font-size:var(--text-body);line-height:1.5;}
+.essential-item {padding-block:var(--space-3);}
+.check-row {gap:var(--space-3);min-height:var(--control-height);padding-block:var(--space-3);}
+.check-row .ct {font-size:var(--text-body);line-height:1.5;}
+.check-row .ct small,.rate-note,.map-legend {font-size:var(--text-small);line-height:1.4;}
+.block h4 {font-size:var(--text-small);line-height:1.4;}
+.chip {font-size:var(--text-small);}
+button.chip,a.chip {min-height:var(--touch-target);}
+.conv-sub {font-size:var(--text-secondary);}
+.conv-amt {font-size:var(--type-amount);line-height:1.25;overflow-wrap:anywhere;}
+.conv-fields {grid-template-columns:minmax(0,1fr) var(--touch-target) minmax(0,1fr);gap:var(--space-3);}
+.conv-fields .field {min-width:0;}
+.view:has(.conv-fields) .card {container-type:inline-size;}
+.swap-btn {min-height:var(--control-height);font-size:var(--text-subheading);}
+.key {min-height:var(--control-height-large);padding:var(--space-3) 0;font-size:var(--text-heading);line-height:1.5;}
+.key.fn {font-size:var(--text-subheading);}
+.map-chips {gap:var(--space-2);}
+.map-chip {width:var(--touch-target);height:var(--touch-target);font-size:var(--text-small);}
+.saved-trip {min-height:76px;padding:var(--space-4) var(--space-2);}
+.saved-trip strong {font-size:var(--text-body);line-height:1.3;}
+.saved-trip small,.trip-switch>span {font-size:var(--text-secondary);line-height:1.4;}
+.import-header h1 {font-size:var(--text-subheading);}
+.import-intro h2 {font-size:var(--text-intro);}
+/* Trip retains its connected timeline and responsive columns. */
+.trip-header {gap:var(--space-3);margin-inline:0;}
+.trip-switch strong {font-size:var(--text-title);line-height:1.15;}
+.essentials-btn,.direction-btn,.details-btn,.day-tools-link {font-size:var(--text-secondary);}
+.day-selector {gap:var(--space-2);}
+.day-choice {flex-basis:var(--control-height);min-height:var(--control-height-large);padding:var(--space-2) var(--space-1);gap:var(--space-1);}
+.day-choice>span {font-size:var(--text-help);}
+.day-choice>strong {font-size:var(--text-body);}
+.day-caption h2 {font-size:var(--text-heading);line-height:1.3;}
+.companion-stop {column-gap:var(--space-2);padding:var(--space-3) var(--space-2);margin-bottom:var(--space-2);}
+.stop-time {font-size:var(--text-secondary);}
+.stop-title {font-size:var(--text-body);}
+.stop-location,.stop-time>span {font-size:var(--text-help);}
+.next-info {font-size:var(--text-secondary);}
+.tabbar {width:min(476px,calc(100% - var(--app-safe-left) - var(--app-safe-right) - 32px));}
+.tabbar .tab {font-weight:550;}
+.tabbar .tab.active {font-weight:650;}
+/* Genuine breakdown dimensions: 260px ring, 52px categories, 76px ledger rows. */
+.spend-period-select {font-size:var(--text-secondary);}
+.spend-summary {padding-block:var(--space-1);}
+.spend-ring-frame {width:min(100%,16.25rem);}
+.spend-home-currency {font-size:var(--text-small);}
+.spend-total {font-size:clamp(var(--text-small),calc(116cqw / var(--amount-characters)),2.625rem);}
+.spend-description {font-size:var(--text-secondary);}
+.spend-original-totals {gap:var(--space-2) var(--space-4);margin:var(--space-3) 0 0;font-size:var(--text-small);}
+.spend-section-heading {gap:var(--space-3);padding:0 var(--space-1) var(--space-1);}
+.spend-section-heading h2 {font-size:var(--text-heading);}
+.spend-category-list {margin-top:var(--space-2);padding-inline:var(--space-2);}
+.spend-category {grid-template-columns:12px minmax(0,1fr) auto minmax(0,auto);min-height:52px;padding:var(--space-3) var(--space-2);gap:var(--space-3);font-size:var(--text-secondary);}
+.spend-category-dot {width:12px;height:12px;}
+.spend-category-share {font-size:var(--text-help);}
+.spend-recent {margin-top:var(--space-6);}
+.spend-text-button {font-size:var(--text-secondary);padding:var(--space-2) 0;gap:var(--space-2);}
+.spend-grouped-list {padding-inline:var(--card-inset);}
+.spend-row {min-height:76px;padding:var(--space-4) 0;gap:var(--space-3);}
+.spend-row-icon {flex-basis:36px;width:36px;height:36px;}
+.spend-row-icon svg {width:21px;height:21px;}
+.spend-row-name {font-size:var(--text-body);font-weight:500;}
+.spend-row-amount {gap:var(--space-1);font-size:var(--text-secondary);line-height:1.35;font-weight:550;}
+.spend-search input {min-height:var(--control-height);padding:var(--space-2) var(--control-inset);font-size:max(var(--text-body),16px);line-height:1.5;}
+.spend-filter-button {flex-basis:var(--control-height);width:var(--control-height);min-height:var(--control-height);}
+.spend-filters {grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--field-min-width)),1fr));gap:var(--grid-gap);padding:var(--card-inset);}
+.spend-filters label {font-size:var(--text-small);}
+.spend-filters select {min-height:var(--control-height);font-size:max(var(--text-body),16px);line-height:1.5;}
+.spend-group {margin-top:var(--space-5);}
+.spend-date {font-size:var(--text-small);padding:0 var(--space-1) var(--space-3);margin:0;}
+/* Native input sizing remains independent from compact visual picker proxies. */
+.expense-sheet,.converter-sheet {--sheet-pad-inline:var(--gutter);}
+.expense-amount-control {font-weight:600;}
+.expense-amount-measure,.expense-amount-row #exAmt {min-height:var(--control-height-large);}
+.expense-note-field,.expense-note-field input,.expense-detail-row {min-height:var(--control-height);font-size:max(var(--text-body),16px);line-height:1.5;}
+.expense-note-field input,.expense-detail-row {padding-block:var(--space-3);}
+.converter-label {font-size:var(--text-small);}
+@media(max-width:360px) {
+ :root {--page-inset:var(--space-4);}
+ .stop-actions {grid-column:1 / -1;}
+ .spend-category {grid-template-columns:12px minmax(0,1fr) minmax(0,auto);row-gap:0;}
+}
+@media(min-width:700px) {
+ .companion-stop {column-gap:var(--space-4);padding-inline:var(--space-4);}
+}
+
+/* Stack native currency fields when the available width is small relative to
+   the selected text size, rather than clipping their values. */
+@container(max-width:20em) {
+ .conv-fields {grid-template-columns:minmax(0,1fr) var(--touch-target);}
+ .conv-fields .field {grid-column:1;}
+ .conv-fields .swap-btn {grid-column:2;grid-row:1 / span 2;align-self:center;}
+}
