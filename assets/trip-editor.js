@@ -11,7 +11,7 @@ const TripEditing = {
   if(si!=null&&(!Number.isInteger(si)||!day.timeline[si]))throw Error('Stop not found.');
   const label=String(fields.label||'').trim();if(!label)throw Error('Enter a stop name.');
   const stop={...(si==null?{}:day.timeline[si]),label,time:String(fields.time||'').trim()};
-  for(const key of ['area','subarea','placeQuery','directionsUrl','note'])if(Object.hasOwn(fields,key)){const value=String(fields[key]||'').trim();if(value)stop[key]=value;else delete stop[key];}
+  for(const key of ['area','subarea','placeQuery','directionsUrl','note'])if(Object.hasOwn(fields,key)){const value=String(fields[key]||'').trim();if(value)stop[key]=value;else if((key==='area'||key==='subarea')&&Object.hasOwn(stop,key))stop[key]='';else delete stop[key];}
   if(stop.directionsUrl&&!/^https?:\/\//i.test(stop.directionsUrl))throw Error('Use an http or https directions link.');
   if(!stop._visitId)stop._visitId=uid();
   if(si==null)day.timeline.push(stop);else day.timeline[si]=stop;
@@ -22,11 +22,25 @@ const TripEditing = {
   if(!Number.isInteger(fromIndex)||!source.timeline[fromIndex])throw Error('Stop not found.');
   if(!Number.isInteger(beforeIndex)||beforeIndex<0||beforeIndex>target.timeline.length)throw Error('Choose a position.');
   const sourceBefore=source.timeline.slice(),targetBefore=target.timeline.slice(),stop=source.timeline[fromIndex];
-  for(const key of ['area','subarea'])if(Object.hasOwn(fields,key)){const value=String(fields[key]||'').trim();if(value)stop[key]=value;else delete stop[key];}
+  for(const key of ['area','subarea'])if(Object.hasOwn(fields,key)){const value=String(fields[key]||'').trim();if(value)stop[key]=value;else if(Object.hasOwn(stop,key))stop[key]='';else delete stop[key];}
   if(!stop._visitId)stop._visitId=uid();
   source.timeline.splice(fromIndex,1);const destination=fromDay===toDay&&beforeIndex>fromIndex?beforeIndex-1:beforeIndex;target.timeline.splice(destination,0,stop);
   app.refreshDayRoute(source,sourceBefore);if(fromDay!==toDay)app.refreshDayRoute(target,targetBefore);
   app.store.update(id,trip);return stop._visitId;
+ },
+ groupRange(app,id,di,fromIndex,throughIndex,fields={}) {
+  const trip=this.trip(app,id),day=this.day(trip,di);
+  if(!Number.isInteger(fromIndex)||!Number.isInteger(throughIndex)||fromIndex<0||throughIndex<fromIndex||throughIndex>=day.timeline.length)throw Error('Choose a valid range of stops.');
+  const remove=fields.remove===true,area=typeof fields.area==='string'?fields.area.trim():'';
+  if(!remove&&!area)throw Error('Enter a main area.');
+  const subarea=typeof fields.subarea==='string'?fields.subarea.trim():'';
+  for(let i=fromIndex;i<=throughIndex;i++){
+   // Grouping only annotates the selected occurrences; it never rebuilds their
+   // links, IDs or route, and a blank optional subarea keeps existing detail.
+   day.timeline[i].area=remove?'':area;
+   if(remove||subarea)day.timeline[i].subarea=remove?'':subarea;
+  }
+  app.store.update(id,trip);return throughIndex-fromIndex+1;
  },
  saveDay(app,id,index,fields) {
   const trip=this.trip(app,id),editing=index!=null;
@@ -50,7 +64,7 @@ function tripEditorDisclosure(ui){
  const details=ui.sheet.querySelector('.trip-edit-more');if(!details)return;const summary=details.querySelector('summary');let motion=null,target=details.open;
  summary.onclick=event=>{event.preventDefault();const from=details.getBoundingClientRect().height;target=!target;motion?.cancel();details.style.height='';details.style.overflow='';details.open=true;const to=target?details.getBoundingClientRect().height:summary.getBoundingClientRect().height;if(AppMotion.reduced()||!details.animate){details.open=target;return;}details.style.overflow='hidden';const current=details.animate([{height:from+'px'},{height:to+'px'}],{duration:AppMotion.duration,easing:AppMotion.easing});motion=current;current.finished.then(()=>{if(motion!==current)return;details.open=target;details.style.height='';details.style.overflow='';motion=null;}).catch(()=>{});};
 }
-function tripEditorAreas(trip){return [...new Set(trip.days.flatMap(day=>(day.timeline||[]).map(stop=>typeof stop.area==='string'?stop.area:'')).filter(Boolean))];}
+function tripEditorAreas(trip){return [...new Set(trip.days.flatMap(day=>typeof ItineraryModel!=='undefined'?ItineraryModel.projectDay(day,trip).map(place=>place.area):(day.timeline||[]).map(stop=>typeof stop.area==='string'?stop.area:'')).filter(Boolean))];}
 function tripEditorAreaFields(trip,stop){return tripEditorField('sfArea','Main area',stop.area||'','list="tripAreaNames" autocomplete="off" placeholder="Optional"')+'<datalist id="tripAreaNames">'+tripEditorAreas(trip).map(value=>'<option value="'+esc(value)+'"></option>').join('')+'</datalist>'+tripEditorField('sfSubarea','Subarea',stop.subarea||'','autocomplete="off" placeholder="Optional"');}
 function tripEditorView(app,id){const view=app.router&&app.router.current;return view instanceof CompanionTripView&&view.trip?.id===id?view:null;}
 /* Measure visual positions before interrupting an animation, then continue from
@@ -81,6 +95,19 @@ App.prototype.openMoveStop=function(trip,di,si){
  const fill=()=>{const target=+ui.$('#moveDay').value,stops=raw.days[target].timeline||[];ui.$('#moveBefore').innerHTML=stops.map((s,i)=>target===di&&i===si?'':'<option value="'+i+'">Before '+esc(s.label||'Stop')+'</option>').join('')+'<option value="'+stops.length+'">End of day</option>';ui.$('#moveBefore').value=String(target===di?si+1:stops.length);};fill();ui.$('#moveDay').onchange=fill;
  ui.$('#moveStopForm').onsubmit=event=>{event.preventDefault();try{TripEditing.move(this,trip.id,di,si,+ui.$('#moveDay').value,+ui.$('#moveBefore').value,{area:ui.$('#sfArea').value,subarea:ui.$('#sfSubarea').value});ui.close();refreshTripEditor(this,trip.id);toast('Stop moved');}catch(error){ui.fail(error.message);}};return ui;
 };
+App.prototype.openGroupStops=function(trip,di){
+ const raw=this.store.trips[trip.id],day=raw?.days[di],stops=day?.timeline||[];
+ if(!stops.length){toast('Add a stop first.');return;}
+ const originalTimeline=JSON.stringify(stops);
+ const option=(stop,i)=>'<option value="'+i+'">'+esc((i+1)+'. '+(stop.time?stop.time+' · ':'')+(stop.label||'Stop'))+'</option>';
+ const ui=tripEditorSetup(this,'<form id="groupStopsForm" novalidate>'+tripEditorHeader('Group stops')+'<label class="trip-edit-field trip-group-range" for="groupFrom"><span>From</span><select id="groupFrom">'+stops.map(option).join('')+'</select></label><label class="trip-edit-field trip-group-range" for="groupThrough"><span>Through</span><select id="groupThrough"></select></label>'+tripEditorField('groupArea','Main area','','list="groupAreaNames" autocomplete="off" placeholder="Area name" required')+'<datalist id="groupAreaNames">'+tripEditorAreas(raw).map(value=>'<option value="'+esc(value)+'"></option>').join('')+'</datalist>'+tripEditorField('groupSubarea','Subarea','','autocomplete="off" placeholder="Keep existing"')+'<button type="button" class="trip-edit-delete" id="removeStopGrouping">Remove grouping</button></form>');
+ const fillThrough=()=>{const from=+ui.$('#groupFrom').value,previous=ui.$('#groupThrough').value;ui.$('#groupThrough').innerHTML=stops.map((stop,i)=>i<from?'':option(stop,i)).join('');ui.$('#groupThrough').value=String(previous!==''&&+previous>=from?+previous:from);};fillThrough();
+ ui.$('#groupFrom').onchange=fillThrough;
+ const apply=remove=>{try{if(JSON.stringify(this.store.trips[trip.id]?.days[di]?.timeline||[])!==originalTimeline)throw Error('This day changed. Reopen grouping to choose the stops.');TripEditing.groupRange(this,trip.id,di,+ui.$('#groupFrom').value,+ui.$('#groupThrough').value,{area:ui.$('#groupArea').value,subarea:ui.$('#groupSubarea').value,remove});ui.close();refreshTripEditor(this,trip.id);}catch(error){ui.fail(error.message);}};
+ ui.$('#groupStopsForm').onsubmit=event=>{event.preventDefault();apply(false);};
+ ui.$('#removeStopGrouping').onclick=()=>apply(true);
+ return ui;
+};
 App.prototype.openDayForm=function(trip,index,onDone){
  const raw=this.store.trips[trip.id],editing=index!=null,day=editing?raw.days[index]:null;
  let nextDate;if(editing)nextDate=isoLocal(trip.dayDate(index));else{const date=raw.days.length?trip.dayDate(raw.days.length-1):trip.start;if(raw.days.length)date.setDate(date.getDate()+1);nextDate=isoLocal(date);}
@@ -101,8 +128,9 @@ CompanionTripView.prototype.mount=function(){
  let controls=this.el.querySelector('.day-view-controls');if(!controls){controls=h('<div class="day-view-controls"></div>');(this.el.querySelector('.day-caption')||this.el.querySelector('.trip-header')).after(controls);}
  if(!controls.querySelector('#editItinerary')){const edit=h('<button class="trip-edit-toggle" id="editItinerary" aria-pressed="'+editing+'">'+(editing?'Done':tripEditorIcon('edit')+'<span>Edit</span>')+'</button>');controls.append(edit);edit.onclick=()=>{try{if(!editing)TripEditing.identify(app,id);app._editingTripId=editing?null:id;refreshTripEditor(app,id);}catch(error){toast(error.message);}};}
  if(!editing)return;
- const tools=h('<div class="trip-editor-toolbar"><button id="addItineraryStop">'+cIcon('plus')+'<span>Add stop</span></button><button id="editItineraryDay" aria-label="Day options">'+cIcon('dots')+'</button></div>');(controls.closest('.day-caption')||controls).after(tools);
+ const tools=h('<div class="trip-editor-toolbar"><button id="addItineraryStop">'+cIcon('plus')+'<span>Add stop</span></button>'+(this.trip.days[this.idx]?.timeline?.length?'<button id="groupItineraryStops">Group stops</button>':'')+'<button id="editItineraryDay" aria-label="Day options">'+cIcon('dots')+'</button></div>');(controls.closest('.day-caption')||controls).after(tools);
  const add=tools.querySelector('#addItineraryStop');if(!this.trip.days.length)add.innerHTML=cIcon('plus')+'<span>Add day</span>';add.onclick=()=>this.trip.days.length?app.openStopForm(app.store.get(id),this.idx,null):app.openDayForm(app.store.get(id),null);
+ tools.querySelector('#groupItineraryStops')?.addEventListener('click',()=>app.openGroupStops(app.store.get(id),this.idx));
  tools.querySelector('#editItineraryDay').onclick=()=>{const ui=app.sheet('<h2>Day</h2><div class="menu-list">'+(this.trip.days.length?'<button id="editorDayEdit">Edit day</button>':'')+'<button id="editorDayAdd">Add day</button></div>');ui.$('#editorDayEdit')?.addEventListener('click',()=>app.openDayForm(app.store.get(id),this.idx));ui.$('#editorDayAdd').onclick=()=>app.openDayForm(app.store.get(id),null);};
  this.el.querySelectorAll('.companion-stop[data-stop]').forEach(row=>{const si=+row.dataset.stop,s=this.trip.days[this.idx].timeline[si];row.dataset.stopKey=s._visitId?'visit:'+s._visitId:'index:'+si;const title=row.querySelector('.stop-title');if(title){title.onclick=()=>app.openStopForm(app.store.get(id),this.idx,si);title.setAttribute('aria-label','Edit '+(s.label||'stop'));}
   const buttons=h('<div class="stop-editor-actions"><button data-editor-action="up" aria-label="Move '+esc(s.label||'stop')+' up"'+(si===0?' disabled':'')+'>'+tripEditorIcon('up')+'</button><button data-editor-action="down" aria-label="Move '+esc(s.label||'stop')+' down"'+(si===this.trip.days[this.idx].timeline.length-1?' disabled':'')+'>'+tripEditorIcon('down')+'</button><button data-editor-action="move">'+tripEditorIcon('move')+'<span>Move</span></button></div>');row.append(buttons);

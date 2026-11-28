@@ -27,7 +27,8 @@ const AppMotion = (() => {
    if(node.tagName.toLowerCase()==='svg'&&['spendBack','spendPrevious'].includes(node.parentElement?.id))clone.style.transform=getComputedStyle(node).transform;
    clone.removeAttribute('id');
    clone.removeAttribute('autofocus');
-   if('value' in node)clone.value=node.value;
+   // Browsers forbid assigning a selected file input's value, including copies.
+   if('value' in node&&node.type!=='file')clone.value=node.value;
    if('checked' in node)clone.checked=node.checked;
   });
   Object.assign(copy.style,{position:'absolute',top:rect.top+'px',left:rect.left+'px',width:rect.width+'px',height:rect.height+'px',maxWidth:'none',margin:'0',opacity:'1',animation:'none',transition:'none'});
