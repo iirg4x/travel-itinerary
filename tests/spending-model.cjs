@@ -70,7 +70,7 @@ const result = vm.runInContext(`(() => {
   };
 })()`, context);
 assert.equal(result.total, 1284, 'AED total uses the saved fixture rate');
-assert.equal(result.rate, 'Converted estimates · saved rates · not bank settlement amounts', 'saved rates are labeled');
+assert.equal(result.rate, 'Estimates · saved rates', 'saved rates are labeled');
 assert.equal(result.same, true, 'rendering does not mutate expense records');
 assert.equal(result.groups, 3, 'transactions form three date groups');
 assert.equal(result.rows, 4, 'all four transactions are present');
