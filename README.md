@@ -1,12 +1,14 @@
 # Travel Itinerary
 
-A self-hosted travel companion with two main tabs: **Trip** and **Spending**. Import an itinerary, follow the day's stops, mark places visited, and keep a local expense log. It is a static, installable PWA with no build step, account, application backend or cloud sync.
+A self-hosted travel companion with three main tabs: **Trip**, **Spending** and **Converter**. Import an itinerary, follow the day's stops, mark places visited, and keep a local expense log. It is a static, installable PWA with no build step, account, application backend or cloud sync.
 
 ## Using the app
 
 - **Trip:** choose a day, read stops under main-area and optional subarea headings, open directions, and mark or unmark a visit. **Map** shows the selected day; **Edit** provides stop editing and **Group stops** for assigning several adjacent stops together. Stop details can include opening hours, parking, entry fees, duration, notes and booking links.
-- **Essentials:** reach accommodation, bookings, daily and pre-departure checklists, appearance settings and the existing trip tools. Trip/day/stop editing, JSON editing, the online map and currency converter remain available here.
+- **Essentials:** reach accommodation, bookings, daily and pre-departure checklists, appearance settings and the existing trip tools. Trip/day/stop editing, JSON editing, maps and other trip utilities remain available here.
 - **Spending:** add an amount, currency and optional note; tap a transaction to edit it. Date and category are available in the expense sheet. The log groups transactions by date and keeps their original amounts and currencies alongside converted totals.
+- **Converter:** enter an amount, choose currencies or swap them. The calculator uses the same rate table as Spending, remembers the currency pair and never creates an expense. Saved, estimated and missing rates remain explicit.
+- **Share a day:** open **Day information → Share this day**. Review the snapshot, then Share, Copy or Save. It contains only stop names, valid times and rebuilt coordinate-only map links; notes, bookings, expenses and other hidden fields are excluded. The full itinerary JSON export is separate and can contain private plan information.
 - **Spending report:** open Spending options, then **Export spending report**. The report uses the browser's print/save-as-PDF flow and includes a return control.
 - **Appearance:** light and dark modes follow the saved choice, initially using the device preference.
 
@@ -32,6 +34,12 @@ A single-day paste is a day object, not a complete trip or backup. Existing hash
 Existing untagged trips can show source-supported place headings without reimporting or rewriting their data. Explicit area/subarea fields take precedence; limited recognized regional aliases and shared named places supply conservative fallbacks. Unknown or ambiguous locations stay unresolved. The app does not geocode stops or invent coordinates.
 
 To correct a day in place, choose **Edit → Group stops**, select **From** and **Through**, and name the main area. An optional subarea applies to the same range; leaving it blank preserves existing subareas. **Remove grouping** clears the selected range’s grouping and prevents automatic fallback there. These changes preserve stop order, dates, IDs, links, visits, expenses and checklist progress, and are included in itinerary exports and full backups.
+
+## Optional travel estimates
+
+At a change of main area, an explicit incoming travel time appears as an estimate. In **Edit stop → Place, travel & notes**, enter the minutes for the leg from the preceding stop. This is separate from time spent visiting the place. The app does not request or invent routing times.
+
+A Leave by time appears only when the destination has an exact clock and valid date, and the relevant day/stop time zones are supplied. Ambiguous daylight-saving times or missing zones leave only the duration. Reordering a leg away from its original preceding stop makes the estimate inapplicable until explicitly updated. No itinerary order or content is changed automatically.
 
 ## Itinerary export versus full backup
 
@@ -79,7 +87,7 @@ Itineraries and progress are stored in `localStorage` in the current browser/app
 
 After the complete app shell has been cached, itinerary viewing, local editing, visited controls and expense entry can work offline. Currency conversion uses saved rates or built-in estimates when fresh rates are unavailable. Converted totals can change when rates refresh; original expense amounts and currencies are retained.
 
-**Map tiles and external directions/booking destinations require internet.** The app does not download offline maps. Clearing site/app data removes local records; exported full backups are separate files you can keep.
+**Road map tiles and external directions/booking destinations require internet.** Offline or when the provider is unavailable, Map shows a labeled coordinate schematic using saved coordinates and an ordered stop list, including locations and parking. It is not road routing; stops without coordinates remain in the list. No tiles are prefetched or downloaded for offline use. Clearing site/app data removes local records; exported full backups are separate files you can keep.
 
 ## Privacy and external requests
 
@@ -103,10 +111,12 @@ index.html                 Static application shell
 assets/legacy.js           Existing models, routes and supporting editor/tool views
 assets/legacy.css          Supporting view and editor styles
 assets/data.js             Compatible import, backup/restore and data helpers
-assets/companion.js        Trip, Essentials, import and two-tab navigation
+assets/companion.js        Trip, Essentials, import and three-tab navigation
 assets/companion.css       Companion layout and visual styles
 assets/spending.js         Expense log, entry/editing and currency display
 assets/spending.css        Spending screen and expense sheet styles
+assets/currency-converter.js Shared-rate Converter tab
+assets/day-sharing.js      Safe day-share projection and explicit preview/actions
 assets/boot.js             Application startup
 assets/register.js         Service-worker registration and update interaction
 manifest.json              Installable PWA metadata

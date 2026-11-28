@@ -6,7 +6,7 @@ Every destination, hotel, date, coordinate, price, and booking example below is 
 
 ## About the app you're generating for
 
-The app is a static, installable travel companion with two primary tabs: **Trip** and **Spending**. Trip presents the selected day's ordered stops, visited controls, directions, and stop details. **Essentials** opens the imported accommodation, booking, checklist, and trip utilities.
+The app is a static, installable travel companion with three primary tabs: **Trip**, **Spending** and **Converter**. Trip presents the selected day's ordered stops, visited controls, directions, and stop details. **Essentials** opens the imported accommodation, booking, checklist, and trip utilities.
 
 Trip data lives locally on the device. There are no accounts or backend sync. An itinerary JSON file contains the trip plan, including checklist definitions, but **not expenses, checklist completion, visited progress, or app selections**. The app's separately labelled **full backup and restore** flow handles that local state. Do not invent a backup file from this itinerary schema.
 
@@ -16,7 +16,7 @@ On first launch, **Choose from Files** opens the file picker for a `.json` itine
 - To replace one day, select that day, open **Essentials → Day information & checklist**, then **Paste or edit this day’s JSON**.
 - Use **Restore a backup** only for a full backup exported by this app.
 
-The app accepts existing hash links and the legacy itinerary shape documented here. Its two-tab interface does not require a new JSON format.
+The app accepts existing hash links and the legacy itinerary shape documented here. Its three-tab interface does not require a new JSON format.
 
 ## Your task as the AI — a two-phase flow
 
@@ -54,6 +54,14 @@ Use only areas and subareas established by the source itinerary or the traveller
 An optional `directionsUrl` may hold a verified absolute `http` or `https` map/directions link. It takes precedence over the legacy `mapUrl` alias, `placeQuery` and coordinates when opening Directions. A link alone does not make a stop appear on the map: provide trustworthy numeric `lat` and `lon` when known, and omit them otherwise. The map keeps the original stop numbers and lists places without coordinates separately.
 
 These additions are optional extensions of the existing JSON shape, not a replacement schema. Preserve existing IDs, `_visitId`, notes, bookings, route links, coordinates and unknown fields when editing a user's exported file. Do not generate completion IDs or copy local progress into a new itinerary.
+
+## Optional incoming travel time
+
+`incomingTravelMinutes` on a stop is an explicitly supplied non-negative whole number of minutes **from the previous stop**, not the length of the visit. Omit it when no source or traveller estimate exists. The app labels it as an estimate between main-area segments; it does not calculate road routing.
+
+A trip, day or stop may have a verified IANA `timeZone`, such as `Europe/Paris`. Stop overrides day, which overrides trip. Only exact `HH:mm` arrival times with a valid date and unambiguous time zones produce a calculated Leave by time. Never infer a time zone from the device clock or invent a leg duration. Keep free-form/ranged time text when that is what the source provides; it simply cannot support Leave by.
+
+The editor may write `incomingTravelFromStopId` to bind a leg to its actual preceding stop. Preserve this field in an existing export; do not generate stop IDs or bindings for a new plan. Changing the preceding stop makes that old estimate inapplicable until the traveller updates it.
 
 ## When to use `stopInfo` — and when NOT to
 

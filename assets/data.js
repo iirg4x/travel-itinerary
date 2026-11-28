@@ -221,6 +221,8 @@ App.prototype.restoreBackup = function (raw) {
   this.store.trips = JSON.parse(storage.trips_v1);
   this.store._sessionActive = null;
   this._sessionLastDays = new Map();
+  this._converterStates?.clear();
+  this._converterDefaultTo?.clear();
   // Reading positions belong to the previous data, not the restored backup.
   if (this.router) {
     this.router._scrollPositions?.clear();

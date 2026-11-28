@@ -25,7 +25,7 @@ const AppMotion = (() => {
    }
    // A mode change can interrupt a stop/heading FLIP. Preserve its painted
    // position in the outgoing fade instead of cloning the final layout.
-   if(node.matches?.('[data-stop-key],.itinerary-area-title,.itinerary-subarea-title')){
+   if(node.matches?.('[data-stop-key],.itinerary-area-title,.itinerary-subarea-title,.itinerary-leg')){
     const transform=getComputedStyle(node).transform;
     if(transform!=='none')clone.style.transform=transform;
    }

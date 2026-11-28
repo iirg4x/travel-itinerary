@@ -43,7 +43,7 @@ html[data-input-modality=keyboard] .trip-edit-field:has(:focus),html[data-input-
 .trip-group-range {grid-template-columns:minmax(0,.55fr) minmax(0,2fr);}
 .trip-group-range select {text-align:left;}
 
-#groupStopsForm {container-type:inline-size;container-name:stop-group-editor;}
+#groupStopsForm,#stopEditForm {container-type:inline-size;container-name:stop-group-editor;}
 @container stop-group-editor (max-width:16em){
  .trip-edit-field {grid-template-columns:minmax(0,1fr);gap:0;}
  .trip-edit-field input {text-align:left;}

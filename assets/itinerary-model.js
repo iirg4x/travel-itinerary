@@ -168,6 +168,63 @@ const ItineraryModel = (() => {
  function heading(label, entries, parent = '') {
   return !text(label)||same(label,parent)||(entries.length===1&&same(label,entries[0].stop.label))?'':text(label);
  }
- return Object.freeze({metadata,coordinates,directions,projectDay,groupDay,locationLabel,heading});
+ function nextContext(stop,trip={}) {
+  trip=trip||{};
+  const info=object(stop&&stop.stopInfo);
+  for(const [label,value] of [['Parking',info.parking],['Hours',info.hours],['Note',stop&&stop.note],['Tip',info.tip],['Duration',info.duration]])if(text(value)&&!same(value,stop&&stop.label))return {label,value:text(value)};
+  // The historical "chf" amount key follows the trip's declared base currency,
+  // matching the established details/export semantics for legacy fee objects.
+  const fee=typeof info.fee==='number'?info.fee:object(info.fee).chf,currency=text(trip.baseCurrency);
+  if(typeof fee==='number'&&Number.isFinite(fee)&&fee>=0&&/^[A-Z]{3}$/.test(currency))return {label:'Entry',value:fee===0?'Free':currency+' '+fee.toLocaleString('en',{maximumFractionDigits:2})};
+  return null;
+ }
+ const zoneFormats=new Map();
+ function zoneFormat(zone) {
+  if(!text(zone))return null;
+  if(!zoneFormats.has(zone))try{zoneFormats.set(zone,new Intl.DateTimeFormat('en-GB-u-ca-gregory-nu-latn',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}));}catch(error){return null;}
+  return zoneFormats.get(zone);
+ }
+ function zoneParts(instant,zone) {
+  const format=zoneFormat(zone);if(!format||!Number.isFinite(instant))return null;
+  const parts=Object.fromEntries(format.formatToParts(new Date(instant)).map(part=>[part.type,part.value]));
+  return {date:parts.year+'-'+parts.month+'-'+parts.day,time:parts.hour+':'+parts.minute};
+ }
+ function dateStamp(value) {
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return null;
+  const stamp=Date.parse(value+'T00:00:00Z');return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===value?stamp:null;
+ }
+ function wallInstant(date,clock,zone) {
+  const base=dateStamp(date),match=/^(\d{1,2}):([0-5]\d)$/.exec(text(clock));
+  if(base===null||!match||+match[1]>23||!zoneFormat(zone))return null;
+  const time=match[1].padStart(2,'0')+':'+match[2],nominal=base+(+match[1]*60+ +match[2])*60000,offsets=new Set();
+  // Sample both sides of a possible offset change, then accept exactly one
+  // instant matching the supplied wall clock. DST gaps/duplicates stay unknown.
+  for(let day=-2;day<=2;day++){
+   const probe=nominal+day*86400000,parts=zoneParts(probe,zone);
+   const offset=Date.parse(parts.date+'T'+parts.time+':00Z')-probe;if(Number.isFinite(offset))offsets.add(offset);
+  }
+  const matches=[...offsets].map(offset=>nominal-offset).filter(instant=>{const parts=zoneParts(instant,zone);return parts&&parts.date===date&&parts.time===time;});
+  return matches.length===1?matches[0]:null;
+ }
+ function incomingLeg(day,trip={},index) {
+  trip=trip||{};
+  const stops=day&&Array.isArray(day.timeline)?day.timeline:[],stop=stops[index],previous=stops[index-1];
+  if(!Number.isInteger(index)||!stop||!previous)return null;
+  const minutes=stop.incomingTravelMinutes;
+  if(typeof minutes!=='number'||!Number.isSafeInteger(minutes)||minutes<0)return null;
+  if(own(stop,'incomingTravelFromStopId')&&(!text(stop.incomingTravelFromStopId)||stop.incomingTravelFromStopId!==previous._visitId))return null;
+  const hours=Math.floor(minutes/60),remainder=minutes%60,duration=hours?hours+' h'+(remainder?' '+remainder+' min':''):minutes+' min';
+  const result={minutes,duration,label:'Est. '+duration,leaveBy:null};
+  const arrivalZone=first(stop.timeZone,day.timeZone,trip.timeZone),originZone=first(previous.timeZone,day.timeZone,trip.timeZone);
+  if(!zoneFormat(arrivalZone)||!zoneFormat(originZone))return result;
+  let date=text(day.date);
+  if(!date){const firstDay=dateStamp(trip.startDate),dayIndex=Array.isArray(trip.days)?trip.days.indexOf(day):-1;if(firstDay!==null&&dayIndex>=0)date=new Date(firstDay+dayIndex*86400000).toISOString().slice(0,10);}
+  const arrival=wallInstant(date,stop.time,arrivalZone);if(arrival===null)return result;
+  const departure=arrival-minutes*60000;
+  if(!Number.isFinite(departure)||Math.abs(departure)>8640000000000000)return result;
+  const local=zoneParts(departure,originZone);if(local)result.leaveBy={...local,timeZone:originZone};
+  return result;
+ }
+ return Object.freeze({metadata,coordinates,directions,projectDay,groupDay,locationLabel,heading,nextContext,incomingLeg});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=ItineraryModel;

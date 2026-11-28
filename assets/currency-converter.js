@@ -1,58 +1,132 @@
 'use strict';
 
 /* A local calculator over the app's existing FX table. It never creates expenses. */
-App.prototype.openCurrencyConverter = function(trip, displayCurrency) {
-  const from = trip.baseCurrency || displayCurrency || 'AED';
-  const target = displayCurrency || trip.homeCurrency || 'AED';
-  const to = target !== from ? target : from !== 'AED' ? 'AED' : 'EUR';
-  const currencyPicker = (id, code, label) => `<label class="converter-currency"><span class="converter-currency-value" aria-hidden="true"><span data-code>${esc(code)}</span>${cIcon('down')}</span><select id="${id}" aria-label="${label}">${spendingCurrencyOptions(this, code)}</select></label>`;
-  const ui = this.sheet(`<section class="currency-converter" aria-labelledby="converterTitle">
-    <header class="converter-header"><button type="button" id="converterClose" aria-label="Close currency converter">${cIcon('close')}</button><h2 id="converterTitle">Currency converter</h2><span aria-hidden="true"></span></header>
-    <div class="converter-side"><label class="converter-label" for="converterAmount">From</label><div class="converter-value-row"><input id="converterAmount" type="text" inputmode="decimal" autocomplete="off" value="1" aria-label="Amount to convert" aria-describedby="converterRate converterError">${currencyPicker('converterFrom',from,'From currency')}</div></div>
-    <div class="converter-divider"><button type="button" id="converterSwap" aria-label="Swap currencies">${svg('exchange')}</button></div>
-    <div class="converter-side"><span class="converter-label">To</span><div class="converter-value-row"><output id="converterResult" aria-label="Converted amount" aria-live="polite"></output>${currencyPicker('converterTo',to,'To currency')}</div></div>
-    <p id="converterError" class="converter-error" role="alert" hidden></p>
-    <p id="converterRate" class="converter-rate"></p>
-  </section>`);
-  ui.sheet.classList.add('converter-sheet');
-  ui.sheet.dataset.autosave = 'true';
-  const amount = ui.$('#converterAmount'), fromEl = ui.$('#converterFrom'), toEl = ui.$('#converterTo');
-  const result = ui.$('#converterResult'), rate = ui.$('#converterRate'), error = ui.$('#converterError');
-  const initialCodes = [...new Set([from,to].filter(Boolean))];
-  const options = selected => initialCodes.filter(code => !CURRENCIES.includes(code)).map(code => `<option value="${esc(code)}"${code === selected ? ' selected' : ''}>${esc(code)}</option>`).join('') + this.currencyOptions(selected);
-  // Include unknown imported currencies in both native pickers so swapping never
-  // silently drops a code whose conversion is unavailable.
-  fromEl.innerHTML = options(from); toEl.innerHTML = options(to);
-  const update = () => {
-    if (!ui.isCurrent()) return;
-    for (const picker of [fromEl, toEl]) picker.closest('label').querySelector('[data-code]').textContent = picker.value;
-    const raw = amount.value.trim();
-    const valid = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(raw) && Number.isFinite(Number(raw.replace(',', '.')));
-    const value = valid ? spendingConversion(this, Number(raw.replace(',', '.')), fromEl.value, toEl.value) : null;
-    const number = value === null ? '—' : spendingMoney(value, toEl.value).slice(toEl.value.length + 1);
-    result.textContent = number;
-    error.hidden = !raw || valid;
-    error.textContent = !raw || valid ? '' : 'Enter a valid amount.';
-    amount.setAttribute('aria-invalid', raw && !valid ? 'true' : 'false');
-    if (fromEl.value === toEl.value) { rate.textContent = 'Same currency'; return; }
-    const one = spendingConversion(this, 1, fromEl.value, toEl.value);
-    if (one === null) { rate.textContent = `No rate available for ${fromEl.value} → ${toEl.value}.`; return; }
-    const sources = [fromEl.value,toEl.value].filter(code=>code!=='CHF').map(code=>this.fx.rateSources[code] || 'fallback');
-    const state = sources.includes('fallback') ? 'fallback' : sources.includes('saved') || navigator.onLine === false ? 'saved' : 'live';
+const ConverterModel = Object.freeze({
+  amount(raw) {
+    const text = String(raw == null ? '' : raw).trim();
+    if (!text) return {empty:true, valid:true, value:null};
+    const valid = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text) && Number.isFinite(Number(text.replace(',', '.')));
+    return {empty:false, valid, value:valid ? Number(text.replace(',', '.')) : null};
+  },
+  rate(app, from, to, online) {
+    if (from === to) return 'Same currency';
+    const one = spendingConversion(app, 1, from, to);
+    if (one === null) return `No rate available for ${from} → ${to}.`;
+    const sources = [from,to].filter(code => code !== 'CHF').map(code => app.fx.rateSources?.[code] || 'fallback');
+    const state = sources.includes('fallback') ? 'fallback' : sources.includes('saved') || online === false ? 'saved' : 'live';
     const source = state === 'live' ? 'Live rate' : state === 'saved' ? 'Saved rate' : 'Estimated rate';
-    const unitRate = one.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:6 });
-    rate.textContent = `1 ${fromEl.value} = ${toEl.value} ${unitRate} · ${source}${state === 'fallback' ? '' : ' estimate'}`;
-  };
-  amount.addEventListener('input', update);
-  fromEl.addEventListener('change', update);
-  toEl.addEventListener('change', update);
-  ui.$('#converterSwap').addEventListener('click', () => { const previous = fromEl.value; fromEl.value = toEl.value; toEl.value = previous; update(); });
-  ui.$('#converterClose').addEventListener('click', () => ui.close());
-  window.addEventListener('online', update);
-  window.addEventListener('offline', update);
-  ui.closed.then(() => { window.removeEventListener('online', update); window.removeEventListener('offline', update); });
-  update();
-  // Keep the native keyboard closed on entry. The current table works offline;
-  // a successful refresh uses the same existing provider and cache as the app.
-  this.fx.refresh().then(() => update());
+    const unit = one.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:6});
+    return `1 ${from} = ${to} ${unit} · ${source}${state === 'fallback' ? '' : ' estimate'}`;
+  },
+  calculate(app, raw, from, to) {
+    const amount = this.amount(raw);
+    return {...amount, result:amount.value === null ? null : spendingConversion(app, amount.value, from, to)};
+  }
+});
+
+class CompactConverterView extends View {
+  constructor(app, params) {
+    super(app, params);
+    this.trip = app.store.get(params.id);
+    this.title = 'Converter'; this.tab = 'convert'; this.companion = true; this.showBack = false;
+    app._converterStates = app._converterStates || new Map();
+    if (!app._converterStates.has(params.id)) app._converterStates.set(params.id, {amount:'1'});
+    this.state = app._converterStates.get(params.id);
+    const preferred = app._converterDefaultTo?.get(params.id);
+    this.from = Storage.get('conv_from_' + params.id) || this.trip?.baseCurrency || 'AED';
+    const target = preferred || this.trip?.homeCurrency || 'AED';
+    this.to = Storage.get('conv_to_' + params.id) || (target !== this.from ? target : this.from !== 'AED' ? 'AED' : 'EUR');
+    this.codes = [...new Set([this.from, this.to])];
+  }
+  build() {
+    const el = super.build();
+    el.classList.add('companion-view', 'converter-view');
+    return el;
+  }
+  options(selected) {
+    // Preserve unknown imported currencies in both native pickers, including
+    // after swap. A missing conversion stays missing rather than changing code.
+    return this.codes.filter(code => !CURRENCIES.includes(code)).map(code => `<option value="${esc(code)}"${code === selected ? ' selected' : ''}>${esc(code)}</option>`).join('') + this.app.currencyOptions(selected);
+  }
+  picker(id, code, label) {
+    return `<label class="converter-currency"><span class="converter-currency-value" aria-hidden="true"><span data-code>${esc(code)}</span>${cIcon('down')}</span><select id="${id}" aria-label="${label}">${this.options(code)}</select></label>`;
+  }
+  render() {
+    if (!this.trip) return this.app.notFound();
+    return `<section class="currency-converter" aria-labelledby="converterTitle">
+      <h1 id="converterTitle" class="sr-only">Converter</h1>
+      <div class="converter-side"><label class="converter-label" for="converterAmount">From</label><div class="converter-value-row"><input id="converterAmount" class="converter-amount" type="text" inputmode="decimal" autocomplete="off" value="${esc(this.state.amount)}" aria-label="Amount to convert" aria-describedby="converterRate converterError">${this.picker('converterFrom', this.from, 'From currency')}</div></div>
+      <div class="converter-divider"><button type="button" id="converterSwap" aria-label="Swap currencies">${svg('exchange')}</button></div>
+      <div class="converter-side"><span class="converter-label">To</span><div class="converter-value-row"><output id="converterResult" class="converter-result" aria-label="Converted amount" aria-live="polite"></output>${this.picker('converterTo', this.to, 'To currency')}</div></div>
+      <p id="converterError" class="converter-error" role="alert" hidden></p>
+      <p id="converterRate" class="converter-rate"></p>
+    </section>`;
+  }
+  isCurrent() { return this._mounted && this.el?.isConnected && this.app.router.current === this; }
+  mount() {
+    if (!this.trip) return;
+    this._mounted = true;
+    this.amountEl = this.el.querySelector('#converterAmount');
+    this.fromEl = this.el.querySelector('#converterFrom');
+    this.toEl = this.el.querySelector('#converterTo');
+    this.amountEl.addEventListener('input', () => { this.state.amount = this.amountEl.value; this.update(); });
+    this.fromEl.addEventListener('change', () => this.choose(this.fromEl.value, this.to));
+    this.toEl.addEventListener('change', () => this.choose(this.from, this.toEl.value));
+    this.el.querySelector('#converterSwap').addEventListener('click', () => this.choose(this.to, this.from));
+    this._online = () => { this.update(); this.refreshRates(); };
+    this._offline = () => this.update();
+    window.addEventListener('online', this._online);
+    window.addEventListener('offline', this._offline);
+    this.update();
+    // The native keyboard stays closed on entry. A cached table works without
+    // a network request; refresh only the existing provider when online.
+    this.refreshRates();
+  }
+  choose(from, to) {
+    const previous = {from:this.from, to:this.to};
+    try {
+      // The existing atomic helper keeps the remembered pair consistent when
+      // storage is full or blocked. No expense or trip records are touched.
+      AppData.commit({['conv_from_' + this.params.id]:from, ['conv_to_' + this.params.id]:to});
+      this.from = from; this.to = to;
+    } catch (error) {
+      this.from = previous.from; this.to = previous.to;
+      toast(error.message);
+    }
+    this.fromEl.value = this.from; this.toEl.value = this.to;
+    this.update();
+  }
+  update() {
+    if (!this.isCurrent()) return;
+    for (const picker of [this.fromEl,this.toEl]) picker.closest('label').querySelector('[data-code]').textContent = picker.value;
+    const value = ConverterModel.calculate(this.app, this.amountEl.value, this.from, this.to);
+    const result = this.el.querySelector('#converterResult');
+    result.textContent = value.result === null ? '—' : spendingMoney(value.result, this.to).slice(this.to.length + 1);
+    const error = this.el.querySelector('#converterError');
+    error.hidden = value.valid;
+    error.textContent = value.valid ? '' : 'Enter a valid amount.';
+    this.amountEl.setAttribute('aria-invalid', value.valid ? 'false' : 'true');
+    this.el.querySelector('#converterRate').textContent = ConverterModel.rate(this.app, this.from, this.to, navigator.onLine);
+  }
+  refreshRates() {
+    if (!this.isCurrent() || navigator.onLine === false || this._refreshing) return;
+    this._refreshing = true;
+    Promise.resolve(this.app.fx.refresh()).then(() => this.update()).catch(() => {}).finally(() => { this._refreshing = false; });
+  }
+  unmount() {
+    this._mounted = false;
+    window.removeEventListener('online', this._online);
+    window.removeEventListener('offline', this._offline);
+  }
+}
+
+// Legacy menus and links converge on the same persistent tab, without opening
+// a second calculator or introducing a sheet-specific currency preference.
+App.prototype.openCurrencyConverter = function(trip, displayCurrency) {
+  if (!trip?.id) return;
+  if (displayCurrency && !Storage.get('conv_to_' + trip.id)) {
+    this._converterDefaultTo = this._converterDefaultTo || new Map();
+    this._converterDefaultTo.set(trip.id, displayCurrency);
+  }
+  this.router.go(tripPath(trip.id, 'currency'));
 };
