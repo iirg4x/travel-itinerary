@@ -7,52 +7,50 @@
 .day-view-controls {display:flex;align-items:center;gap:4px;flex-shrink:0;}
 .day-map-link {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px;color:var(--accent);font-size:var(--text-small);font-weight:600;border-radius:8px;}
 .day-map-link svg {width:19px;height:19px;}
+/* The day reads as places within areas, not time/description columns. */
 .companion-timeline.itinerary-groups {padding:0;}
-.itinerary-area {margin-top:20px;min-width:0;}
-.itinerary-area:first-child {margin-top:8px;}
-.itinerary-area-title {font-size:var(--text-subheading);font-weight:650;line-height:1.35;letter-spacing:-.15px;margin:0 0 8px;overflow-wrap:anywhere;}
+.itinerary-area {margin-top:26px;min-width:0;}
+.itinerary-area:first-child {margin-top:14px;}
+.itinerary-area-title {font-size:var(--text-heading);font-weight:700;line-height:1.3;letter-spacing:-.3px;margin:0 0 8px;overflow-wrap:anywhere;}
 .itinerary-subarea {min-width:0;}
-/* Named subareas sit one level below the main area. Unassigned regional
-   stops remain at the parent level rather than appearing under the last town. */
+.itinerary-subarea+.itinerary-subarea {margin-top:10px;}
 .itinerary-area.has-area>.itinerary-subarea.has-subarea {padding-left:12px;}
-.itinerary-subarea+.itinerary-subarea {margin-top:12px;}
-.itinerary-subarea-title {font-size:var(--text-small);font-weight:600;line-height:1.4;color:var(--text-muted);margin:0 0 4px 14px;overflow-wrap:anywhere;}
-.itinerary-pois {padding-left:14px;}
-.itinerary-groups .companion-stop {grid-template-columns:3rem minmax(0,1fr) 44px;grid-template-areas:"time title visit" "time place visit" ". info info" ". actions actions";column-gap:8px;padding:8px 0;min-height:60px;margin:0;border:0;border-radius:0;background:transparent;--rail-y:30px;}
-.itinerary-groups .companion-stop:before {left:-10px;top:0;bottom:0;background:var(--border);opacity:1;width:1px;}
-.itinerary-groups .companion-stop:first-child:before {top:var(--rail-y);}
-.itinerary-groups .companion-stop:last-child:before {bottom:calc(100% - var(--rail-y));}
-.itinerary-groups .rail-dot {left:-13px;top:calc(var(--rail-y) - 4px);width:7px;height:7px;border-width:1px;}
-.itinerary-groups .stop-time {font-size:var(--text-small);line-height:1.4;border:0;padding:4px 0 0;min-height:0;}
-.itinerary-groups .stop-time>span {font-size:var(--text-help);margin-top:2px;}
-.itinerary-groups .stop-title {font-size:var(--text-body);line-height:1.35;letter-spacing:0;font-weight:550;min-height:44px;display:flex;align-items:center;padding:0;margin:0;}
-.itinerary-groups .stop-location {border:0;padding:0;margin:0 0 4px;font-size:var(--text-help);line-height:1.4;}
-.itinerary-groups .visit-toggle {margin:0;}
+.itinerary-subarea-title {font-size:var(--text-small);font-weight:600;line-height:1.4;color:var(--text-muted);margin:0 0 2px;overflow-wrap:anywhere;}
+.itinerary-pois {padding:0;}
+.itinerary-groups .companion-stop {display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"main visit";gap:0 10px;padding:7px 0;min-height:58px;margin:0;border:0;border-radius:0;background:transparent;}
+.itinerary-groups .companion-stop:before {display:none;}
+.itinerary-groups .stop-main {display:block;grid-area:main;min-width:0;}
+.itinerary-groups .stop-title {display:block;grid-area:auto;width:100%;min-height:44px;padding:2px 0;margin:0;font-size:var(--text-body);font-weight:550;line-height:1.55;letter-spacing:0;text-align:left;}
+.itinerary-groups .stop-name {overflow-wrap:anywhere;}
+.itinerary-groups .stop-meta>.ic {display:inline-block;vertical-align:baseline;width:12px;height:12px;flex:0 0 12px;color:var(--text-muted);opacity:.7;}
+.itinerary-groups .stop-meta {display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-left:8px;font-size:var(--text-small);font-weight:400;line-height:1.4;color:var(--text-muted);}
+.itinerary-groups .stop-time {font:inherit;line-height:inherit;color:inherit;min-height:0;padding:0;border:0;}
+.itinerary-groups .stop-status {font-weight:600;color:var(--accent);}
+.itinerary-groups .stop-status:before {content:"";display:inline-block;vertical-align:middle;width:5px;height:5px;margin-right:5px;background:currentColor;border-radius:50%;}
+.itinerary-groups .visited .stop-name {color:var(--text-muted);}
+.itinerary-groups .next-stop .stop-name {font-weight:650;}
+.itinerary-groups .visit-toggle {margin:0;align-self:start;}
 .itinerary-groups .visit-circle {width:22px;height:22px;}
 .itinerary-groups .visit-circle .ic {width:18px;height:18px;}
-.itinerary-groups .next-stop .stop-title {font-weight:650;}
-.itinerary-groups .next-info {font-size:var(--text-small);margin:0;line-height:1.45;}
-.itinerary-groups .next-info p+p {margin-top:3px;}
-.itinerary-groups .stop-actions {margin:0;gap:2px 10px;}
-.itinerary-groups .direction-btn,.itinerary-groups .details-btn {font-size:var(--text-small);padding-inline:0;gap:5px;}
+.itinerary-groups .stop-actions {margin:0;gap:0;}
+.itinerary-groups .direction-btn {font-size:var(--text-small);padding:4px 0;gap:5px;min-height:44px;}
 .itinerary-groups .direction-btn .ic {width:17px;height:17px;}
+.itinerary-groups .stop-editor-actions {grid-column:1 / -1;}
+.trip-is-editing .stop-meta>.ic {display:none;}
+/* Preserve window-based scroll restoration. The pill keeps its existing shape,
+   while an opaque canvas behind its reserved footprint masks scrolling rows.
+   Shared across tabs so that backing never cuts out at the end of a view fade. */
+@media screen {
+ body:has(.tabbar.show):after {content:"";position:fixed;left:0;right:0;bottom:0;height:calc(var(--tabbar-h) + var(--tabbar-bottom) + 8px);background:var(--bg);z-index:50;}
+}
 @media(min-width:700px){
- .itinerary-groups .companion-stop {grid-template-columns:4.5rem minmax(0,1fr) 44px;column-gap:14px;}
- .itinerary-area-title {font-size:var(--text-heading);}
+ .trip-view {max-width:760px;}
+ .itinerary-area {margin-top:28px;}
 }
 @media(max-width:359px){
  .day-caption {align-items:flex-start;}
  .day-caption h2 {font-size:var(--text-body);}
- .itinerary-groups .companion-stop {grid-template-columns:2.75rem minmax(0,1fr) 44px;column-gap:6px;}
 }
-/* Let user text enlargement change the layout rather than squeeze titles into
-   the remaining sliver beside fixed controls. Font-relative container queries
-   apply at large text while the ordinary phone timeline stays compact. */
+/* Let the day controls wrap at larger user text sizes. Stop names retain the
+   whole available line beside their independent 44px visited control. */
 .day-caption>div:first-child {flex:1 1 7rem;min-width:min(100%,7rem);}
-.itinerary-groups {container-type:inline-size;container-name:itinerary;}
-@container itinerary (max-width:14em){
- .itinerary-groups .companion-stop {grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"time visit" "title visit" "place place" "info info" "actions actions";column-gap:8px;}
- .itinerary-groups .stop-time {display:flex;gap:8px;padding:0;flex-wrap:wrap;}
- .itinerary-groups .stop-time>span {margin:0;align-self:center;}
- .itinerary-groups .stop-title {padding-block:4px;}
-}
