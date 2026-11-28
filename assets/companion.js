@@ -45,10 +45,10 @@ class CompanionTripView extends View {
   const stops=d&&Array.isArray(d.timeline)?d.timeline:[];
   const next=stops.findIndex(s=>!s._visitId||!visits[s._visitId]);
   const selector=days.map((day,i)=>{
-   const date=t.dayDate(i);return '<button class="day-choice'+(i===this.idx?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+'" aria-current="'+(i===this.idx?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong></button>';
+   const date=t.dayDate(i);return '<button class="day-choice'+(i===this.idx?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+'" aria-current="'+(i===this.idx?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong><small>'+date.toLocaleDateString('en',{month:'short'})+'</small></button>';
   }).join('');
   return '<header class="trip-header"><button class="trip-switch" id="tripSwitch" aria-label="Switch trip"><strong>'+esc(t.name)+cIcon('down')+'</strong><span>'+esc(companionRange(t))+'</span></button><button class="essentials-btn" id="essentialsBtn">'+cIcon('document')+'Essentials</button></header>'+
-   (days.length?'<div class="day-selector" aria-label="Choose day">'+selector+'</div><div class="day-caption">'+esc(t.dayDate(this.idx).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+' · Day '+(this.idx+1)+' of '+days.length+'</div>':'')+
+   (days.length?'<div class="day-selector" aria-label="Choose day">'+selector+'</div><div class="day-caption"><h2>'+esc(t.dayDate(this.idx).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+'</h2><span>Day '+(this.idx+1)+' of '+days.length+'</span></div>':'')+
    '<div class="companion-timeline">'+stops.map((s,i)=>{
     const done=!!(s._visitId&&visits[s._visitId]), active=i===next, info=s.stopInfo||{};
     const fee=typeof info.fee==='object'&&info.fee?info.fee.chf:info.fee;
