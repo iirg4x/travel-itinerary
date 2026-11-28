@@ -1,7 +1,7 @@
 /* Approved spending companion: an anchored total and an open, grouped ledger. */
 .spending-view { color: var(--text, #19191c); }
 .spending-view .spend-header { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; margin-bottom:12px; }
-.spending-view .spend-header h1 { font-size:1.5rem; line-height:1.2; letter-spacing:-.6px; font-weight:750; margin:0; }
+.spending-view .spend-header h1 { font-family:var(--editorial-font); font-size:1.75rem; line-height:1.2; letter-spacing:-.6px; font-weight:750; margin:0; }
 .spend-menu-button { display:grid; place-items:center; width:44px; height:44px; color:var(--accent, #177b5b); border:0; background:transparent; border-radius:14px; }
 .spend-menu-button svg { width:22px; height:22px; }
 .spend-summary { position:relative; isolation:isolate; overflow:hidden; color:var(--summary-ink); background:linear-gradient(125deg, var(--summary-start), var(--summary-end)); border-radius:20px; padding:12px 18px 14px; min-height:130px; }
@@ -66,7 +66,7 @@
 .expense-form-error { color:var(--red, #c53535); font-size:0.875rem; line-height:1.4; margin:0 0 10px; }
 .expense-form-error[hidden] { display:none; }
 @media (max-width:380px) {
-  .spending-view .spend-header h1 { font-size:1.4375rem; }
+  .spending-view .spend-header h1 { font-size:1.625rem; }
   .spend-summary { padding-left:16px; padding-right:16px; }
   .spend-row { grid-template-columns:30px minmax(0,1fr) minmax(0,max-content) 8px; gap:8px; }
   .spend-row-icon { width:30px; height:32px; border-radius:11px; }
