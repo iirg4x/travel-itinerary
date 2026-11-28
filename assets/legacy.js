@@ -433,7 +433,7 @@ class OverviewView extends View {
     const budgetCard = budget ? `
       <div class="card pad" style="margin-top:14px">
         <div class="row between"><div class="eyebrow">Budget</div><div class="muted" style="font-size:12px">${pct}% used</div></div>
-        <div class="row between" style="margin:6px 0 9px"><strong style="font-size:20px;font-family:'DM Sans',system-ui,sans-serif;color:var(--navy-text)">${fmtMoney(spent,t.homeCurrency)}</strong><span class="muted" style="font-size:13px">of ${fmtMoney(budget,t.homeCurrency)}</span></div>
+        <div class="row between" style="margin:6px 0 9px"><strong style="font-size:20px;font-family:var(--font-ui);color:var(--navy-text)">${fmtMoney(spent,t.homeCurrency)}</strong><span class="muted" style="font-size:13px">of ${fmtMoney(budget,t.homeCurrency)}</span></div>
         <div class="meter"><i style="width:${pct}%"></i></div>
       </div>` : '';
 
@@ -462,7 +462,7 @@ class OverviewView extends View {
     if(hotels.length){
       extras += `<div class="section-head"><h2>Your Hotels</h2></div><div class="stagger" style="display:grid;gap:10px">` +
         hotels.map(ho=>`<div class="card pad">${ho.nights?`<div class="eyebrow">${esc(ho.nights)}</div>`:''}
-          <div style="font-family:'DM Sans',system-ui,sans-serif;font-size:20px;font-weight:600;color:var(--navy-text);margin-top:2px">${esc(ho.name)}</div>
+          <div style="font-family:var(--font-ui);font-size:20px;font-weight:600;color:var(--navy-text);margin-top:2px">${esc(ho.name)}</div>
           ${ho.loc?`<div class="muted" style="font-size:13px">${esc(ho.loc)}</div>`:''}
           ${ho.url?`<a class="btn ghost" style="margin-top:10px" href="${esc(ho.url)}" target="_blank" rel="noopener">Book / View</a>`:''}</div>`).join('') + `</div>`;
     }
@@ -923,7 +923,7 @@ class SpendView extends View {
         </div>`;
     } else {
       summary = `<div class="eyebrow" style="text-align:center">Total spend</div>
-        <div style="font-family:'DM Sans',system-ui,sans-serif;font-size:42px;font-weight:700;color:var(--navy-text);line-height:1;margin:6px 0;text-align:center">${fmtMoney(spent,t.homeCurrency)}</div>`;
+        <div style="font-family:var(--font-ui);font-size:42px;font-weight:700;color:var(--navy-text);line-height:1;margin:6px 0;text-align:center">${fmtMoney(spent,t.homeCurrency)}</div>`;
     }
 
     return `<div class="eyebrow">${esc(t.name)}</div><div class="display" style="margin-bottom:8px">Spending</div>
@@ -1440,7 +1440,7 @@ class App {
       <h3>Edit JSON</h3>
       <div class="hint">Edit this itinerary's raw data. The <code>id</code> is kept fixed so your expenses and checklist stay attached. Invalid JSON won't be saved.</div>
       <button class="btn ghost block" id="jeCopy" style="margin-bottom:12px">${svg('copy')} Copy JSON</button>
-      <textarea id="jeText" spellcheck="false" autocapitalize="off" autocomplete="off" style="font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.5;min-height:46vh;white-space:pre"></textarea>
+      <textarea id="jeText" spellcheck="false" autocapitalize="off" autocomplete="off" style="font-family:var(--font-ui);line-height:1.5;min-height:46vh;white-space:pre"></textarea>
       <div class="sheet-actions"><button class="btn ghost block" id="jeCancel">Cancel</button><button class="btn block" id="jeSave">Save changes</button></div>`);
     ui.$('#jeText').value = JSON.stringify(data, null, 2);
     ui.$('#jeCopy').addEventListener('click', ()=> this.copyText(ui.$('#jeText').value).then(()=>toast('JSON copied')).catch(()=>toast('Copy failed')) );
@@ -1464,7 +1464,7 @@ class App {
       <h3>Edit day ${idx+1} JSON</h3>
       <div class="hint">Edit just this day's raw data — <code>title</code>, <code>date</code>, <code>tags</code> and <code>timeline</code>. Invalid JSON won't be saved.</div>
       <button class="btn ghost block" id="djCopy" style="margin-bottom:12px">${svg('copy')} Copy JSON</button>
-      <textarea id="djText" spellcheck="false" autocapitalize="off" autocomplete="off" style="font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.5;min-height:46vh;white-space:pre"></textarea>
+      <textarea id="djText" spellcheck="false" autocapitalize="off" autocomplete="off" style="font-family:var(--font-ui);line-height:1.5;min-height:46vh;white-space:pre"></textarea>
       <div class="sheet-actions"><button class="btn ghost block" id="djCancel">Cancel</button><button class="btn block" id="djSave">Save changes</button></div>`);
     ui.$('#djText').value = JSON.stringify(data.days[idx], null, 2);
     ui.$('#djCopy').addEventListener('click', ()=> this.copyText(ui.$('#djText').value).then(()=>toast('JSON copied')).catch(()=>toast('Copy failed')) );
