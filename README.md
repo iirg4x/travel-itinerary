@@ -83,7 +83,7 @@ There is no account, application backend or automatic trip-data sync. The app ke
 
 Network use includes:
 
-- Your hosting origin for the HTML, JavaScript, styles, icons, guide and illustration.
+- Your hosting origin for the HTML, JavaScript, styles, icons, guide.
 - `open.er-api.com` for exchange rates.
 - `unpkg.com` for the optional Leaflet map library and `tile.openstreetmap.org` for map tiles.
 - External map or booking destinations when you open their links.
@@ -91,8 +91,6 @@ Network use includes:
 Opening maps or directions shares the selected area or place with the corresponding provider.
 
 The service worker retains a legacy live-data allowlist; that does not mean weather or another FX provider is implemented. There is no weather feature in the current app. Do not add real personal trip records, exports or backups to the repository or preview fixtures.
-
-The coastal image in `assets/coast.png` is a generated illustration used for the interface. It is not a photograph or verification of the destination in an imported itinerary.
 
 ## Source layout
 
@@ -107,7 +105,6 @@ assets/spending.js         Expense log, entry/editing and currency display
 assets/spending.css        Spending screen and expense sheet styles
 assets/boot.js             Application startup
 assets/register.js         Service-worker registration and update interaction
-assets/coast.png           Generated illustrative image
 manifest.json              Installable PWA metadata
 service-worker.js          Versioned offline shell and runtime caching
 icons/                     App icons

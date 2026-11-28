@@ -1,14 +1,13 @@
 /* Travel Itinerary — complete, versioned offline shell.
    Bump SHELL_CACHE whenever a shell asset changes. An update waits until the
    complete shell is downloaded; activation is opt-in while the app is open. */
-const SHELL_CACHE = 'swiss-shell-v70';
+const SHELL_CACHE = 'swiss-shell-v71';
 const RUNTIME_CACHE = 'swiss-runtime-v1';
 const SHELL_ASSETS = [
   './', './index.html', './manifest.json', './AI_JSON_GUIDE.md',
   './assets/legacy.css', './assets/companion.css', './assets/spending.css',
   './assets/legacy.js', './assets/data.js', './assets/companion.js',
   './assets/spending.js', './assets/boot.js', './assets/register.js',
-  './assets/coast.png',
   './icons/icon-192.png', './icons/icon-512.png',
   './icons/icon-192-maskable.png', './icons/icon-512-maskable.png',
   './icons/apple-touch-icon.png', './icons/favicon-32.png'

@@ -219,7 +219,7 @@ App.prototype.openExpenseSheet = function(trip, onDone, existing) {
     } else records.unshift({ id:uid(), ...patch, ts:Date.now() });
     try {
       this.saveExpenses(trip.id, records);
-      ui.close(); toast(editing ? 'Expense updated' : 'Expense added'); if (onDone) onDone();
+      toast(editing ? 'Expense updated' : 'Expense added'); if (onDone) onDone(); ui.close();
     } catch (error) { fail(error.message || 'Could not save expense. Your changes are still here.'); }
   });
   const remove = ui.$('#exDel');
@@ -227,8 +227,8 @@ App.prototype.openExpenseSheet = function(trip, onDone, existing) {
     if (!confirm('Delete this expense?')) return;
     try {
       this.saveExpenses(trip.id, this.expensesFor(trip.id).filter(item => item.id !== existing.id));
-      ui.close(); toast('Expense removed'); if (onDone) onDone();
+      toast('Expense removed'); if (onDone) onDone(); ui.close();
     } catch (error) { fail(error.message || 'Could not delete expense.'); }
   });
-  amountEl.focus({ preventScroll:true });
+  if (ui.focus) ui.focus('#exAmt');
 };
