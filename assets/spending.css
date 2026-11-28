@@ -52,6 +52,7 @@
 .expense-field-label { display:block; margin-bottom:6px; color:var(--text-muted, #6b6b73); font-size:0.875rem; line-height:1.4; font-weight:400; }
 .expense-amount-row { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--border, #3c3c431c); padding-bottom:14px; margin-bottom:16px; }
 .expense-amount-row #exAmt { min-width:0; min-height:44px; flex:1; width:100%; padding:0; border:0; outline:0; background:transparent; color:var(--text, #19191c); border-radius:0; box-shadow:none; font-family:inherit; font-size:max(2rem,16px); font-weight:450; letter-spacing:-.8px; line-height:1.2; }
+.expense-amount-row #exAmt:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
 .expense-currency { position:relative; flex:0 0 auto; }
 .expense-currency select { appearance:none; -webkit-appearance:none; min-height:44px; width:auto; border:0; padding:8px 26px 8px 3px; color:var(--text, #19191c); background:transparent; font-size:max(1rem,16px); font-weight:600; line-height:1.2; font-family:inherit; }
 .expense-currency svg { position:absolute; right:0; top:50%; transform:translateY(-50%); width:18px; height:18px; pointer-events:none; }
