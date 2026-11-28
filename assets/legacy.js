@@ -321,7 +321,7 @@ class View {
   unmount(){}
 }
 
-/* Route content fades through one invisible commit; no duplicate screens. */
+/* Retain the outgoing paint until the next route is visibly in place. */
 class Router {
   constructor(app){
     this.app = app; this.routes = []; this.current = null;
@@ -391,73 +391,46 @@ class Router {
       if(selected)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
     });
   }
-  finishTransition(){if(this._finishTransition)this._finishTransition();}
+  finishTransition(){AppMotion.finishFade(document.getElementById('outlet'));}
+  async whenTransitionEnds(){
+    let pending;do{pending=this._transitionPromise;await pending;}while(pending!==this._transitionPromise);
+    await AppMotion.whenFadeEnds(document.getElementById('outlet'));
+  }
   _render(view, dir, opts){
-    const prevY=window.scrollY, path=location.hash.slice(1);
-    const focusDay=opts && opts.resetScroll && document.activeElement?.dataset?.day;
-    // Aliases of a day share its reading position. Save only the mounted view,
-    // never a pending destination interrupted by another tap.
-    const key=view.companion && view.tab==='trip' && view.trip
-      ? 'trip:'+view.trip.id+':day:'+view.idx : path;
+    const prevY=window.scrollY,path=location.hash.slice(1);
+    const focusDay=opts?.resetScroll&&document.activeElement?.dataset?.day;
+    const key=view.companion&&view.tab==='trip'&&view.trip
+      ? 'trip:'+view.trip.id+':day:'+view.idx:path;
     if(this._scrollKey)this._scrollPositions.set(this._scrollKey,prevY);
-    const target=opts?.resetScroll ? 0 : opts?.keepScroll ? prevY : (this._scrollPositions.get(key)||0);
+    const target=opts?.resetScroll?0:opts?.keepScroll?prevY:(this._scrollPositions.get(key)||0);
     const outlet=document.getElementById('outlet');
     const revision=this._navigationRevision=(this._navigationRevision||0)+1;
-    const interrupted=!!this._routeAnimation;
-    const opacity=interrupted?Number(getComputedStyle(outlet).opacity):1;
-    if(this._routeAnimation){this._routeAnimation.cancel();this._routeAnimation=null;}
-    outlet.style.opacity=String(opacity);
-    if(this._renderPath && this._renderPath!==path && this.app._activeSheet){
-      this.app._activeSheet.close({immediate:true,restoreFocus:false});
-    }
     this._selectionFeedback(view,path);
     const commit=()=>{
       if(revision!==this._navigationRevision)return;
       if(this.current?.unmount)try{this.current.unmount();}catch(e){}
-      const node=view.build();
-      outlet.replaceChildren(node);
+      const node=view.build();outlet.replaceChildren(node);
       this.current=view;this._scrollKey=key;this._renderPath=path;
       this.app.applyChrome(view);
       try{view.mount();}catch(e){console.error(e);}
-      if(focusDay!==undefined && focusDay!==false){
-        node.querySelector('[data-day="'+focusDay+'"]')?.focus({preventScroll:true});
-      }
-      // The DOM and reading position change while content is invisible.
+      if(focusDay!==undefined&&focusDay!==false)node.querySelector('[data-day="'+focusDay+'"]')?.focus({preventScroll:true});
       window.scrollTo({top:target,left:0,behavior:'instant'});
     };
-    const canAnimate=!opts?.instant && !AppMotion.reduced() && typeof outlet.animate==='function';
-    const finish=()=>{
+    const change=()=>{
       if(revision!==this._navigationRevision)return;
-      if(this._routeAnimation){this._routeAnimation.cancel();this._routeAnimation=null;}
-      if(this._renderPath!==path)commit();
-      outlet.style.removeProperty('opacity');this._finishTransition=null;
+      if(this._renderPath===path&&AppMotion.isFading(outlet)&&!opts?.instant)return AppMotion.whenFadeEnds(outlet);
+      if(this.current&&this._renderPath!==path&&!opts?.instant)return AppMotion.fadeSwap(outlet,commit);
+      AppMotion.cancelFade(outlet);commit();
     };
-    this._finishTransition=finish;
-    if(interrupted && this._renderPath===path && canAnimate){
-      // Returning before the pending destination commits keeps the mounted
-      // screen and recovers its current opacity instead of flashing to full.
-      const recovery=outlet.animate([{opacity},{opacity:1}],{duration:AppMotion.fadeIn,easing:AppMotion.easing,fill:'both'});
-      this._routeAnimation=recovery;recovery.finished.then(finish,()=>{});return;
-    }
-    const animated=this.current && this._renderPath!==path && canAnimate;
-    if(!animated){commit();outlet.style.removeProperty('opacity');this._finishTransition=null;return;}
-    const fadeIn=()=>{
-      if(revision!==this._navigationRevision)return;
-      outlet.style.opacity='0';
-      if(this._routeAnimation){this._routeAnimation.cancel();this._routeAnimation=null;}
-      commit();
-      const motion=outlet.animate([{opacity:0},{opacity:1}],{duration:AppMotion.fadeIn,easing:AppMotion.easing,fill:'both'});
-      this._routeAnimation=motion;
-      motion.finished.then(()=>{
-        if(revision!==this._navigationRevision || this._routeAnimation!==motion)return;
-        outlet.style.removeProperty('opacity');motion.cancel();this._routeAnimation=null;this._finishTransition=null;
-      },()=>{});
-    };
-    if(opacity<=.01){fadeIn();return;}
-    const motion=outlet.animate([{opacity},{opacity:0}],{duration:AppMotion.fadeOut*opacity,easing:AppMotion.easing,fill:'both'});
-    this._routeAnimation=motion;
-    motion.finished.then(fadeIn,()=>{});
+    // Menu actions often call close() immediately before routing. Keep its
+    // real exit alive, including when another destination interrupts it.
+    const sheet=this.app._activeSheet||this.app._closingSheet;
+    const leavingSheet=sheet&&(!opts?.instant||this._renderPath!==path);
+    this._transitionPromise=leavingSheet
+      ? Promise.resolve(sheet.close({forNavigation:true,restoreFocus:false})).then(change)
+      : Promise.resolve(change());
   }
+
 }
 /* ════════════ Views ════════════ */
 
@@ -1336,23 +1309,44 @@ class App {
       </div>
       <div class="pdf-scroll">${report}</div>`;
     overlay.style.animation='none';
+    // Options may have called close() in this same handler. Keep its painted
+    // surface still until the full-screen report has slid over it.
+    const previous=this._activeSheet;
+    let retained=previous?.retainForReplacement?.() || [];
+    if(this._activeSheet===previous)this._activeSheet=null;
+    const backdrop=retained.length?h('<div class="sheet-backdrop"></div>'):null;
+    if(backdrop)document.body.appendChild(backdrop);
     document.body.appendChild(overlay);
-    let reportMotion=!AppMotion.reduced() && overlay.animate
-      ? overlay.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:AppMotion.duration,easing:AppMotion.easing,fill:'both'}) : null;
     document.body.classList.add('no-scroll');
-    let closed=false;
+    let closed=false,reportMotion=null;
+    const release=()=>{
+      const predecessors=retained;retained=[];
+      predecessors.forEach(item=>item.close({immediate:true,restoreFocus:false,keepScrollLock:true}));
+      backdrop?.remove();
+    };
+    if(!AppMotion.reduced() && overlay.animate){
+      reportMotion=overlay.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:AppMotion.duration,easing:AppMotion.easing,fill:'both'});
+      reportMotion.finished.then(()=>{if(!closed){reportMotion.cancel();reportMotion=null;release();}},()=>{});
+    }else release();
     const cleanup=()=>{
       if(closed) return; closed=true;
       window.removeEventListener('popstate', onPop);
-      // Continue from the visible position if Back interrupts its entrance.
+      // Continue every visible surface from its painted position when Back
+      // interrupts entrance; neither the report nor its predecessor disappears.
       const from=getComputedStyle(overlay).transform;
       if(reportMotion){reportMotion.cancel();reportMotion=null;}
-      const done=()=>{ overlay.remove(); if(!document.querySelector('.sheet') && !document.querySelector('.pdf-overlay')) document.body.classList.remove('no-scroll'); };
-      if(AppMotion.reduced() || typeof overlay.animate!=='function'){done();return;}
+      const departures=retained.map(item=>item.close({restoreFocus:false,keepScrollLock:true}));
+      const done=()=>{
+        release();overlay.remove();
+        if(!document.querySelector('.sheet') && !document.querySelector('.pdf-overlay'))document.body.classList.remove('no-scroll');
+        const target=previous?.returnFocus;
+        if(!this._activeSheet && target?.isConnected && location.hash===previous.returnRoute)target.focus({preventScroll:true});
+      };
+      if(AppMotion.reduced() || typeof overlay.animate!=='function'){Promise.all(departures).then(done);return;}
       const y=from==='none'?0:new DOMMatrixReadOnly(from).m42;
       const remaining=Math.max(0,Math.min(1,1-y/Math.max(1,overlay.offsetHeight)));
       reportMotion=overlay.animate([{transform:from},{transform:'translateY(100%)'}],{duration:AppMotion.duration*remaining,easing:AppMotion.easing,fill:'both'});
-      reportMotion.finished.then(done,done);
+      Promise.all([...departures,reportMotion.finished.catch(()=>{})]).then(done);
     };
     // One history entry guards the overlay so the hardware/browser back gesture closes
     // it (and lands back in the app) instead of leaving the user stranded on the report.
