@@ -204,9 +204,9 @@ App.prototype.openCompanionTools=function(t,i){
  ui.$('#toolsMap').onclick=()=>{ui.close();this.router.go(tripPath(t.id,'map/'+(i+1)));};
  ui.$('#toolsConvert').onclick=()=>{ui.close();this.router.go(tripPath(t.id,'currency'));};
 };
-const companionOriginalTheme=App.prototype.toggleTheme;
-App.prototype.toggleTheme=function(){companionOriginalTheme.call(this);companionThemeColor();};
-function companionThemeColor(){const m=document.querySelector('#themeColorMeta');if(m)m.content=document.documentElement.dataset.theme==='dark'?'#102126':'#f7f9fa';}
+const companionOriginalThemeIcon=App.prototype._syncThemeIcon;
+App.prototype._syncThemeIcon=function(){companionOriginalThemeIcon.call(this);companionThemeColor();};
+function companionThemeColor(){const m=document.querySelector('#themeColorMeta');if(m)m.content=document.documentElement.dataset.theme==='dark'?'#09090b':'#f5f5f7';}
 companionThemeColor();
 function companionViewport(){
  const v=window.visualViewport,h=v?v.height:innerHeight;
