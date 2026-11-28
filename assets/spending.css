@@ -6,7 +6,7 @@
 .spend-menu-button svg { width:22px; height:22px; }
 .spend-summary { position:relative; isolation:isolate; overflow:hidden; color:var(--summary-ink); background:linear-gradient(125deg, var(--summary-start), var(--summary-end)); border-radius:20px; padding:12px 18px 14px; min-height:130px; }
 .spend-summary-top { display:flex; justify-content:space-between; align-items:center; gap:12px; position:relative; z-index:1; font-size:0.875rem; font-weight:550; }
-.spend-home-currency { position:relative; display:flex; align-items:center; min-height:44px; border:1px solid #ffffff7a; border-radius:10px; }
+.spend-home-currency { position:relative; display:flex; align-items:center; min-height:44px; border:1px solid transparent; border-radius:10px; }
 .spend-home-currency select { appearance:none; -webkit-appearance:none; min-height:44px; padding:4px 30px 4px 11px; border:0; border-radius:10px; background:transparent; color:inherit; font-size:max(1rem,16px); font-weight:600; line-height:1.2; font-family:inherit; width:auto; }
 .spend-home-currency svg { position:absolute; right:10px; width:15px; height:15px; pointer-events:none; }
 .spend-home-currency option, .spend-home-currency optgroup { color:var(--text); background:var(--card); }
