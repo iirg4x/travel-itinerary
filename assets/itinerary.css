@@ -9,16 +9,23 @@
 .day-map-link svg {width:19px;height:19px;}
 /* The day reads as places within areas, not time/description columns. */
 .companion-timeline.itinerary-groups {padding:0;}
-.itinerary-area {margin-top:26px;min-width:0;}
+.itinerary-area {position:relative;margin-top:26px;min-width:0;--rail-start:0px;--rail-length:0px;--rail-scale:0;}
+.itinerary-area:before {content:"";position:absolute;left:7px;top:0;height:1px;width:1px;transform-origin:50% 0;transform:translateY(var(--rail-start)) scaleY(var(--rail-scale));background:color-mix(in srgb,var(--text-muted) 35%,var(--bg));pointer-events:none;}
 .itinerary-area:first-child {margin-top:14px;}
 .itinerary-area-title {font-size:var(--text-heading);font-weight:700;line-height:1.3;letter-spacing:-.3px;margin:0 0 8px;overflow-wrap:anywhere;}
 .itinerary-subarea {min-width:0;}
 .itinerary-subarea+.itinerary-subarea {margin-top:10px;}
 .itinerary-area.has-area>.itinerary-subarea.has-subarea {padding-left:12px;}
 .itinerary-subarea-title {font-size:var(--text-small);font-weight:600;line-height:1.4;color:var(--text-muted);margin:0 0 2px;overflow-wrap:anywhere;}
-.itinerary-pois {padding:0;}
+.itinerary-area:not(.has-area) .itinerary-subarea-title {padding-left:16px;}
+.itinerary-pois {padding:0 0 0 16px;}
 .itinerary-groups .companion-stop {display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"main visit";gap:0 10px;padding:7px 0;min-height:58px;margin:0;border:0;border-radius:0;background:transparent;}
 .itinerary-groups .companion-stop:before {display:none;}
+.itinerary-groups .rail-dot {left:-12px;top:25.5px;width:7px;height:7px;border:1px solid var(--text-muted);background:var(--bg);box-shadow:0 0 0 3px var(--bg);pointer-events:none;}
+.itinerary-area.has-area>.itinerary-subarea.has-subarea .rail-dot {left:-24px;}
+.itinerary-groups .visited .rail-dot {background:var(--accent);border-color:var(--accent);}
+.itinerary-groups .next-stop .rail-dot {border:2px solid var(--accent);background:var(--bg);}
+.itinerary-groups .stop-status:before {display:none;}
 .itinerary-groups .stop-main {display:block;grid-area:main;min-width:0;}
 .itinerary-groups .stop-title {display:block;grid-area:auto;width:100%;min-height:44px;padding:2px 0;margin:0;font-size:var(--text-body);font-weight:550;line-height:1.55;letter-spacing:0;text-align:left;}
 .itinerary-groups .stop-name {overflow-wrap:anywhere;}
@@ -26,7 +33,6 @@
 .itinerary-groups .stop-meta {display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-left:8px;font-size:var(--text-small);font-weight:400;line-height:1.4;color:var(--text-muted);}
 .itinerary-groups .stop-time {font:inherit;line-height:inherit;color:inherit;min-height:0;padding:0;border:0;}
 .itinerary-groups .stop-status {font-weight:600;color:var(--accent);}
-.itinerary-groups .stop-status:before {content:"";display:inline-block;vertical-align:middle;width:5px;height:5px;margin-right:5px;background:currentColor;border-radius:50%;}
 .itinerary-groups .visited .stop-name {color:var(--text-muted);}
 .itinerary-groups .next-stop .stop-name {font-weight:650;}
 .itinerary-groups .visit-toggle {margin:0;align-self:start;}

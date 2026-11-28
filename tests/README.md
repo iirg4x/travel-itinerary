@@ -9,6 +9,7 @@ node tests/data-compatibility.cjs
 node tests/itinerary-model.cjs
 node tests/map-view.cjs
 node tests/trip-editor.cjs
+node tests/focus-restoration.cjs
 node tests/trip-grouping.cjs
 node tests/spending-model.cjs
 node tests/spending-breakdown.cjs
@@ -22,6 +23,7 @@ Each script resolves the repository relative to its own location, so it also wor
 | `itinerary-model.cjs` | Contiguous area/subarea grouping, unchanged stop occurrences, duplicate subtitle suppression, trusted coordinate/directions validation and legacy fallback |
 | `map-view.cjs` | Ordered mapped/unmapped occurrences, valid coordinates, safe links, deep links and stale async map mounts |
 | `trip-editor.cjs` | Add/edit/reorder/move, metadata and visit preservation, exact day dates, atomic storage failures and export/backup round trips |
+| `focus-restoration.cjs` | Id-less controls, icon/keyboard focus, stable occurrence restoration, sheet focus ownership, edit-mode fades and row/heading movement |
 | `trip-grouping.cjs` | Contiguous bulk grouping, explicit clearing, unchanged stop/state data, invalid ranges, atomic failures and export/backup round trips |
 | `data-compatibility.cjs` | Existing storage, trip-only export, full backup/restore, import validation, stable IDs, stop metadata, day/checklist changes, routing, FX states and storage failures |
 | `spending-model.cjs` | Original amounts and AED totals, saved-rate labels, date grouping, missing conversions, record immutability and escaped expense notes |

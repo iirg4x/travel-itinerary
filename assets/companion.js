@@ -66,7 +66,7 @@ class CompanionTripView extends View {
   const done=!!(s._visitId&&visits[s._visitId]),active=i===next;
   const url=ItineraryModel.directions(s),rowKey=s._visitId?'visit:'+s._visitId:'index:'+i;
   const meta=(s.time?'<span class="stop-time">'+esc(s.time)+'</span>':'')+(active?'<span class="stop-status">Next</span>':'');
-  return '<article class="companion-stop'+(active?' next-stop':'')+(done?' visited':'')+'" data-stop="'+i+'" data-stop-key="'+esc(rowKey)+'"><div class="stop-main"><button class="stop-title" data-details="'+i+'" aria-haspopup="dialog" aria-label="Details for '+esc(s.label||'Stop')+'"'+(meta?' aria-describedby="stop-meta-'+i+'"':'')+'><span class="stop-name">'+esc(s.label||'Stop')+'</span><span class="stop-meta" id="stop-meta-'+i+'">'+meta+cIcon('chevron')+'</span>'+'</button>'+
+  return '<article class="companion-stop'+(active?' next-stop':'')+(done?' visited':'')+'" data-stop="'+i+'" data-stop-key="'+esc(rowKey)+'"><span class="rail-dot" aria-hidden="true"></span><div class="stop-main"><button class="stop-title" data-details="'+i+'" aria-haspopup="dialog" aria-label="Details for '+esc(s.label||'Stop')+'"'+(meta?' aria-describedby="stop-meta-'+i+'"':'')+'><span class="stop-name">'+esc(s.label||'Stop')+'</span><span class="stop-meta" id="stop-meta-'+i+'">'+meta+cIcon('chevron')+'</span>'+'</button>'+
    (active&&url?'<div class="stop-actions"><a class="direction-btn" href="'+esc(url)+'" target="_blank" rel="noopener" aria-label="Directions to '+esc(s.label||'Stop')+'">'+cIcon('arrow')+'Directions</a></div>':'')+
    '</div><button class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+esc(s.label||'Stop')+'"><span class="visit-circle">'+(done?cIcon('check'):'')+'</span><span>'+(done?'Visited':'Mark visited')+'</span></button></article>';
  }
@@ -98,8 +98,41 @@ class CompanionTripView extends View {
   if(!focus&&focusDetails!=null)focus=this.el.querySelector('[data-details="'+focusDetails+'"]');
   if(focus)focus.focus({preventScroll:true});
  }
+ /* The rail follows rendered marker positions during the existing row FLIP;
+    it adds no independent animation or opacity change. */
+ layoutTimeline(){
+  if(this._railFrame)cancelAnimationFrame(this._railFrame);
+  if(!this.el?.isConnected)return;
+  // Sample the row FLIPs and rail in one frame. Letting transforms advance on
+  // the compositor independently leaves the main-thread rail one frame behind.
+  if(this._editorMotionDriver){
+   const elapsed=Math.min(AppMotion.duration,performance.now()-this._editorMotionDriver.startedAt);
+   this._editorMotionDriver.animations.forEach(motion=>{motion.currentTime=elapsed;});
+   if(elapsed>=AppMotion.duration){this._editorMotionDriver.animations.forEach(motion=>motion.finish());this._editorMotionDriver=null;}
+  }
+  const rails=[...this.el.querySelectorAll('.itinerary-area')].map(area=>{
+   const rect=area.getBoundingClientRect(),rows=[...area.querySelectorAll('.companion-stop')];
+   const markers=rows.map(row=>{const position=row.getBoundingClientRect(),dot=row.querySelector('.rail-dot');return {dot,y:position.top-rect.top+29,x:dot?rect.left+7.5-position.left-dot.offsetLeft-dot.offsetWidth/2:0};});
+   const points=markers.map(marker=>marker.y),start=points.length?Math.min(...points):0,end=points.length?Math.max(...points):0;
+   return {area,start,length:end-start,markers};
+  });
+  rails.forEach(({area,start,length,markers})=>{
+   area.style.setProperty('--rail-start',start+'px');area.style.setProperty('--rail-length',length+'px');area.style.setProperty('--rail-scale',String(length));
+   // Subarea indentation moves the text horizontally; markers stay on the rail.
+   markers.forEach(({dot,x})=>{if(dot)dot.style.transform=Math.abs(x)>.01?'translateX('+x+'px)':'';});
+  });
+  this._railFrame=this._editorMotionDriver||this._editorMotion?.some(motion=>motion.playState==='running'||motion.pending)?requestAnimationFrame(()=>this.layoutTimeline()):0;
+ }
+ unmount(){this._editorMotionDriver=null;this._editorMotion?.forEach(motion=>motion.cancel());this._railObserver?.disconnect();if(this._railFrame)cancelAnimationFrame(this._railFrame);if(this._railResize)window.removeEventListener('resize',this._railResize);}
+
  mount(){
   if(!this.trip)return;
+  this._railObserver?.disconnect();
+  if(this._railResize)window.removeEventListener('resize',this._railResize);
+  this.layoutTimeline();
+  this._railFrame=requestAnimationFrame(()=>this.layoutTimeline());
+  if(typeof ResizeObserver==='function'){this._railObserver=new ResizeObserver(()=>this.layoutTimeline());this.el.querySelectorAll('.itinerary-area').forEach(area=>this._railObserver.observe(area));}
+  else{this._railResize=()=>this.layoutTimeline();window.addEventListener('resize',this._railResize);}
   this.el.querySelector('#tripSwitch').onclick=()=>this.app.openTripSwitcher();
   this.el.querySelector('#essentialsBtn').onclick=()=>this.app.openEssentials(this.trip,this.idx);
   this.el.querySelector('#dayTools').onclick=()=>this.app.openDayInformation(this.trip,this.idx);
