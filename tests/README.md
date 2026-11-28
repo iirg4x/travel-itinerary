@@ -7,6 +7,7 @@ From the repository root:
 ```bash
 node tests/data-compatibility.cjs
 node tests/spending-model.cjs
+node tests/spending-breakdown.cjs
 node tests/pwa-model-tests.cjs
 ```
 
@@ -16,6 +17,7 @@ Each script resolves the repository relative to its own location, so it also wor
 | --- | --- |
 | `data-compatibility.cjs` | Existing storage, trip-only export, full backup/restore, import validation, stable IDs, stop metadata, day/checklist changes, routing, FX states and storage failures |
 | `spending-model.cjs` | Original amounts and AED totals, saved-rate labels, date grouping, missing conversions, record immutability and escaped expense notes |
+| `spending-breakdown.cjs` | Exact minor-unit totals, category shares, currency precision, missing rates, negative/zero totals, trip/month periods, search/filter boundaries and immutable records |
 | `pwa-model-tests.cjs` | Complete shell installation, missing/corrupt assets, cache failures, cached navigation, online-only tiles, guarded updates and editor-safe reload behavior |
 
 The scripts execute application JavaScript with isolated in-memory storage, mock network responses and small DOM/service-worker stubs. They do not access a browser profile or the user's saved trips.

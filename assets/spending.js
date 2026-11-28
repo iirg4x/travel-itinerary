@@ -1,33 +1,30 @@
 'use strict';
 
-/* The spending companion keeps the existing expense records and FX model intact. */
+/* Dirham's ring → category list → recent activity hierarchy, using local trip data. */
 function spendingMoney(amount, currency) {
-  if (!Number.isFinite(Number(amount))) return '—';
-  return (currency ? currency + ' ' : '') + Number(amount).toLocaleString('en-US', {
-    minimumFractionDigits: 2, maximumFractionDigits: 2
-  });
+  if (amount == null || amount === '' || !Number.isFinite(Number(amount))) return '—';
+  const digits = currency ? SpendingModel.fractionDigits(currency) : 2;
+  return (currency ? currency + ' ' : '') + Number(amount).toLocaleString('en-US', {minimumFractionDigits:digits, maximumFractionDigits:digits});
 }
 function spendingCurrencyOptions(app, selected) {
-  const known = CURRENCIES.includes(selected);
-  return (!known && selected ? `<option value="${esc(selected)}" selected>${esc(selected)}</option>` : '') + app.currencyOptions(selected);
+  return (!CURRENCIES.includes(selected) && selected ? `<option value="${esc(selected)}" selected>${esc(selected)}</option>` : '') + app.currencyOptions(selected);
 }
 function spendingDateLabel(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return value || 'Undated';
   const date = new Date(value + 'T12:00:00');
-  return Number.isNaN(date.getTime()) ? value : `${date.getDate()} ${MO[date.getMonth()]}`;
+  return Number.isNaN(date.getTime()) ? value : `${date.getDate()} ${MO[date.getMonth()]}${date.getFullYear() === new Date().getFullYear() ? '' : ' ' + date.getFullYear()}`;
 }
 function spendingRange(trip) {
   const start = trip.start, end = trip.end;
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return '';
-  if (start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth()) {
-    return `${start.getDate()}–${end.getDate()} ${MO[end.getMonth()]} ${end.getFullYear()}`;
-  }
-  return `${spendingDateLabel(trip.startDate)} ${start.getFullYear()} – ${spendingDateLabel(trip.endDate)} ${end.getFullYear()}`;
+  if (start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth()) return `${start.getDate()}–${end.getDate()} ${MO[end.getMonth()]} ${end.getFullYear()}`;
+  return `${spendingDateLabel(trip.startDate)} – ${spendingDateLabel(trip.endDate)}`;
 }
-function spendingIcon(category) {
-  if (category === 'tickets') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 9-5 9 5H3Zm2 3v8m5-8v8m4-8v8m5-8v8M3 21h18"/></svg>';
-  const map = {hotel:'bed', food:'food', groceries:'food', transport:'train', flight:'train', other:'wallet'};
-  return typeof cIcon === 'function' ? cIcon(map[category] || 'wallet') : svg((CATS[category] || CATS.other).icon);
+function spendingIcon(category) { return svg((CATS[category] || CATS.other).icon); }
+function spendingCategory(category) { return (CATS[category] || {}).label || String(category || 'Other'); }
+function spendingColor(category) {
+  const palette = {shopping:'shopping', food:'dining', groceries:'groceries', transport:'transport', tickets:'entertainment', hotel:'bills', flight:'health', fuel:'fines', parking:'cash'};
+  return `var(--spend-category-${palette[category] || 'other'})`;
 }
 function spendingConversion(app, amount, from, to) {
   const number = Number(amount);
@@ -36,199 +33,138 @@ function spendingConversion(app, amount, from, to) {
   const result = app.fx.convert(number, from, to);
   return Number.isFinite(result) ? result : null;
 }
-function spendingSummary(app, trip, expenses) {
-  let total = 0, unavailable = 0;
-  expenses.forEach(expense => {
-    const converted = spendingConversion(app, expense.amt, expense.cur, trip.homeCurrency);
-    if (converted === null) unavailable += 1;
-    else total += converted;
-  });
-  return { total, unavailable };
-}
+function spendingSummary(app, trip, expenses) { return SpendingModel.summarize(expenses, trip.homeCurrency, (amount, from, to) => spendingConversion(app, amount, from, to)); }
 function spendingRateLabel(app, trip, expenses) {
   const foreign = [...new Set(expenses.map(e => e.cur).filter(c => c && c !== trip.homeCurrency))];
-  const from = foreign.length === 1 ? foreign[0] : trip.baseCurrency;
-  if (!foreign.length && expenses.length) return `Amounts in ${trip.homeCurrency}`;
-  const status = app.fx.status || (app.fx.live ? 'live' : app.fx.fetchedAt ? 'saved' : 'fallback');
-  const title = status === 'live' ? 'Live rate' : status === 'saved' ? 'Saved rate' : 'Estimated rate';
-  if (foreign.length > 1) return `${title}s · Totals in ${trip.homeCurrency}`;
-  const rate = spendingConversion(app, 1, from, trip.homeCurrency);
-  return rate === null ? `Conversion unavailable for ${from}` : `${title} · 1 ${from} = ${spendingMoney(rate)} ${trip.homeCurrency}`;
+  if (!foreign.length) return `Amounts in ${trip.homeCurrency}`;
+  const state = app.fx.status || (app.fx.live ? 'live' : app.fx.fetchedAt ? 'saved' : 'fallback');
+  return `Converted estimates · ${state === 'live' ? 'live' : state === 'saved' ? 'saved' : 'fallback'} rates · not bank settlement amounts`;
+}
+function spendingArc(start, end) {
+  const point = fraction => { const angle = fraction * Math.PI * 2 - Math.PI / 2; return `${120 + 106 * Math.cos(angle)} ${120 + 106 * Math.sin(angle)}`; };
+  if (end - start >= .999999) return `M ${point(start)} A 106 106 0 0 1 ${point(start + .5)} A 106 106 0 0 1 ${point(end)}`;
+  return `M ${point(start)} A 106 106 0 ${end - start > .5 ? 1 : 0} 1 ${point(end)}`;
 }
 
 class CompanionSpendingView extends View {
   constructor(app, params) {
     super(app, params);
     this.trip = app.store.get(params.id);
-    this.title = 'Spending';
-    this.tab = 'spend';
-    this.companion = true;
-    this.showBack = false;
+    this.title = 'Spending'; this.tab = 'spend'; this.companion = true; this.showBack = false;
+    // View preferences are ephemeral; expense/backup schemas remain unchanged.
+    app._spendingStates = app._spendingStates || new Map();
+    if (!app._spendingStates.has(params.id)) app._spendingStates.set(params.id, {panel:'overview', period:'all', selected:null, activityPeriod:'all', category:'all', search:'', filters:false});
+    this.state = app._spendingStates.get(params.id);
   }
-  build() {
-    const el = super.build();
-    el.classList.add('companion-view', 'spending-view');
-    return el;
+  build() { const el = super.build(); el.classList.add('companion-view', 'spending-view'); return el; }
+  records() { const records = this.app.expensesFor(this.trip.id); return SpendingModel.filter(Array.isArray(records) ? records : [], {}); }
+  header() {
+    return `<header class="spend-header">${this.state.panel === 'activity' ? `<button type="button" id="spendBack" class="spend-icon-button" aria-label="Back to spending">${cIcon('chevron')}</button>` : ''}<h1>${this.state.panel === 'activity' ? 'Activity' : 'Spending'}</h1><button type="button" id="addExpBtn" class="spend-add" aria-label="Add expense">${cIcon('plus')}<span>Add</span></button><button type="button" class="spend-icon-button" id="spendMenu" aria-label="Spending options">${cIcon('dots')}</button></header>`;
   }
-  records() {
-    const stored = this.app.expensesFor(this.trip.id);
-    return (Array.isArray(stored) ? stored : []).filter(e => e && typeof e === 'object').slice().sort(this.app._expCmp);
+  row(expense, recent = false) {
+    const converted = SpendingModel.convertedAmount(expense, this.trip.homeCurrency, (a,f,t) => spendingConversion(this.app,a,f,t));
+    const label = expense.note || spendingCategory(expense.cat);
+    const original = spendingMoney(expense.amt, expense.cur);
+    const subtitle = [recent ? spendingDateLabel(expense.date) : spendingCategory(expense.cat), expense.cur !== this.trip.homeCurrency ? original : ''].filter(Boolean).join(' · ');
+    return `<button type="button" class="spend-row" data-expense-id="${esc(expense.id)}" aria-label="Edit ${esc(label)}, ${esc(original)}"><span class="spend-row-icon" style="--category-color:${spendingColor(expense.cat)}">${spendingIcon(expense.cat)}</span><span class="spend-row-copy"><span class="spend-row-name">${esc(label)}</span><span class="spend-original">${esc(subtitle)}</span></span><span class="spend-row-amount"><span data-converted-id="${esc(expense.id)}">${esc(converted === null ? original : spendingMoney(converted, this.trip.homeCurrency))}</span>${converted === null ? '<small>No exchange rate</small>' : ''}</span></button>`;
   }
-  render() {
-    const t = this.trip;
-    if (!t) return this.app.notFound();
-    const expenses = this.records();
-    const summary = spendingSummary(this.app, t, expenses);
-    const groups = new Map();
-    expenses.forEach(e => {
-      const date = e.date || '';
-      if (!groups.has(date)) groups.set(date, []);
-      groups.get(date).push(e);
-    });
-    const ledger = [...groups].map(([date, rows]) => `<section class="spend-group" aria-label="${esc(spendingDateLabel(date))}">
-      <h3 class="spend-date">${esc(spendingDateLabel(date))}</h3>
-      ${rows.map(e => {
-        const converted = spendingConversion(this.app, e.amt, e.cur, t.homeCurrency);
-        const label = e.note || (CATS[e.cat] || CATS.other).label;
-        return `<button type="button" class="spend-row" data-expense-id="${esc(e.id)}" aria-label="Edit ${esc(label)}, ${esc(spendingMoney(e.amt, e.cur))}">
-          <span class="spend-row-icon">${spendingIcon(e.cat)}</span>
-          <span class="spend-row-copy"><span class="spend-row-name">${esc(label)}</span><span class="spend-original">${esc(spendingMoney(e.amt, e.cur))}</span></span>
-          <span class="spend-converted" data-converted-id="${esc(e.id)}">${converted === null ? 'Unavailable' : esc(spendingMoney(converted, t.homeCurrency))}</span>
-          <span class="spend-row-chevron">${cIcon('chevron')}</span>
-        </button>`;
-      }).join('')}
-    </section>`).join('');
-    return `<header class="spend-header"><h1>Spending</h1><button type="button" class="spend-menu-button" id="spendMenu" aria-label="Spending options">${cIcon('dots')}</button></header>
-      <section class="spend-summary" aria-label="Spending total">
-        <div class="spend-summary-top"><span>Total spent</span><label class="spend-home-currency"><span class="sr-only">Total currency</span><select id="spendHomeCurrency" aria-label="Total currency">${spendingCurrencyOptions(this.app, t.homeCurrency)}</select>${cIcon('down')}</label></div>
-        <div class="spend-total" id="spendTotal" aria-live="polite">${esc(spendingMoney(summary.total, t.homeCurrency))}</div>
-        <p class="spend-range">${esc(spendingRange(t))}</p>
-        <span class="spend-wave spend-wave-one" aria-hidden="true"></span><span class="spend-wave spend-wave-two" aria-hidden="true"></span>
-      </section>
-      <button type="button" class="spend-add" id="addExpBtn">${cIcon('plus')}<span>Add expense</span></button>
-      <section class="spend-ledger" aria-labelledby="spendTransactionsTitle">
-        <h2 id="spendTransactionsTitle">Transactions</h2>
-        <p class="spend-conversion-warning" id="spendConversionWarning" ${summary.unavailable ? '' : 'hidden'}>${summary.unavailable ? esc(`${summary.unavailable} amount${summary.unavailable === 1 ? '' : 's'} cannot be converted. The total includes available amounts only.`) : ''}</p>
-        <div id="expList">${ledger || '<div class="spend-empty"><p>No expenses yet</p><span>Add your first expense to start keeping track.</span></div>'}</div>
-      </section>
-      <p class="spend-rate" id="spendRate">${esc(spendingRateLabel(this.app, t, expenses))}</p>`;
+  overview(records) {
+    const t = this.trip, s = this.state, periods = SpendingModel.periods(t, records);
+    if (!periods.some(p => p.value === s.period)) s.period = 'all';
+    const expenses = SpendingModel.inPeriod(records, s.period), summary = spendingSummary(this.app,t,expenses);
+    if (!summary.segments.some(c => c.key === s.selected)) s.selected = null;
+    const index = periods.findIndex(p => p.value === s.period);
+    const prev = index > 0 && index < periods.length - 1, next = index > 1;
+    const hasForeign = expenses.some(e => e.cur !== t.homeCurrency);
+    const caption = summary.unavailable ? 'Known total' : hasForeign ? 'Estimated spending' : 'Total spent';
+    const amountOnly = amount => spendingMoney(amount,t.homeCurrency).slice(t.homeCurrency.length + 1);
+    const display = summary.convertedCount ? amountOnly(summary.total) : expenses.length ? '—' : amountOnly(0);
+    const ring = summary.ringMode === 'segments' ? summary.segments.map(segment => {
+      const circumference=2*Math.PI*106, roundedGap=(15/2+1.25)/circumference;
+      const rounded=segment.share>roundedGap*2+.002;
+      const gap=summary.segments.length===1?0:rounded?roundedGap:Math.min(1.25/circumference,segment.share*.15);
+      const selected = s.selected === segment.key;
+      return `<path data-ring-category="${esc(segment.key)}" d="${spendingArc(segment.start + gap, segment.end - gap)}" fill="none" stroke="${spendingColor(segment.key)}" stroke-width="${selected ? 15 : 12}" stroke-linecap="${rounded ? 'round' : 'butt'}" opacity="${s.selected && !selected ? .24 : 1}"/>`;
+    }).join('') : '';
+    const originals = Object.entries(summary.originalTotals).filter(([currency]) => currency !== t.homeCurrency);
+    const categories = summary.categoryRows.map(category => {
+      const canSelect = summary.ringMode === 'segments' && category.total > 0;
+      const missing = Object.entries(category.unknownOriginalTotals).map(([currency, amount]) => spendingMoney(amount,currency)).join(' + ');
+      return `<li><button type="button" class="spend-category" data-category="${esc(category.key)}" style="--category-color:${spendingColor(category.key)}" ${canSelect ? `aria-pressed="${s.selected === category.key}"` : 'disabled'} aria-label="${esc(category.label)}, ${esc(spendingMoney(category.total,t.homeCurrency))}${missing ? ', plus ' + esc(missing) + ' without exchange rate' : ''}"><span class="spend-category-dot" aria-hidden="true"></span><span class="spend-category-name">${esc(category.label)}${missing ? `<small>${esc(missing)} · no rate</small>` : ''}</span><span class="spend-category-share">${esc(category.percentage || '')}</span><span class="spend-category-amount">${category.convertedCount ? esc(spendingMoney(category.total,t.homeCurrency)) : '—'}</span></button></li>`;
+    }).join('');
+    return `<div class="spend-period"><button type="button" id="spendPrevious" class="spend-icon-button" aria-label="Previous month" ${prev ? '' : 'disabled'}>${cIcon('chevron')}</button><label class="spend-period-select"><span class="sr-only">Spending period</span><select id="spendPeriod">${periods.map(p => `<option value="${esc(p.value)}" ${p.value === s.period ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select>${cIcon('down')}</label><button type="button" id="spendNext" class="spend-icon-button" aria-label="Next month" ${next ? '' : 'disabled'}>${cIcon('chevron')}</button></div>
+      ${s.period === 'all' ? `<p class="spend-trip-range">${esc(spendingRange(t))}</p>` : ''}
+      <section class="spend-summary" aria-label="Spending breakdown"><div class="spend-ring-frame"><svg class="spend-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">${summary.ringMode === 'segments' ? ring : '<circle cx="120" cy="120" r="106" fill="none" stroke="var(--card-soft)" stroke-width="12"/>'}</svg><div class="spend-ring-center"><label class="spend-home-currency"><span class="sr-only">Total currency</span><select id="spendHomeCurrency" aria-label="Total currency">${spendingCurrencyOptions(this.app,t.homeCurrency)}</select>${cIcon('down')}</label><div class="spend-total" id="spendTotal" style="--amount-characters:${Math.max(5,display.length)}" aria-live="polite">${esc(display)}</div><span class="spend-description">${caption}</span></div></div>
+      ${summary.ringMode === 'refunds' ? '<p class="spend-ring-caption">A category has a negative total; shares are not shown.</p>' : !expenses.length ? '<p class="spend-ring-caption">No spending in this period</p>' : ''}
+      ${originals.length ? `<div class="spend-original-totals"><span>Original amounts</span>${originals.map(([currency,amount]) => `<span>${esc(spendingMoney(amount,currency))}</span>`).join('')}</div>` : ''}</section>
+      <p class="spend-conversion-warning" id="spendConversionWarning" ${summary.unavailable ? '' : 'hidden'}>${summary.unavailable ? `${summary.unavailable} expense${summary.unavailable === 1 ? '' : 's'} without an exchange rate. Totals and shares include converted amounts only; originals are kept below.` : ''}</p>
+      <section class="spend-categories" aria-labelledby="spendCategoriesTitle"><div class="spend-section-heading"><h2 id="spendCategoriesTitle">By category</h2>${summary.unavailable ? '<span>Known amounts</span>' : ''}</div>${categories ? `<ul class="spend-category-list">${categories}</ul>` : '<p class="spend-empty">Your spending categories will appear here.</p>'}</section>
+      <section class="spend-recent" aria-labelledby="spendRecentTitle"><div class="spend-section-heading"><h2 id="spendRecentTitle">Recent activity</h2><button type="button" id="spendSeeAll" class="spend-text-button">See all</button></div><div id="expList" class="spend-grouped-list">${expenses.slice(0,3).map(e => this.row(e,true)).join('') || '<p class="spend-empty">No expenses in this period.</p>'}</div></section><p class="spend-rate" id="spendRate">${esc(spendingRateLabel(this.app,t,expenses))}</p>`;
+  }
+  activityData(records) {
+    const s=this.state, periods=SpendingModel.periods(this.trip,records), labels=new Map();
+    records.forEach(record=>{const category=SpendingModel.category(record.cat);if(!labels.has(category.key))labels.set(category.key,category.label);});
+    const categories=[...labels].map(([key,label])=>({key,label})).sort((a,b)=>a.label.localeCompare(b.label));
+    if(!periods.some(period=>period.value===s.activityPeriod))s.activityPeriod='all';
+    if(s.category!=='all'&&!labels.has(s.category))s.category='all';
+    const filtered=SpendingModel.filter(records,{period:s.activityPeriod,category:s.category,search:s.search});
+    return {periods,categories,filtered,active:s.activityPeriod!=='all'||s.category!=='all'||!!s.search};
+  }
+  activityLedger(records, filtered) {
+    return SpendingModel.groupByDay(filtered).map(group=>`<section class="spend-group"><h2 class="spend-date">${esc(spendingDateLabel(group.date))}</h2><div class="spend-grouped-list">${group.records.map(e=>this.row(e)).join('')}</div></section>`).join('') || `<div class="spend-empty"><p>${records.length?'No matching expenses':'No expenses yet'}</p><span>${records.length?'Try another search or clear your filters.':'Add your first expense to start keeping track.'}</span></div>`;
+  }
+  updateActivityList() {
+    const records=this.records(), {filtered,active}=this.activityData(records);
+    this.el.querySelector('#expList').innerHTML=this.activityLedger(records,filtered);
+    this.el.querySelector('#spendResultCount').textContent=`${filtered.length} expense${filtered.length===1?'':'s'}`;
+    this.el.querySelector('#spendClear').hidden=!active;
+  }
+  activity(records) {
+    const s=this.state, {periods,categories,filtered,active}=this.activityData(records);
+    return `<div class="spend-search-toolbar"><label class="spend-search"><span class="sr-only">Search expenses</span><input id="spendSearch" type="search" placeholder="Search expenses" value="${esc(s.search)}" autocomplete="off"></label><button type="button" id="spendFilters" class="spend-icon-button spend-filter-button ${s.filters ? 'selected' : ''}" aria-label="Expense filters" aria-expanded="${s.filters}" aria-controls="spendFilterFields"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8m4 0h4M4 17h3m4 0h9"/><circle cx="14" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div><div id="spendFilterFields" class="spend-filters" ${s.filters ? '' : 'hidden'}><label>Category<select id="spendCategoryFilter"><option value="all">All categories</option>${categories.map(c => `<option value="${esc(c.key)}" ${s.category === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label><label>Date<select id="spendDateFilter">${periods.map(p => `<option value="${esc(p.value)}" ${s.activityPeriod === p.value ? 'selected' : ''}>${p.value === 'all' ? 'All dates' : esc(p.label)}</option>`).join('')}</select></label></div><div class="spend-activity-caption"><span id="spendResultCount" aria-live="polite">${filtered.length} expense${filtered.length === 1 ? '' : 's'}</span><button type="button" id="spendClear" class="spend-text-button" ${active ? '' : 'hidden'}>Clear filters</button></div><div id="expList">${this.activityLedger(records,filtered)}</div>`;
+  }
+  render() { if (!this.trip) return this.app.notFound(); const records = this.records(); return this.header() + (this.state.panel === 'activity' ? this.activity(records) : this.overview(records)); }
+  rerender(resetScroll = false) {
+    const active = document.activeElement, inside = this.el.contains(active);
+    const id = inside && active.id, category = inside && active.dataset.category, keyboardFocus=inside&&active.matches(':focus-visible');
+    const selection = inside && typeof active.selectionStart === 'number' ? [active.selectionStart,active.selectionEnd] : null;
+    const y = window.scrollY;
+    this.el.innerHTML = this.render();
+    let target = id ? this.el.querySelector('#'+id) : category ? [...this.el.querySelectorAll('[data-category]')].find(el => el.dataset.category === category) : null;
+    if(target && (target.disabled || target.hidden || !target.getClientRects().length))target=null;
+    if(!target && keyboardFocus)target=this.el.querySelector(id==='spendClear'?'#spendSearch':id==='spendPrevious'||id==='spendNext'?'#spendPeriod':'#addExpBtn');
+    if (target) { target.focus({preventScroll:true}); if (selection && target.setSelectionRange) target.setSelectionRange(...selection); }
+    if (resetScroll) window.scrollTo(0,0); else window.scrollTo(0,y);
   }
   mount() {
     if (!this.trip) return;
-    const refresh = () => this.app.router.resolve({ instant:true, keepScroll:true });
-    this.el.querySelector('#addExpBtn').addEventListener('click', () => this.app.openExpenseSheet(this.trip, refresh));
-    this.el.querySelector('#expList').addEventListener('click', event => {
-      const row = event.target.closest('[data-expense-id]');
-      if (!row) return;
-      const expense = this.records().find(e => String(e.id) === row.dataset.expenseId);
-      if (expense) this.app.openExpenseSheet(this.trip, refresh, expense);
+    const refresh = () => this.rerender();
+    this.el.addEventListener('click', event => {
+      const button = event.target.closest('button'); if (!button || button.disabled) return;
+      if (button.dataset.expenseId != null) { const expense = this.records().find(e => String(e.id) === button.dataset.expenseId); if (expense) this.app.openExpenseSheet(this.trip,refresh,expense); return; }
+      if (button.dataset.category != null) { this.state.selected = this.state.selected === button.dataset.category ? null : button.dataset.category; this.rerender(); return; }
+      const s = this.state;
+      if (button.id === 'addExpBtn') this.app.openExpenseSheet(this.trip,refresh);
+      else if (button.id === 'spendSeeAll') { s.overviewScroll=window.scrollY; s.panel='activity'; s.activityPeriod='all'; s.category='all'; s.search=''; s.filters=false; this.rerender(true); this.el.querySelector('#spendBack').focus({preventScroll:true}); }
+      else if (button.id === 'spendBack') { s.panel='overview'; this.rerender(); window.scrollTo(0,s.overviewScroll||0); const target=this.el.querySelector('#spendSeeAll'); target.focus({preventScroll:true}); const rect=target.getBoundingClientRect(); if(rect.top<0||rect.bottom>innerHeight-document.querySelector('#tabbar').getBoundingClientRect().height)target.scrollIntoView({block:'center',behavior:'auto'}); }
+      else if (button.id === 'spendFilters') { s.filters=!s.filters; this.rerender(); }
+      else if (button.id === 'spendClear') { s.search=''; s.category='all'; s.activityPeriod='all'; this.rerender(); }
+      else if (button.id === 'spendPrevious' || button.id === 'spendNext') { const periods=SpendingModel.periods(this.trip,this.records()), i=periods.findIndex(p=>p.value===s.period), n=i+(button.id==='spendPrevious'?1:-1); if(n>0&&n<periods.length){s.period=periods[n].value;s.selected=null;this.rerender();} }
+      else if (button.id === 'spendMenu') { const ui=this.app.sheet(`<h2>Spending options</h2><div class="menu-list"><button type="button" id="spendPDF">${cIcon('document')} Export spending report</button></div><button type="button" class="btn ghost block" id="spendMenuClose">Close</button>`);ui.$('#spendPDF').onclick=()=>{ui.close();this.app.exportSpendPDF(this.trip);};ui.$('#spendMenuClose').onclick=ui.close; }
     });
-    this.el.querySelector('#spendHomeCurrency').addEventListener('change', event => {
-      const next = event.target.value;
-      const previous = this.trip.homeCurrency;
-      const previousData = this.app.store.trips[this.trip.id];
-      try {
-        const data = { ...this.app.store.trips[this.trip.id], homeCurrency:next };
-        this.app.store.update(this.trip.id, data);
-        this.trip = this.app.store.get(this.trip.id);
-        this.updateAmounts();
-      } catch (error) {
-        this.app.store.trips[this.trip.id] = previousData;
-        event.target.value = previous;
-        toast(error.message || 'Could not save currency');
+    this.el.addEventListener('input', event => { if(event.target.id==='spendSearch'){this.state.search=event.target.value;this.updateActivityList();} });
+    this.el.addEventListener('change', event => {
+      const id=event.target.id, value=event.target.value, s=this.state;
+      if(id==='spendPeriod'){s.period=value;s.selected=null;this.rerender();}
+      else if(id==='spendCategoryFilter'){s.category=value;this.rerender();}
+      else if(id==='spendDateFilter'){s.activityPeriod=value;this.rerender();}
+      else if(id==='spendHomeCurrency'){
+        const previousData=this.app.store.trips[this.trip.id];
+        try{this.app.store.update(this.trip.id,{...previousData,homeCurrency:value});this.trip=this.app.store.get(this.trip.id);this.rerender();}
+        catch(error){this.app.store.trips[this.trip.id]=previousData;event.target.value=this.trip.homeCurrency;toast(error.message||'Could not save currency');}
       }
     });
-    this.el.querySelector('#spendMenu').addEventListener('click', () => {
-      const ui = this.app.sheet(`<h2>Spending options</h2><div class="menu-list"><button type="button" id="spendPDF">${cIcon('document')} Export spending report</button></div><button type="button" class="btn ghost block" id="spendMenuClose">Close</button>`);
-      ui.$('#spendPDF').addEventListener('click', () => { ui.close(); this.app.exportSpendPDF(this.trip); });
-      ui.$('#spendMenuClose').addEventListener('click', ui.close);
-    });
-    this.app.fx.refresh().then(ok => {
-      if (ok && this.app.router.current === this) this.updateAmounts();
-    }).catch(() => {});
+    this.app.fx.refresh().then(ok=>{if(ok&&this.app.router.current===this)this.updateAmounts();}).catch(()=>{});
   }
-  updateAmounts() {
-    const expenses = this.records();
-    const summary = spendingSummary(this.app, this.trip, expenses);
-    this.el.querySelector('#spendTotal').textContent = spendingMoney(summary.total, this.trip.homeCurrency);
-    const warning = this.el.querySelector('#spendConversionWarning');
-    warning.hidden = !summary.unavailable;
-    warning.textContent = summary.unavailable ? `${summary.unavailable} amount${summary.unavailable === 1 ? '' : 's'} cannot be converted. The total includes available amounts only.` : '';
-    this.el.querySelectorAll('[data-converted-id]').forEach(node => {
-      const expense = expenses.find(e => String(e.id) === node.dataset.convertedId);
-      if (!expense) return;
-      const value = spendingConversion(this.app, expense.amt, expense.cur, this.trip.homeCurrency);
-      node.textContent = value === null ? 'Unavailable' : spendingMoney(value, this.trip.homeCurrency);
-    });
-    this.el.querySelector('#spendRate').textContent = spendingRateLabel(this.app, this.trip, expenses);
-  }
+  updateAmounts(){if(this.state.panel==='activity')this.updateActivityList();else this.rerender();}
 }
-
-App.prototype.openExpenseSheet = function(trip, onDone, existing) {
-  const editing = !!existing;
-  const initialCurrency = editing ? existing.cur : trip.baseCurrency;
-  const date = editing && existing.date ? existing.date : this.defaultExpenseDate(trip);
-  const category = editing ? existing.cat || 'other' : 'other';
-  const categoryOptions = (!CATS[category] ? `<option value="${esc(category)}">${esc(category)}</option>` : '') + Object.entries(CATS).map(([key, value]) => `<option value="${esc(key)}"${key === category ? ' selected' : ''}>${esc(value.label)}</option>`).join('');
-  const ui = this.sheet(`<form id="expenseForm" class="expense-form" novalidate>
-    <header class="expense-sheet-header"><button type="button" id="exCancel">Cancel</button><h2>${editing ? 'Edit expense' : 'Add expense'}</h2><button type="submit" id="exSave">Save</button></header>
-    <p class="expense-form-error" id="exError" role="alert" hidden></p>
-    <label class="expense-field-label" for="exAmt">Amount</label>
-    <div class="expense-amount-row"><input id="exAmt" name="amount" inputmode="decimal" type="text" placeholder="0.00" autocomplete="off" required value="${editing ? esc(existing.amt) : ''}" aria-describedby="exError"><label class="expense-currency"><span class="sr-only">Currency</span><select id="exCur" name="currency" aria-label="Currency">${spendingCurrencyOptions(this, initialCurrency)}</select>${cIcon('down')}</label></div>
-    <div class="expense-note-field"><label class="expense-field-label" for="exNote">Note (optional)</label><input id="exNote" name="note" type="text" placeholder="What was it for?" autocomplete="off" value="${editing ? esc(existing.note || '') : ''}"></div>
-    <p class="expense-estimate" id="exEstimate" aria-live="polite"></p>
-    <details class="expense-more"><summary>Date and category</summary><div class="expense-more-fields"><div class="form-row"><label for="exDate">Date</label><input id="exDate" name="date" type="date" value="${esc(date)}" required></div><div class="form-row"><label for="exCat">Category</label><select id="exCat" name="category">${categoryOptions}</select></div></div></details>
-    ${editing ? '<button type="button" class="expense-delete" id="exDel">Delete expense</button>' : ''}
-  </form>`);
-  ui.sheet.classList.add('expense-sheet');
-  const amountEl = ui.$('#exAmt'), currencyEl = ui.$('#exCur'), errorEl = ui.$('#exError');
-  const estimate = () => {
-    const amount = Number(amountEl.value.trim().replace(',', '.'));
-    const value = spendingConversion(this, amount, currencyEl.value, trip.homeCurrency);
-    const state = this.fx.status || (this.fx.live ? 'live' : this.fx.fetchedAt ? 'saved' : 'fallback');
-    const rateLabel = state === 'live' ? 'live rate' : state === 'saved' ? 'saved rate' : 'estimated rate';
-    ui.$('#exEstimate').textContent = amount > 0 && value !== null ? `${currencyEl.value === trip.homeCurrency ? '' : 'About '}${spendingMoney(value, trip.homeCurrency)}${currencyEl.value === trip.homeCurrency ? '' : ' · ' + rateLabel}` : amount > 0 ? 'Conversion unavailable; original amount will be kept.' : '';
-  };
-  amountEl.addEventListener('input', estimate);
-  currencyEl.addEventListener('change', estimate);
-  estimate();
-  ui.$('#exCancel').addEventListener('click', () => {
-    if (ui.requestClose) ui.requestClose();
-    else if (ui.sheet.dataset.dirty !== 'true' || confirm('Discard this unsaved expense?')) ui.close();
-  });
-  const fail = message => { errorEl.hidden = false; errorEl.textContent = message; };
-  ui.$('#expenseForm').addEventListener('submit', event => {
-    event.preventDefault();
-    const raw = amountEl.value.trim();
-    const amount = Number(raw.replace(',', '.'));
-    if (!/^\d+(?:[.,]\d+)?$/.test(raw) || !Number.isFinite(amount) || amount <= 0) {
-      fail('Enter an amount greater than zero.'); amountEl.focus(); return;
-    }
-    const nextDate = ui.$('#exDate').value;
-    const parsedDate = new Date(nextDate + 'T12:00:00');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDate) || Number.isNaN(parsedDate.getTime()) || isoLocal(parsedDate) !== nextDate) {
-      fail('Choose a valid date.'); ui.$('.expense-more').open = true; ui.$('#exDate').focus(); return;
-    }
-    const patch = { amt:amount, cur:currencyEl.value, note:ui.$('#exNote').value.trim(), date:nextDate, cat:ui.$('#exCat').value };
-    const stored = this.expensesFor(trip.id);
-    const records = Array.isArray(stored) ? stored.slice() : [];
-    if (editing) {
-      const index = records.findIndex(item => item.id === existing.id);
-      if (index < 0) { fail('This expense is no longer available. Close and try again.'); return; }
-      records[index] = { ...records[index], ...patch };
-    } else records.unshift({ id:uid(), ...patch, ts:Date.now() });
-    try {
-      this.saveExpenses(trip.id, records);
-      toast(editing ? 'Expense updated' : 'Expense added'); if (onDone) onDone(); ui.close();
-    } catch (error) { fail(error.message || 'Could not save expense. Your changes are still here.'); }
-  });
-  const remove = ui.$('#exDel');
-  if (remove) remove.addEventListener('click', () => {
-    if (!confirm('Delete this expense?')) return;
-    try {
-      this.saveExpenses(trip.id, this.expensesFor(trip.id).filter(item => item.id !== existing.id));
-      toast('Expense removed'); if (onDone) onDone(); ui.close();
-    } catch (error) { fail(error.message || 'Could not delete expense.'); }
-  });
-  if (ui.focus) ui.focus('#exAmt');
-};

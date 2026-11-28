@@ -1,0 +1,181 @@
+/* Pure itinerary spending calculations. No storage, UI or network access. */
+(function (scope) {
+  'use strict';
+  const labels = Object.freeze({ tickets:'Tickets', food:'Food', groceries:'Groceries', fuel:'Fuel', parking:'Parking', hotel:'Hotel', flight:'Flight', transport:'Transport', shopping:'Shopping', other:'Other' });
+  const digitsCache = new Map();
+  const ratioScale = 1000000000000000n;
+  const ownRecords = records => (Array.isArray(records) ? records : []).filter(record => record && typeof record === 'object' && !Array.isArray(record));
+  const currency = value => typeof value === 'string' ? value.trim().toUpperCase() : '';
+  const compare = (a, b) => a === b ? 0 : a < b ? -1 : 1;
+  const isDate = value => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value + 'T12:00:00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  };
+  const month = value => isDate(value) ? value.slice(0, 7) : '';
+  const isMonth = value => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+  function fractionDigits(code) {
+    code = currency(code);
+    if (!digitsCache.has(code)) {
+      let digits = 2;
+      try { digits = new Intl.NumberFormat('en', { style:'currency', currency:code }).resolvedOptions().maximumFractionDigits; } catch (_) {}
+      digitsCache.set(code, digits);
+    }
+    return digitsCache.get(code);
+  }
+  function numeric(value) {
+    if (!['number', 'string'].includes(typeof value) || (typeof value === 'string' && !value.trim())) return null;
+    const text = String(value).trim();
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return null;
+    const number = Number(text);
+    return Number.isFinite(number) ? number : null;
+  }
+  /* Decimal half-away-from-zero, before summation. This agrees with displayed
+     currency rows and avoids binary floating-point accumulation/1.005 errors. */
+  function toMinor(value, code) {
+    if (numeric(value) === null) return null;
+    const match = String(value).trim().match(/^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i);
+    const rawDigits = ((match[2] || '') + (match[3] || '')).replace(/^0+/, '') || '0';
+    let amount = BigInt(rawDigits);
+    if (!amount) return 0n;
+    const shift = fractionDigits(code) + Number(match[4] || 0) - (match[3] || '').length;
+    if (shift >= 0) amount *= 10n ** BigInt(shift);
+    else {
+      const discarded = -shift;
+      if (discarded > rawDigits.length) return 0n;
+      const divisor = 10n ** BigInt(discarded);
+      amount = (amount + divisor / 2n) / divisor;
+    }
+    return match[1] === '-' ? -amount : amount;
+  }
+  const fromMinor = (value, code) => Number(value) / (10 ** fractionDigits(code));
+  function category(value) {
+    const display = typeof value === 'string' ? value.trim() : '';
+    const key = display ? display.toLowerCase() : 'other';
+    return { key, label:Object.prototype.hasOwnProperty.call(labels, key) ? labels[key] : display };
+  }
+  function convertedMinor(record, homeCurrency, convert) {
+    const from = currency(record && record.cur), home = currency(homeCurrency);
+    if (!from || !home || numeric(record && record.amt) === null) return null;
+    // Native amounts remain available when no exchange rate is available.
+    if (from === home) return toMinor(record.amt, home);
+    if (typeof convert !== 'function') return null;
+    let result;
+    try { result = convert(numeric(record.amt), from, home); } catch (_) { return null; }
+    // In particular, null, false and '' are not zero-valued conversions.
+    return typeof result === 'number' && Number.isFinite(result) ? toMinor(result, home) : null;
+  }
+  function convertedAmount(record, homeCurrency, convert) {
+    const value = convertedMinor(record, homeCurrency, convert);
+    return value === null ? null : fromMinor(value, homeCurrency);
+  }
+  function periods(trip, records) {
+    const values = new Set();
+    const start = month(trip && trip.startDate), end = month(trip && trip.endDate);
+    if (start && end && start <= end) {
+      let year = Number(start.slice(0, 4)), mon = Number(start.slice(5));
+      const last = Number(end.slice(0, 4)) * 12 + Number(end.slice(5));
+      for (; year * 12 + mon <= last; mon++) {
+        if (mon > 12) { mon = 1; year++; }
+        if (year * 12 + mon > last) break;
+        values.add(String(year).padStart(4, '0') + '-' + String(mon).padStart(2, '0'));
+      }
+    } else { if (start) values.add(start); if (end) values.add(end); }
+    ownRecords(records).forEach(record => { const value = month(record.date); if (value) values.add(value); });
+    const names = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    return [{ value:'all', label:'Whole trip' }, ...[...values].sort().reverse().map(value => ({ value, label:names[Number(value.slice(5)) - 1] + ' ' + value.slice(0, 4) }))];
+  }
+  function inPeriod(records, period = 'all') {
+    const source = ownRecords(records);
+    if (period === 'all') return source;
+    if (!isMonth(period)) return [];
+    return source.filter(record => month(record.date) === period);
+  }
+  const percentage = (amount, total) => {
+    if (amount === total) return '100%';
+    if (amount * 1000n < total) return '<0.1%';
+    const tenths = (amount * 1000n + total / 2n) / total;
+    return tenths >= 1000n ? '>99.9%' : (Number(tenths) / 10) + '%';
+  };
+  function summarize(records, homeCurrency, convert) {
+    const home = currency(homeCurrency), originals = new Map(), buckets = new Map();
+    let total = 0n, convertedCount = 0, unavailable = 0, invalid = 0;
+    ownRecords(records).forEach(record => {
+      const info = category(record.cat);
+      if (!buckets.has(info.key)) buckets.set(info.key, { ...info, amount:0n, count:0, convertedCount:0, unavailable:0, unknowns:new Map() });
+      const bucket = buckets.get(info.key), code = currency(record.cur);
+      bucket.count++;
+      const original = code ? toMinor(record.amt, code) : null;
+      if (original !== null) originals.set(code, (originals.get(code) || 0n) + original);
+      else invalid++;
+      const amount = convertedMinor(record, home, convert);
+      if (amount === null) {
+        unavailable++; bucket.unavailable++;
+        if (original !== null) bucket.unknowns.set(code, (bucket.unknowns.get(code) || 0n) + original);
+      } else { total += amount; bucket.amount += amount; convertedCount++; bucket.convertedCount++; }
+    });
+    const toTotals = values => Object.fromEntries([...values].map(([code, value]) => [code, fromMinor(value, code)]));
+    const toMinorTotals = values => Object.fromEntries([...values].map(([code, value]) => [code, value.toString()]));
+    const ringMode = [...buckets.values()].some(bucket => bucket.amount < 0n) ? 'refunds' : total === 0n ? 'empty' : 'segments';
+    const sorted = [...buckets.values()].sort((a, b) => a.amount === b.amount ? compare(a.key, b.key) : a.amount > b.amount ? -1 : 1);
+    const categories = Object.create(null);
+    sorted.forEach(bucket => {
+      const positiveShare = ringMode === 'segments' && bucket.amount > 0n;
+      categories[bucket.key] = {
+        key:bucket.key, label:bucket.label, total:fromMinor(bucket.amount, home), minorTotal:bucket.amount.toString(),
+        count:bucket.count, convertedCount:bucket.convertedCount, unavailable:bucket.unavailable, unknownCount:bucket.unavailable,
+        unknownOriginalTotals:toTotals(bucket.unknowns), unknownOriginalMinorTotals:toMinorTotals(bucket.unknowns),
+        share:positiveShare ? Number(bucket.amount * ratioScale / total) / Number(ratioScale) : null,
+        percentage:positiveShare ? percentage(bucket.amount, total) : null
+      };
+    });
+    const categoryRows = sorted.filter(bucket => bucket.amount !== 0n || bucket.unavailable).map(bucket => categories[bucket.key]);
+    const segments = [];
+    if (ringMode === 'segments') {
+      const positive = sorted.filter(bucket => bucket.amount > 0n);
+      let accumulated = 0n, start = 0;
+      positive.forEach((bucket, index) => {
+        accumulated += bucket.amount;
+        const end = index === positive.length - 1 ? 1 : Number(accumulated * ratioScale / total) / Number(ratioScale);
+        const row = categories[bucket.key];
+        segments.push({ key:row.key, label:row.label, total:row.total, start, end, share:end - start, percentage:row.percentage });
+        start = end;
+      });
+    }
+    return { total:fromMinor(total, home), minorTotal:total.toString(), convertedCount, unavailable, invalid,
+      originalTotals:toTotals(originals), originalMinorTotals:toMinorTotals(originals), categories, categoryRows, ringMode, segments };
+  }
+  function chronological(records) {
+    return ownRecords(records).map((record, index) => ({ record, index })).sort((a, b) => {
+      const dateA = isDate(a.record.date) ? a.record.date : '', dateB = isDate(b.record.date) ? b.record.date : '';
+      return compare(dateB, dateA) || ((numeric(b.record.ts) || 0) - (numeric(a.record.ts) || 0)) || compare(String(b.record.id || ''), String(a.record.id || '')) || a.index - b.index;
+    }).map(item => item.record);
+  }
+  const searchable = value => String(value == null ? '' : value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function filter(records, options = {}) {
+    const selected = options.category == null || options.category === 'all' ? 'all' : category(options.category).key;
+    const terms = searchable(options.search).trim().split(/\s+/).filter(Boolean);
+    if ((options.dateFrom && !isDate(options.dateFrom)) || (options.dateTo && !isDate(options.dateTo))) return [];
+    const source = inPeriod(records, options.period == null ? 'all' : options.period).filter(record => {
+      const info = category(record.cat);
+      if (selected !== 'all' && info.key !== selected) return false;
+      if (options.dateFrom && (!isDate(record.date) || record.date < options.dateFrom)) return false;
+      if (options.dateTo && (!isDate(record.date) || record.date > options.dateTo)) return false;
+      const haystack = searchable([record.note, info.label, record.cur, record.amt, record.date].join(' '));
+      return terms.every(term => haystack.includes(term));
+    });
+    return chronological(source);
+  }
+  function groupByDay(records) {
+    const groups = new Map();
+    chronological(records).forEach(record => {
+      const date = isDate(record.date) ? record.date : '';
+      if (!groups.has(date)) groups.set(date, []);
+      groups.get(date).push(record);
+    });
+    return [...groups].map(([date, records]) => ({ date, records }));
+  }
+  const model = Object.freeze({ periods, inPeriod, summarize, convertedAmount, fractionDigits, category, filter, chronological, groupByDay });
+  scope.SpendingModel = model;
+  if (typeof module !== 'undefined' && module.exports) module.exports = model;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
