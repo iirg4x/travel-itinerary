@@ -7,7 +7,7 @@
 .map-chip.on,html[data-theme="dark"] .map-chip.on {background:var(--accent);color:var(--primary-ink);border:0;}
 .map-heading {font-size:var(--text-heading);font-weight:650;line-height:1.3;margin:0 0 var(--space-3);overflow-wrap:anywhere;}
 .map-layout,.map-panel {min-width:0;}
-.map-route #mapEl {height:clamp(240px,42dvh,380px);min-height:0;border:0;box-shadow:none;border-radius:16px;background:var(--card);isolation:isolate;z-index:0;}
+.map-route .map-canvas {height:clamp(240px,42dvh,380px);min-height:0;border:0;box-shadow:none;border-radius:16px;background:var(--card);isolation:isolate;z-index:0;}
 .map-placeholder,.map-no-locations {display:flex;align-items:center;justify-content:center;gap:12px;min-height:132px;margin:0;padding:24px;color:var(--text-muted);font-size:var(--text-small);text-align:center;}
 .map-placeholder {height:100%;}
 .map-no-locations {flex-direction:column;background:var(--card);border-radius:16px;}
@@ -49,6 +49,19 @@
 @media(min-width:760px) {
  .map-layout {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(270px,1fr);gap:24px;align-items:start;}
  .map-panel {position:sticky;top:calc(var(--appbar-h) + var(--screen-top) + 12px);}
- .map-route #mapEl {height:min(65dvh,620px);}
+ .map-route .map-canvas {height:min(65dvh,620px);}
  .map-stop-list ol>.map-stop:first-child {padding-top:0;}
 }
+
+/* Local fallback uses coordinates only. No road-shaped connectors or tiles. */
+.map-route .map-canvas {position:relative;overflow:hidden;}
+.online-map-canvas {position:absolute;inset:0;visibility:hidden;}
+.online-map-canvas.ready {visibility:visible;}
+.map-schematic {position:absolute;inset:0;display:flex;flex-direction:column;padding:12px;}
+.schematic-heading {display:flex;justify-content:space-between;gap:12px;flex:none;color:var(--text-muted);font-size:var(--text-help);line-height:1.4;}
+.schematic-plot {position:relative;flex:1;min-height:100px;min-width:0;}
+.schematic-pin {position:absolute;transform:translate(-50%,-50%);min-width:var(--touch-target);min-height:var(--touch-target);max-width:calc(100% - 16px);display:grid;place-items:center;padding:7px;border:0;background:none;color:var(--primary-ink);font:inherit;touch-action:manipulation;}
+.schematic-pin span {display:grid;place-items:center;min-width:30px;min-height:30px;padding:3px 7px;border-radius:18px;background:var(--accent);font-size:var(--text-help);font-weight:700;line-height:1.25;}
+.schematic-pin.selected span {box-shadow:0 0 0 3px var(--card),0 0 0 4px var(--accent);}
+.schematic-caption {flex:none;margin:0;min-height:1.4em;max-height:2.8em;overflow:auto;line-height:1.4;font-size:var(--text-help);color:var(--text-muted);overflow-wrap:anywhere;}
+@media (prefers-reduced-motion:reduce) {.schematic-pin {transition:none;}}

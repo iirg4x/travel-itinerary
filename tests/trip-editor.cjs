@@ -8,7 +8,7 @@ function setup(){
  const localStorage={get length(){return values.size;},key(i){return [...values.keys()][i]},getItem(k){return values.get(k)??null},setItem(k,v){if(failing===k){failing=null;throw Error('quota')}values.set(k,String(v))},removeItem(k){values.delete(k)}};
  const window={isoLocal:localISO,matchMedia:()=>({matches:true})},document={documentElement:{setAttribute(){}},querySelector(){return null},querySelectorAll(){return []}};
  const ctx=vm.createContext({console,Date,URL,Blob,Set,Map,JSON,Number,Math,Object,Array,String,RegExp,Error,localStorage,document,window,isoLocal:localISO,setTimeout(){},clearTimeout(){},fetch:async()=>{throw Error('offline')},confirm:()=>true});
- for(const file of ['legacy.js','data.js'])vm.runInContext(fs.readFileSync(path.join(root,'assets',file),'utf8'),ctx);
+ for(const file of ['legacy.js','data.js','itinerary-model.js'])vm.runInContext(fs.readFileSync(path.join(root,'assets',file),'utf8'),ctx);
  vm.runInContext('class CompanionTripView{};class CompanionTripsView{};',ctx);vm.runInContext(fs.readFileSync(path.join(root,'assets/trip-editor.js'),'utf8'),ctx);
  vm.runInContext('toast=()=>{};globalThis.Test={App,TripStore,Trip,TripEditing,AppData};',ctx);
  const app=Object.create(ctx.Test.App.prototype);app.store=new ctx.Test.TripStore();app.download=(name,text)=>app.lastDownload={name,text};
@@ -35,4 +35,64 @@ test('Imported empty trip can add a day then stop and preserve trip identity',()
 test('Invalid calendar date is rejected without data loss',()=>{const x=setup(),before=x.snapshot();assert.throws(()=>x.edit.saveDay(x.app,'sample',0,{title:'Day',date:'2027-02-30'}));assert.equal(x.snapshot(),before);});
 test('Trip-only export/import round-trip preserves edited groups, IDs, dates and unknown metadata',()=>{const x=setup();x.edit.saveStop(x.app,'sample',0,0,{label:'Gate',area:'Terminal',subarea:'Arrivals',directionsUrl:'https://example.com/exact'});x.edit.move(x.app,'sample',0,0,1,1);x.app.exportTrip(x.app.store.get('sample'));const exported=JSON.parse(x.app.lastDownload.text),imported=x.app.importTripJSON(exported);exported.days.forEach((day,i)=>Object.entries(day).forEach(([key,value])=>{if(key==='timeline')value.forEach((stop,j)=>Object.entries(stop).forEach(([field,entry])=>equal(x.app.store.trips[imported].days[i].timeline[j][field],entry)));else equal(x.app.store.trips[imported].days[i][key],value);}));equal(x.app.store.trips[imported].unknownTrip,{retain:1});});
 test('Full backup/restore preserves moved visited state and expenses/checklists',()=>{const x=setup();x.edit.move(x.app,'sample',0,0,1,0,{area:'Town'});const before=x.snapshot(),backup={format:x.data.format,version:x.data.version,storage:x.data.snapshot()};x.app.store.update('sample',{...x.trip(),name:'Temporary'});x.app.restoreBackup(backup);assert.equal(x.snapshot(),before);assert.equal(x.trip().days[1].timeline[0]._visitId,'first');equal(JSON.parse(x.values.get('visited_sample')),{first:true});});
+test('Saving incoming travel stores numeric minutes bound to the preceding occurrence and optional zone',()=>{
+ const x=setup();x.trip().days[0].timeline[1].fromStopId='unrelated-provider-id';const original=JSON.parse(JSON.stringify(x.trip().days[0].timeline[1]));
+ x.edit.saveStop(x.app,'sample',0,1,{label:original.label,time:original.time,incomingTravelMinutes:'35',timeZone:'Europe/Zurich'});const stop=x.trip().days[0].timeline[1];
+ assert.equal(stop.incomingTravelMinutes,35);assert.equal(stop.incomingTravelFromStopId,'first');assert.equal(stop.timeZone,'Europe/Zurich');assert.equal(stop.fromStopId,'unrelated-provider-id');
+ for(const key of Object.keys(original))equal(stop[key],original[key]);
+});
+test('Saving travel for a legacy predecessor assigns only the necessary stable source identity',()=>{
+ const x=setup();delete x.trip().days[0].timeline[0]._visitId;const before=new Map(x.values),source=JSON.parse(JSON.stringify(x.trip().days[0].timeline[0]));
+ x.edit.saveStop(x.app,'sample',0,1,{label:'Pickup',time:'10:00',incomingTravelMinutes:'0'});const origin=x.trip().days[0].timeline[0],destination=x.trip().days[0].timeline[1];
+ assert.equal(typeof origin._visitId,'string');assert(origin._visitId);assert.equal(destination.incomingTravelFromStopId,origin._visitId);assert.equal(destination.incomingTravelMinutes,0);assert.equal(destination._visitId,'second');
+ for(const key of Object.keys(source))equal(origin[key],source[key]);for(const[key,value]of before)if(key!=='trips_v1')assert.equal(x.values.get(key),value,key);
+});
+test('Blank travel and zone fields remove only their owned metadata and permit zone inheritance',()=>{
+ const x=setup(),stop=x.trip().days[0].timeline[1];Object.assign(stop,{incomingTravelMinutes:35,incomingTravelFromStopId:'first',timeZone:'Europe/Zurich',fromStopId:'unrelated',travelProvider:{minutes:91,retain:true}});
+ x.edit.saveStop(x.app,'sample',0,1,{label:'Pickup',time:'10:00',incomingTravelMinutes:'',timeZone:''});const after=x.trip().days[0].timeline[1];
+ for(const key of ['incomingTravelMinutes','incomingTravelFromStopId','timeZone'])assert(!Object.hasOwn(after,key),key);assert.equal(after.fromStopId,'unrelated');equal(after.travelProvider,{minutes:91,retain:true});
+});
+test('An unrelated stop edit retains omitted travel metadata and custom time zone',()=>{
+ const x=setup(),stop=x.trip().days[0].timeline[1];Object.assign(stop,{incomingTravelMinutes:35,incomingTravelFromStopId:'first',timeZone:'Europe/Zurich',fromStopId:'provider-id'});
+ x.edit.saveStop(x.app,'sample',0,1,{label:'Renamed pickup',time:'10:00',note:'Keep ticket'});const after=x.trip().days[0].timeline[1];for(const key of ['incomingTravelMinutes','incomingTravelFromStopId','timeZone','fromStopId'])equal(after[key],stop[key]);
+});
+test('A label-only edit does not silently bind or rewrite an imported unbound travel estimate',()=>{
+ const x=setup();x.trip().days[0].timeline[1].incomingTravelMinutes=35;x.edit.saveStop(x.app,'sample',0,1,{label:'Renamed pickup',time:'10:00'});const after=x.trip().days[0].timeline[1];assert.equal(after.incomingTravelMinutes,35);assert(!Object.hasOwn(after,'incomingTravelFromStopId'));
+});
+test('Invalid minutes and time zones reject before any memory, identity or storage mutation',()=>{
+ const fields=[...['-1','1.5','abc','NaN','Infinity'].map(incomingTravelMinutes=>({incomingTravelMinutes})),{timeZone:'Mars/Olympus'}];
+ for(const field of fields){const x=setup();delete x.trip().days[0].timeline[0]._visitId;const memory=JSON.stringify(x.trip()),stored=x.snapshot();assert.throws(()=>x.edit.saveStop(x.app,'sample',0,1,{label:'Pickup',time:'10:00',...field}));assert.equal(JSON.stringify(x.trip()),memory);assert.equal(x.snapshot(),stored);}
+});
+test('Incoming travel cannot be entered for the first stop or the first stop of an empty day',()=>{
+ for(const [day,index]of [[0,0],[2,null]]){const x=setup(),memory=JSON.stringify(x.trip()),stored=x.snapshot();assert.throws(()=>x.edit.saveStop(x.app,'sample',day,index,{label:'First place',time:'09:00',incomingTravelMinutes:'20'}));assert.equal(JSON.stringify(x.trip()),memory);assert.equal(x.snapshot(),stored);}
+});
+test('A failed travel save does not leave a generated origin ID or partial travel fields',()=>{
+ const x=setup();delete x.trip().days[0].timeline[0]._visitId;const memory=JSON.stringify(x.trip()),stored=x.snapshot();x.fail('trips_v1');assert.throws(()=>x.edit.saveStop(x.app,'sample',0,1,{label:'Pickup',time:'10:00',incomingTravelMinutes:'35',timeZone:'Europe/Zurich'}));assert.equal(JSON.stringify(x.trip()),memory);assert.equal(x.snapshot(),stored);
+});
+test('An imported unbound leg is bound before reordering and is not reapplied to a different predecessor',()=>{
+ const x=setup(),day=x.trip().days[0];day.timeline[1].incomingTravelMinutes=35;day.timeline[1].fromStopId='unrelated';day.timeline.push({label:'Third place',_visitId:'third-place',time:'11:00'});
+ x.edit.move(x.app,'sample',0,2,0,1);const changed=x.trip().days[0],destination=changed.timeline[2];assert.equal(destination._visitId,'second');assert.equal(destination.incomingTravelMinutes,35);assert.equal(destination.incomingTravelFromStopId,'first');assert.equal(destination.fromStopId,'unrelated');
+ const model=require('../assets/itinerary-model.js');assert.equal(model.incomingLeg(changed,x.trip(),2),null);
+});
+test('Deleting a preceding occurrence does not reapply its imported travel duration to another stop',()=>{
+ const x=setup(),day=x.trip().days[0];day.timeline.push({label:'Third place',_visitId:'third-place',time:'11:00',incomingTravelMinutes:20});
+ x.app.deleteStop('sample',0,1);const changed=x.trip().days[0],destination=changed.timeline[1];assert.equal(destination._visitId,'third-place');assert.equal(destination.incomingTravelMinutes,20);assert.equal(destination.incomingTravelFromStopId,'second');
+ const model=require('../assets/itinerary-model.js');assert.equal(model.incomingLeg(changed,x.trip(),1),null);
+});
+test('Day time zone can be saved, omitted or cleared while retaining dates and source metadata',()=>{
+ const x=setup();x.trip().days[0].unknownDay={retain:true};x.edit.saveDay(x.app,'sample',0,{title:'Arrival',date:'2027-06-01',timeZone:'Europe/Zurich'});assert.equal(x.trip().days[0].timeZone,'Europe/Zurich');
+ x.edit.saveDay(x.app,'sample',0,{title:'Arrival updated',date:'2027-06-01'});assert.equal(x.trip().days[0].timeZone,'Europe/Zurich');
+ x.edit.saveDay(x.app,'sample',0,{title:'Arrival updated',date:'2027-06-01',timeZone:''});assert(!Object.hasOwn(x.trip().days[0],'timeZone'));equal(x.trip().days[0].unknownDay,{retain:true});assert.equal(x.trip().days[1].date,'2027-06-02');
+});
+test('Invalid day time zone does not materialize implicit day dates or mutate storage',()=>{
+ const x=setup(),memory=JSON.stringify(x.trip()),stored=x.snapshot();assert.throws(()=>x.edit.saveDay(x.app,'sample',0,{title:'Arrival',date:'2027-06-01',timeZone:'Mars/Olympus'}));assert.equal(JSON.stringify(x.trip()),memory);assert.equal(x.snapshot(),stored);
+});
+test('Trip export and legacy reimport retain travel binding, time zone and unrelated source metadata',()=>{
+ const x=setup();x.trip().days[0].timeline[1].fromStopId='provider-source';x.edit.saveStop(x.app,'sample',0,1,{label:'Pickup',time:'10:00',incomingTravelMinutes:'35',timeZone:'Europe/Zurich'});x.app.exportTrip(x.app.store.get('sample'));const exported=JSON.parse(x.app.lastDownload.text),id=x.app.importTripJSON(exported),copy=x.app.store.trips[id];
+ equal(copy.days[0].timeline,exported.days[0].timeline);assert.equal(copy.days[0].timeline[1].incomingTravelFromStopId,copy.days[0].timeline[0]._visitId);assert.equal(copy.days[0].timeline[1].fromStopId,'provider-source');
+});
+test('Full backup round-trip preserves travel metadata and all expense, visit and checklist associations',()=>{
+ const x=setup();x.edit.saveStop(x.app,'sample',0,1,{label:'Pickup',time:'10:00',incomingTravelMinutes:'35',timeZone:'Europe/Zurich'});const before=x.snapshot(),backup={format:x.data.format,version:x.data.version,storage:x.data.snapshot()};
+ x.edit.saveStop(x.app,'sample',0,1,{label:'Pickup changed',time:'10:00',incomingTravelMinutes:'',timeZone:''});x.app.restoreBackup(backup);assert.equal(x.snapshot(),before);assert.equal(x.trip().days[0].timeline[1].incomingTravelFromStopId,'first');equal(JSON.parse(x.values.get('visited_sample')),{first:true});
+});
 console.log(JSON.stringify({passed:results.filter(r=>r.status==='passed').length,total:results.length,results},null,2));if(results.some(r=>r.status!=='passed'))process.exitCode=1;

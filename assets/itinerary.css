@@ -47,7 +47,7 @@
    while an opaque canvas behind its reserved footprint masks scrolling rows.
    Shared across tabs so that backing never cuts out at the end of a view fade. */
 @media screen {
- body:has(.tabbar.show):after {content:"";position:fixed;left:0;right:0;bottom:0;height:calc(var(--tabbar-h) + var(--tabbar-bottom) + 8px);background:var(--bg);z-index:50;}
+ body:has(.tabbar.show):after {content:"";position:fixed;left:0;right:0;bottom:0;height:calc(var(--tabbar-footprint,var(--tabbar-h)) + var(--tabbar-bottom) + 8px);background:var(--bg);z-index:50;}
 }
 @media(min-width:700px){
  .trip-view {max-width:760px;}
@@ -60,3 +60,10 @@
 /* Let the day controls wrap at larger user text sizes. Stop names retain the
    whole available line beside their independent 44px visited control. */
 .day-caption>div:first-child {flex:1 1 7rem;min-width:min(100%,7rem);}
+
+/* One supplied next-stop fact; fuller source details remain behind its title. */
+.next-stop-context {margin:0;font-size:var(--text-small);line-height:1.45;color:var(--text-muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.next-stop-context>span {font-weight:600;}
+.itinerary-leg {display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;margin:22px 0 0;padding:0;font-size:var(--text-small);line-height:1.5;color:var(--text-muted);overflow-wrap:anywhere;}
+.itinerary-leg>span:first-child {font-weight:600;}
+.itinerary-leg+.itinerary-area {margin-top:8px;}

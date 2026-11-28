@@ -1,27 +1,27 @@
-/* Compact calculator, using the same flat surface and native sheet lifecycle. */
-.converter-sheet { --sheet-pad-top:0px; --sheet-pad-inline:18px; --sheet-pad-bottom:12px; }
-.converter-sheet .sheet-grip { margin:8px auto 0; }
-.converter-header { position:sticky; top:0; z-index:2; display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; min-height:44px; margin-bottom:10px; background:var(--card); }
-.converter-header h2 { margin:0; font-size:var(--type-control); font-weight:var(--weight-medium); line-height:1.3; text-align:center; }
-.converter-header button, .converter-divider button { display:flex; align-items:center; justify-content:center; width:44px; height:44px; padding:10px; border:0; border-radius:8px; background:transparent; color:var(--text); }
-.converter-header button .ic, .converter-divider button .ic { width:22px; height:22px; }
-.converter-side { min-width:0; }
-.converter-label { display:block; color:var(--text-muted); font-size:var(--type-caption); line-height:1.4; }
-.converter-value-row { display:flex; align-items:center; gap:10px; min-width:0; min-height:56px; }
-.converter-sheet #converterAmount, .converter-sheet #converterResult { flex:1; min-width:0; width:100%; margin:0; border:0; padding:4px 0; background:transparent; border-radius:0; box-shadow:none; color:var(--text); font:var(--weight-medium) max(var(--type-amount),16px)/1.2 var(--font-ui); letter-spacing:-.4px; font-variant-numeric:tabular-nums; }
-.converter-sheet #converterAmount { min-height:48px; }
-.converter-sheet #converterAmount:focus { outline:0; box-shadow:none; }
-.converter-sheet #converterResult { overflow-wrap:anywhere; }
-.converter-currency { position:relative; display:flex; align-items:center; justify-content:center; flex:none; min-height:44px; min-width:76px; border-radius:6px; }
-.converter-currency-value { display:flex; align-items:center; gap:5px; padding:8px 4px; font-size:var(--type-control); line-height:1.3; font-weight:var(--weight-medium); pointer-events:none; }
-.converter-currency-value .ic { width:16px; height:16px; flex:none; }
-.converter-sheet .converter-currency select { position:absolute; inset:0; width:100%; min-width:0; height:100%; min-height:44px; opacity:0; margin:0; padding:0; border:0; cursor:pointer; font-size:max(var(--type-control),16px); }
-.converter-divider { display:flex; align-items:center; justify-content:flex-end; margin:0 0 6px; }
-.converter-divider:before { content:""; height:1px; background:var(--border); flex:1; margin-right:12px; }
-.converter-divider button { color:var(--accent); }
-.converter-sheet .converter-rate, .converter-sheet .converter-error { margin:12px 0 4px; font-size:var(--type-caption); line-height:1.5; color:var(--text-muted); overflow-wrap:anywhere; }
-.converter-sheet .converter-error { color:var(--error-text); }
-.converter-error[hidden] { display:none; }
-html[data-input-modality="keyboard"] .converter-sheet #converterAmount:focus,
-html[data-input-modality="keyboard"] .converter-currency:has(select:focus) { outline:2px solid var(--accent); outline-offset:3px; border-radius:4px; }
-@media (max-width:380px) { .converter-sheet { --sheet-pad-inline:16px; } }
+/* One compact calculator surface, sharing the app's scale and bottom footprint. */
+.converter-view {max-width:620px;}
+.converter-view .currency-converter {min-width:0;}
+.converter-view .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+.converter-side {min-width:0;}
+.converter-label {display:block;color:var(--text-muted);font-size:var(--type-caption);line-height:1.4;}
+.converter-value-row {display:flex;align-items:center;gap:10px;min-width:0;min-height:56px;}
+.converter-view .converter-amount,.converter-view .converter-result {flex:1;min-width:0;width:100%;margin:0;border:0;padding:4px 0;background:transparent;border-radius:0;box-shadow:none;color:var(--text);font:var(--weight-medium) max(var(--type-amount),16px)/1.2 var(--font-ui);letter-spacing:-.4px;font-variant-numeric:tabular-nums;}
+.converter-view .converter-amount {min-height:48px;}
+.converter-view .converter-amount:focus {outline:0;box-shadow:none;}
+.converter-view .converter-result {overflow-wrap:anywhere;}
+.converter-currency {position:relative;display:flex;align-items:center;justify-content:center;flex:none;min-height:44px;min-width:76px;max-width:45%;border-radius:6px;}
+.converter-currency-value {display:flex;align-items:center;gap:5px;min-width:0;padding:8px 4px;font-size:var(--type-control);line-height:1.3;font-weight:var(--weight-medium);pointer-events:none;}
+.converter-currency-value [data-code] {overflow-wrap:anywhere;}
+.converter-currency-value .ic {width:16px;height:16px;flex:none;}
+.converter-view .converter-currency select {position:absolute;inset:0;width:100%;min-width:0;height:100%;min-height:44px;opacity:0;margin:0;padding:0;border:0;cursor:pointer;font-size:max(var(--type-control),16px);}
+.converter-view option {background:var(--card);color:var(--text);}
+.converter-divider {display:flex;align-items:center;justify-content:flex-end;margin:6px 0 12px;}
+.converter-divider:before {content:"";height:1px;background:var(--border);flex:1;margin-right:12px;}
+.converter-divider button {display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:10px;border:0;border-radius:8px;background:transparent;color:var(--accent);}
+.converter-divider button .ic {width:22px;height:22px;}
+.converter-view .converter-rate,.converter-view .converter-error {margin:16px 0 4px;font-size:var(--type-caption);line-height:1.5;color:var(--text-muted);overflow-wrap:anywhere;}
+.converter-view .converter-error {color:var(--error-text);}
+.converter-error[hidden] {display:none;}
+html[data-input-modality="keyboard"] .converter-view .converter-amount:focus,
+html[data-input-modality="keyboard"] .converter-currency:has(select:focus) {outline:2px solid var(--accent);outline-offset:3px;border-radius:4px;}
+@media (max-width:24rem) {.converter-value-row {flex-wrap:wrap;}.converter-view .converter-amount,.converter-view .converter-result {flex-basis:60%;}.converter-currency {margin-left:auto;}}

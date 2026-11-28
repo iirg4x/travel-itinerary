@@ -132,5 +132,78 @@ test('An explicit foreign country suffix in the saved place beats broader Swiss 
  assert.equal(model.metadata({label:'Visit',placeQuery:'Vevey waterfront'},context).area,'Swiss Riviera');
  assert.equal(model.metadata({label:'Visit',placeQuery:'Vevey, Switzerland'},context).area,'Swiss Riviera');
 });
+function travelFixture(options={}){
+ const {date,time,minutes,zone,origin,destination,day,trip}={date:'2027-06-01',time:'10:00',minutes:35,zone:'Asia/Dubai',origin:{},destination:{},day:{},trip:{},...options};
+ const current={date,...day,timeline:[{label:'Sample origin',_visitId:'origin',...origin},{label:'Sample destination',_visitId:'destination',time,incomingTravelMinutes:minutes,...destination}]};
+ return {day:current,trip:{timeZone:zone,days:[current],...trip}};
+}
+test('Next-stop context uses one source item in parking, hours, note, tip and duration priority order',()=>{
+ const s={note:'Bring the pass',stopInfo:{parking:'North garage',hours:'09:00–17:00',tip:'Use the west gate',duration:'45 min'}};
+ const expected=[['parking','North garage'],['hours','09:00–17:00'],['note','Bring the pass'],['tip','Use the west gate'],['duration','45 min']];
+ for(const [field,value]of expected){const result=model.nextContext(s,{baseCurrency:'CHF'});assert.equal(result.value,value);assert.equal(typeof result.label,'string');assert(result.label.length>0);if(field==='note')delete s.note;else delete s.stopInfo[field];}
+ assert.equal(model.nextContext(s,{}),null);
+});
+test('Next-stop context skips blank or unsupported values without inventing advice or rewriting data',()=>{
+ const s={label:'Sample museum',note:'  Bring the pass  ',stopInfo:{parking:'  ',hours:{unknown:true},tip:null,duration:[]},unknown:{retain:true}},before=JSON.stringify(s);
+ assert.equal(model.nextContext(s,{}).value,'Bring the pass');assert.equal(JSON.stringify(s),before);
+ for(const value of [{},null,{stopInfo:{}},{note:false,stopInfo:{parking:12}}])assert.equal(model.nextContext(value,{}),null);
+});
+test('An entry fee is available as last-resort context, including zero, without becoming a fabricated rate',()=>{
+ const free=model.nextContext({stopInfo:{fee:0}},{baseCurrency:'CHF'});assert(free);assert.equal(free.label,'Entry');assert(/0|free/i.test(free.value));
+ const paid=model.nextContext({stopInfo:{fee:12}},{baseCurrency:'CHF'});assert(paid);assert.equal(paid.label,'Entry');assert(paid.value.includes('12'));assert(paid.value.includes('CHF'));
+ assert.equal(model.nextContext({stopInfo:{fee:{unrecognized:12}}},{baseCurrency:'CHF'}),null);
+});
+test('A legacy chf fee key keeps the existing trip-base-currency semantics',()=>{
+ const s={stopInfo:{fee:{chf:18,note:'Pay at entrance'}},unknown:{retain:true}},before=JSON.stringify(s),context=model.nextContext(s,{baseCurrency:'EUR'});assert.equal(context.label,'Entry');assert.equal(context.value,'EUR 18');assert.equal(JSON.stringify(s),before);
+});
+test('Incoming travel accepts only explicitly provided finite nonnegative integer minutes',()=>{
+ for(const minutes of [undefined,null,'35',-1,1.5,NaN,Infinity,{},true]){const x=travelFixture({minutes});assert.equal(model.incomingLeg(x.day,x.trip,1),null,String(minutes));}
+ for(const [minutes,duration]of [[0,'0 min'],[35,'35 min'],[65,'1 h 5 min']]){const x=travelFixture({minutes}),leg=model.incomingLeg(x.day,x.trip,1);assert.equal(leg.minutes,minutes);assert.equal(leg.duration,duration);assert.equal(leg.label,'Est. '+leg.duration);}
+ const x=travelFixture();for(const index of [0,-1,2,1.5,NaN])assert.equal(model.incomingLeg(x.day,x.trip,index),null);
+});
+test('Missing time zones retain the provided duration while withholding a leave-by clock',()=>{
+ const x=travelFixture({zone:undefined}),before=JSON.stringify(x),leg=model.incomingLeg(x.day,x.trip,1);assert.equal(leg.minutes,35);assert.equal(leg.duration,'35 min');assert.equal(leg.leaveBy,null);assert.equal(JSON.stringify(x),before);
+});
+test('A travel binding applies only to its actual immediately preceding occurrence',()=>{
+ const x=travelFixture({destination:{incomingTravelFromStopId:'origin'}});assert.equal(model.incomingLeg(x.day,x.trip,1).minutes,35);
+ x.day.timeline.unshift({label:'Other source',_visitId:'other'});assert.equal(model.incomingLeg(x.day,x.trip,2).minutes,35);
+ x.day.timeline.splice(1,1);const before=JSON.stringify(x);assert.equal(model.incomingLeg(x.day,x.trip,1),null);assert.equal(JSON.stringify(x),before);assert.equal(x.day.timeline[1].incomingTravelFromStopId,'origin');
+});
+test('Exact H:mm or HH:mm clocks allow leave-by; invalid, ranged and descriptive clocks do not',()=>{
+ for(const time of ['9:05','09:05']){const x=travelFixture({time});assert.deepEqual(model.incomingLeg(x.day,x.trip,1).leaveBy,{date:'2027-06-01',time:'08:30',timeZone:'Asia/Dubai'});}
+ for(const time of ['',undefined,'9','9:5','24:00','12:60','09:00–10:00','09:00-10:00','9 am','around 09:00']){const x=travelFixture({time}),leg=model.incomingLeg(x.day,x.trip,1);assert.equal(leg.minutes,35);assert.equal(leg.leaveBy,null,String(time));}
+});
+test('A missing or impossible day date cannot produce a misleading leave-by date',()=>{
+ for(const date of [undefined,'','2027-02-29','2027-02-30','2027-13-01','2027-6-01','not a date']){const x=travelFixture({date}),leg=model.incomingLeg(x.day,x.trip,1);assert.equal(leg.minutes,35);assert.equal(leg.leaveBy,null,String(date));}
+ const leap=travelFixture({date:'2028-02-29'});assert.equal(model.incomingLeg(leap.day,leap.trip,1).leaveBy.date,'2028-02-29');
+});
+test('A legacy implicit day date uses its established trip-day index without modifying source dates',()=>{
+ const x=travelFixture({date:undefined,trip:{startDate:'2027-06-01'}});x.trip.days.unshift({title:'Earlier day',timeline:[]});const before=JSON.stringify(x);
+ assert.deepEqual(model.incomingLeg(x.day,x.trip,1).leaveBy,{date:'2027-06-02',time:'09:25',timeZone:'Asia/Dubai'});assert.equal(JSON.stringify(x),before);
+});
+test('Departure uses the origin zone while arrival uses destination then day/trip zone precedence',()=>{
+ const cross=travelFixture({minutes:60,zone:'UTC',day:{timeZone:'Asia/Dubai'},origin:{timeZone:'Europe/London'},destination:{timeZone:'Europe/Paris'}});
+ assert.deepEqual(model.incomingLeg(cross.day,cross.trip,1).leaveBy,{date:'2027-06-01',time:'08:00',timeZone:'Europe/London'});
+ delete cross.day.timeline[0].timeZone;assert.deepEqual(model.incomingLeg(cross.day,cross.trip,1).leaveBy,{date:'2027-06-01',time:'11:00',timeZone:'Asia/Dubai'});
+ delete cross.day.timeline[1].timeZone;assert.deepEqual(model.incomingLeg(cross.day,cross.trip,1).leaveBy,{date:'2027-06-01',time:'09:00',timeZone:'Asia/Dubai'});
+});
+test('Explicit invalid effective zones never silently fall back to another clock',()=>{
+ for(const fields of [{origin:{timeZone:'Mars/Olympus'}},{destination:{timeZone:'Mars/Olympus'}},{day:{timeZone:'Mars/Olympus'}},{zone:'Mars/Olympus'}]){const x=travelFixture(fields),leg=model.incomingLeg(x.day,x.trip,1);assert.equal(leg.minutes,35);assert.equal(leg.leaveBy,null);}
+});
+test('Nonexistent spring and ambiguous autumn arrival clocks omit leave-by, retaining travel duration',()=>{
+ for(const date of ['2027-03-28','2027-10-31']){const x=travelFixture({date,time:'01:30',zone:'Europe/London'}),leg=model.incomingLeg(x.day,x.trip,1);assert.equal(leg.minutes,35);assert.equal(leg.leaveBy,null,date);}
+});
+test('DST leave-by subtracts elapsed minutes instead of naive wall-clock minutes',()=>{
+ const spring=travelFixture({date:'2027-03-28',time:'02:30',minutes:60,zone:'Europe/London'});assert.deepEqual(model.incomingLeg(spring.day,spring.trip,1).leaveBy,{date:'2027-03-28',time:'00:30',timeZone:'Europe/London'});
+ const autumn=travelFixture({date:'2027-10-31',time:'02:30',minutes:120,zone:'Europe/London'});assert.deepEqual(model.incomingLeg(autumn.day,autumn.trip,1).leaveBy,{date:'2027-10-31',time:'01:30',timeZone:'Europe/London'});
+});
+test('Leave-by carries the previous calendar date across local midnight',()=>{
+ const x=travelFixture({date:'2027-06-02',time:'00:15',minutes:30});assert.deepEqual(model.incomingLeg(x.day,x.trip,1).leaveBy,{date:'2027-06-01',time:'23:45',timeZone:'Asia/Dubai'});
+});
+test('Context and travel projection leave frozen source metadata, IDs and unknown fields untouched',()=>{
+ const x=travelFixture({destination:{incomingTravelFromStopId:'origin',fromStopId:'unrelated-source',stopInfo:{parking:'North garage'},unknown:{keep:[1,2]}}}),before=JSON.stringify(x);
+ x.day.timeline.forEach(s=>{if(s.stopInfo)Object.freeze(s.stopInfo);Object.freeze(s);});Object.freeze(x.day.timeline);Object.freeze(x.day);Object.freeze(x.trip);
+ for(let i=0;i<3;i++){assert.equal(model.nextContext(x.day.timeline[1],x.trip).value,'North garage');assert.equal(model.incomingLeg(x.day,x.trip,1).minutes,35);}assert.equal(JSON.stringify(x),before);
+});
 console.log(JSON.stringify({tests:results.length,passed:results.filter(x=>x.status==='passed').length,results},null,2));
 if(results.some(x=>x.status==='failed'))process.exitCode=1;
