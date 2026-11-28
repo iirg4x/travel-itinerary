@@ -15,6 +15,8 @@ node tests/spending-model.cjs
 node tests/spending-breakdown.cjs
 node tests/converter-model.cjs
 node tests/day-sharing.cjs
+node tests/tickets-model.cjs
+node tests/ticket-transfer.cjs
 node tests/pwa-model-tests.cjs
 ```
 
@@ -32,6 +34,8 @@ Each script resolves the repository relative to its own location, so it also wor
 | `spending-breakdown.cjs` | Exact minor-unit totals, category shares, currency precision, missing rates, negative/zero totals, trip/month periods, search/filter boundaries and immutable records |
 | `converter-model.cjs` | Shared-rate conversion, remembered pairs, parsing, provenance, missing/offline rates, no expense writes and view cleanup |
 | `day-sharing.cjs` | Whitelisted snapshot, private-field exclusion, safe coordinate URL rebuilding and explicit share/copy/save behavior |
+| `tickets-model.cjs` | File type/size/integrity validation, private backup envelopes and ticket metadata boundaries |
+| `ticket-transfer.cjs` | Async backup publication/activation, confirmation/cancel, validation limits and failure retries |
 | `pwa-model-tests.cjs` | Complete shell installation, missing/corrupt assets, cache failures, cached navigation, online-only tiles, guarded updates and editor-safe reload behavior |
 
 The scripts execute application JavaScript with isolated in-memory storage, mock network responses and small DOM/service-worker stubs. They do not access a browser profile or the user's saved trips.

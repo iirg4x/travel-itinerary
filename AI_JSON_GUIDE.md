@@ -8,7 +8,7 @@ Every destination, hotel, date, coordinate, price, and booking example below is 
 
 The app is a static, installable travel companion with three primary tabs: **Trip**, **Spending** and **Converter**. Trip presents the selected day's ordered stops, visited controls, directions, and stop details. **Essentials** opens the imported accommodation, booking, checklist, and trip utilities.
 
-Trip data lives locally on the device. There are no accounts or backend sync. An itinerary JSON file contains the trip plan, including checklist definitions, but **not expenses, checklist completion, visited progress, or app selections**. The app's separately labelled **full backup and restore** flow handles that local state. Do not invent a backup file from this itinerary schema.
+Trip data lives locally on the device. There are no accounts or backend sync. An itinerary JSON file contains the trip plan, including checklist definitions, but **not expenses, checklist completion, visited progress, app selections, or local ticket attachments/references**. The app's separately labelled **full backup and restore** flow handles that local state. Do not invent a backup file from this itinerary schema.
 
 On first launch, **Choose from Files** opens the file picker for a `.json` itinerary. Whole-trip file import, whole-trip JSON paste, and single-day JSON paste are separate flows:
 

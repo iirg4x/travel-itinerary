@@ -218,11 +218,18 @@ App.prototype.exportBackup = function () {
 App.prototype.restoreBackup = function (raw) {
   const storage = AppData.validateBackup(raw);
   AppData.commit(storage, true);
+  return this.applyBackupStorage(storage);
+};
+
+/* In-memory activation is separate from persistent publication so ticket
+   restores can commit their staged generation once, then activate that state. */
+App.prototype.applyBackupStorage = function (storage) {
   this.store.trips = JSON.parse(storage.trips_v1);
   this.store._sessionActive = null;
   this._sessionLastDays = new Map();
   this._converterStates?.clear();
   this._converterDefaultTo?.clear();
+  this._tripTicketRecords?.clear();
   // Reading positions belong to the previous data, not the restored backup.
   if (this.router) {
     this.router._scrollPositions?.clear();
@@ -496,6 +503,9 @@ App.prototype.sheet = function (innerHTML) {
     // Event handlers may pass a MouseEvent; only named lifecycle options matter.
     options = options && typeof options === 'object' ? options : {};
     if (phase === 'closed') return closed;
+    // Confirmed multi-store restore must finish publication before an exit can
+    // expose editable old data. Router already awaits this same closed promise.
+    if (sheet.dataset.dismissLocked === 'true') return closed;
     if(options.forNavigation)navigationExit=true;
     if(options.immediate){finish(options);return closed;}
     if(phase==='closing')return closed;

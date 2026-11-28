@@ -75,7 +75,7 @@ class CompanionTripView extends View {
   return '<article class="companion-stop'+(active?' next-stop':'')+(done?' visited':'')+'" data-stop="'+i+'" data-stop-key="'+esc(rowKey)+'"><span class="rail-dot" aria-hidden="true"></span><div class="stop-main"><button class="stop-title" data-details="'+i+'" aria-haspopup="dialog" aria-label="Details for '+esc(s.label||'Stop')+'"'+(meta?' aria-describedby="stop-meta-'+i+'"':'')+'><span class="stop-name">'+esc(s.label||'Stop')+'</span><span class="stop-meta" id="stop-meta-'+i+'">'+meta+cIcon('chevron')+'</span>'+'</button>'+
    (detail?'<p class="next-stop-context"><span>'+esc(detail.label)+'</span> '+esc(detail.value)+'</p>':'')+
    (active&&url?'<div class="stop-actions"><a class="direction-btn" href="'+esc(url)+'" target="_blank" rel="noopener" aria-label="Directions to '+esc(s.label||'Stop')+'">'+cIcon('arrow')+'Directions</a></div>':'')+
-   '</div><button class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+esc(s.label||'Stop')+'"><span class="visit-circle">'+(done?cIcon('check'):'')+'</span><span>'+(done?'Visited':'Mark visited')+'</span></button></article>';
+   (this.app.renderStopTicket?.(this.trip.id,s,i)||'<button class="stop-ticket-button" data-stop-tickets="'+i+'" aria-label="Tickets for '+esc(s.label||'stop')+'" hidden></button>')+'</div><button class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+esc(s.label||'Stop')+'"><span class="visit-circle">'+(done?cIcon('check'):'')+'</span><span>'+(done?'Visited':'Mark visited')+'</span></button></article>';
  }
  /* Mutation refresh has no entrance animation. Keyed row elements survive a
     regroup/reorder so the editor can apply one transform-only FLIP sequence. */
@@ -130,7 +130,7 @@ class CompanionTripView extends View {
   });
   this._railFrame=this._editorMotionDriver||this._editorMotion?.some(motion=>motion.playState==='running'||motion.pending)?requestAnimationFrame(()=>this.layoutTimeline()):0;
  }
- unmount(){this._editorMotionDriver=null;this._editorMotion?.forEach(motion=>motion.cancel());this._railObserver?.disconnect();if(this._railFrame)cancelAnimationFrame(this._railFrame);if(this._railResize)window.removeEventListener('resize',this._railResize);}
+ unmount(){this.app.unmountTripTickets?.(this);this._editorMotionDriver=null;this._editorMotion?.forEach(motion=>motion.cancel());this._railObserver?.disconnect();if(this._railFrame)cancelAnimationFrame(this._railFrame);if(this._railResize)window.removeEventListener('resize',this._railResize);}
 
  mount(){
   if(!this.trip)return;
@@ -160,6 +160,7 @@ class CompanionTripView extends View {
   });
   const strip=this.el.querySelector('.day-selector'),selected=this.el.querySelector('.day-choice.selected');
   if(strip&&selected)strip.scrollLeft=Math.max(0,selected.offsetLeft-strip.offsetLeft-(strip.clientWidth-selected.offsetWidth)/2);
+  this.app.mountTripTickets?.(this);
  }
 }
 class CompanionTripsView extends View {
@@ -171,7 +172,7 @@ class CompanionTripsView extends View {
    (trips.length?'<div class="saved-trips">'+trips.map(t=>'<button class="saved-trip" data-trip="'+esc(t.id)+'"><span><strong>'+esc(t.name)+'</strong><small>'+esc(companionRange(t))+'</small></span>'+cIcon('chevron')+'</button>').join('')+'</div>':'<div class="import-intro">'+cIcon('document')+'<h2>Bring your itinerary</h2><p>Open your itinerary JSON file to get started.</p></div>')+
    '<button class="primary-action" id="chooseFile">'+cIcon('folder')+'Choose from Files</button><input type="file" id="initialFile" accept=".json,application/json" hidden><p class="import-error" id="importError" role="alert"></p>'+
    '<button class="text-action" id="pasteTrip">Paste itinerary JSON</button><button class="restore-link" id="restoreBackup">Restore a backup '+cIcon('chevron')+'</button>'+
-   (trips.length?'<button class="text-action" id="backupAll">Back up all data</button>':'');
+   '<button class="text-action" id="backupAll"'+(trips.length?'':' hidden')+'>Back up all data</button><button class="text-action" id="savedTickets" hidden>Saved tickets</button>';
  }
  mount(){
   this.el.querySelectorAll('[data-trip]').forEach(b=>b.onclick=()=>{this.app.store.setActive(b.dataset.trip);this.app.router.go(tripPath(b.dataset.trip,'overview'));});
@@ -181,7 +182,11 @@ class CompanionTripsView extends View {
   this.el.querySelector('#pasteTrip').onclick=()=>this.app.openImport(id=>{if(id){this.app.store.setActive(id);this.app.router.go(tripPath(id,'overview'));}});
   this.el.querySelector('#restoreBackup').onclick=()=>this.app.openRestore();
   const backup=this.el.querySelector('#backupAll');if(backup)backup.onclick=()=>this.app.exportBackup();
+  const tickets=this.el.querySelector('#savedTickets');tickets.onclick=()=>this.app.openSavedTickets();
+  const refreshTickets=async()=>{try{const rows=await TripTickets.listAll();if(this.el?.isConnected){tickets.hidden=!rows.length;if(backup)backup.hidden=!this.app.store.list().length&&!rows.length;}}catch(_){if(this.el?.isConnected)tickets.hidden=false;}};
+  this._ticketShelfCleanup?.();window.addEventListener('trip-tickets-changed',refreshTickets);this._ticketShelfCleanup=()=>window.removeEventListener('trip-tickets-changed',refreshTickets);refreshTickets();
  }
+ unmount(){this._ticketShelfCleanup?.();}
 }
 App.prototype._routes=function(){
  this.router.add('/',()=>new CompanionTripsView(this,{}),0).add('/trips',()=>new CompanionTripsView(this,{}),0)
@@ -224,8 +229,9 @@ App.prototype.start=function(){
  this.router.resolve();this.fx.refresh();
 };
 App.prototype.openTripSwitcher=function(){
- const trips=this.store.list(),ui=this.sheet('<h3>Your trips</h3><div class="menu-list">'+trips.map(t=>'<button data-open-trip="'+esc(t.id)+'">'+cIcon('list')+'<span>'+esc(t.name)+'</span>'+cIcon('chevron')+'</button>').join('')+'<button id="switchImport">'+cIcon('folder')+'Import another itinerary</button><button id="switchBackup">'+cIcon('document')+'Back up all data</button><button id="switchRestore">'+cIcon('document')+'Restore a backup</button><button id="switchTheme">'+svg('moon')+'Switch appearance</button></div><button class="btn ghost block" id="closeSwitch">Done</button>');
+ const trips=this.store.list(),ui=this.sheet('<h3>Your trips</h3><div class="menu-list">'+trips.map(t=>'<button data-open-trip="'+esc(t.id)+'">'+cIcon('list')+'<span>'+esc(t.name)+'</span>'+cIcon('chevron')+'</button>').join('')+'<button id="switchTickets">'+cIcon('document')+'Saved tickets</button><button id="switchImport">'+cIcon('folder')+'Import another itinerary</button><button id="switchBackup">'+cIcon('document')+'Back up all data</button><button id="switchRestore">'+cIcon('document')+'Restore a backup</button><button id="switchTheme">'+svg('moon')+'Switch appearance</button></div><button class="btn ghost block" id="closeSwitch">Done</button>');
  ui.$('#closeSwitch').onclick=ui.close;
+ ui.$('#switchTickets').onclick=()=>{ui.close();this.openSavedTickets();};
  ui.sheet.querySelectorAll('[data-open-trip]').forEach(b=>b.onclick=()=>{ui.close();this.store.setActive(b.dataset.openTrip);this.router.go(tripPath(b.dataset.openTrip,'overview'));});
  ui.$('#switchImport').onclick=()=>{ui.close();this.openImport(id=>{if(id)this.router.go(tripPath(id,'overview'));});};
  ui.$('#switchBackup').onclick=()=>this.exportBackup();
@@ -273,6 +279,8 @@ App.prototype.openStopDetails=function(t,i,j){
   '<div class="sheet-actions">'+(url?'<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">'+cIcon('arrow')+'Directions</a>':'')+'<button class="btn ghost" id="editStopInfo">Edit stop</button></div>');
  ui.$('#closeStop').onclick=ui.close;
  ui.$('#editStopInfo').onclick=()=>{ui.close();this.openStopForm(t,i,j,()=>this.router.resolve({instant:true,keepScroll:true}));};
+ this.attachTicketDetails?.(ui,t,i,j);
+ return ui;
 };
 App.prototype.openCompanionTools=function(t,i){
  const ui=this.sheet('<h3>Trip tools</h3><div class="menu-list"><button id="toolsManage">'+svg('pencil')+'Edit trip / JSON</button><button id="toolsExport">'+svg('upload')+'Export itinerary JSON</button><button id="toolsBackup">'+cIcon('document')+'Back up all data</button><button id="toolsRestore">'+cIcon('document')+'Restore a backup</button><button id="toolsMap">'+svg('map')+'Map</button><button id="toolsConvert">'+svg('exchange')+'Currency converter</button></div><button class="btn ghost block" id="closeTools">Done</button>');
