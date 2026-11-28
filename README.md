@@ -1,159 +1,131 @@
 # Travel Itinerary
 
-A self-hosted multi-trip travel planner. Installable as a PWA on iPhone / Android. Single static HTML file, no build step, no server, no account.
+A self-hosted travel companion with two main tabs: **Trip** and **Spending**. Import an itinerary, follow the day's stops, mark places visited, and keep a local expense log. It is a static, installable PWA with no build step, account, application backend or cloud sync.
 
-Built for trips like *"Switzerland 8 days, two of us, want Jungfraujoch + Lucerne + lakes — and track every CHF I spend in AED."*
+## Using the app
 
----
+- **Trip:** choose a day, read stops in order, open directions, and mark or unmark a visit. Stop details can include opening hours, parking, entry fees, duration, notes and booking links.
+- **Essentials:** reach accommodation, bookings, daily and pre-departure checklists, appearance settings and the existing trip tools. Trip/day/stop editing, JSON editing, the online map and currency converter remain available here.
+- **Spending:** add an amount, currency and optional note; tap a transaction to edit it. Date and category are available in the expense sheet. The log groups transactions by date and keeps their original amounts and currencies alongside converted totals.
+- **Spending report:** open Spending options, then **Export spending report**. The report uses the browser's print/save-as-PDF flow and includes a return control.
+- **Appearance:** light and dark modes follow the saved choice, initially using the device preference.
 
-## What it does
+The interface is currently English. Arabic translations and RTL layout are not implemented.
 
-- **Multi-trip switcher** — add unlimited trips, switch instantly, each with its own days, checklists, and expenses
-- **Day-by-day editor** — add days, drag in stops with full info (parking · fee · opening hours · duration · tips · booking links)
-- **Auto-built routes** — every day card has a *📍 Route in Maps* button that strings your stops into a Google Maps directions URL
-- **Multi-currency expense tracker** — log expenses in any of 40+ currencies, auto-normalized to your trip's base currency, total shown in your home currency. Set a budget cap with a progress bar.
-- **Live FX** — pulled from `open.er-api.com` (no API key, no tracking). Cached offline.
-- **PDF export** — full expense report with category breakdown, ready for reimbursement
-- **Pre-departure checklist** — 30-item template covering documents, money, packing, flight day; ticks saved per device
-- **Offline-first** — service worker caches the entire app shell. Loads in milliseconds on airplane mode.
-- **Dark mode** — auto-detects system preference, persists choice, updates iOS status bar colour
-- **Arabic / RTL** — full translations for all UI strings; layout flips for RTL
-- **JSON import/export** — share trips between devices, or generate JSON from any AI by pasting the included [AI_JSON_GUIDE.md](./AI_JSON_GUIDE.md)
-- **No tracking** — only outbound network calls are to `open.er-api.com` (FX) and `api.open-meteo.com` (weather). Everything else lives in `localStorage` on the device.
+## First launch and itinerary import
 
----
+An empty installation opens **Your itinerary**. Choose **Choose from Files** to select a `.json` itinerary through the device's file picker, or use **Paste itinerary JSON**. On iPhone, the file control opens the Files picker. The app does not generate itineraries through an embedded AI service.
 
-## Quick start (try it locally)
+Use [AI_JSON_GUIDE.md](./AI_JSON_GUIDE.md) for the supported schema and a prompt you can provide to an AI of your choice. The guide's places, dates and bookings are fictional examples. Keep the itinerary as one downloadable JSON file.
+
+The existing import and editing paths remain distinct:
+
+| Task | Where to go |
+| --- | --- |
+| Import a whole trip from a file | First launch, or the trip-name switcher → **Import another itinerary** → **Choose from Files** |
+| Paste a whole trip | **Paste itinerary JSON**, or the import sheet's text area |
+| Edit the current trip's JSON | **Essentials** → **Trip tools** → **Edit trip / JSON** |
+| Paste or edit one day only | Select the day → **Essentials** → **Day information & checklist** → **Paste or edit this day's JSON** |
+
+A single-day paste is a day object, not a complete trip or backup. Existing hash links to trips, days, maps, spending, currency and prep remain supported; the Trip tab is the main itinerary view.
+
+## Itinerary export versus full backup
+
+These files serve different purposes:
+
+| File | Includes | Use it for |
+| --- | --- | --- |
+| **Export itinerary JSON** | One trip's itinerary, stop metadata, accommodation, booking links and checklist definitions | Sharing or editing an itinerary; importing it as a trip |
+| **Back up all data** | All saved trips, expenses, visited status, daily and prep checklist progress, active trip/day, navigation state, appearance, converter choices and saved FX data | Moving or recovering the app's complete local state |
+
+**An itinerary export does not include expenses or saved checklist/visit progress.** Use **Back up all data** from the trip-name switcher or **Essentials → Trip tools** before moving to another browser, device, app installation or origin.
+
+To recover a full backup, choose **Restore a backup**, select the backup file and confirm **Restore backup**. The app validates the backup before applying it. **Restore replaces this app's saved data in the current browser/app context**; export a backup first if you want to keep that state. A full backup belongs in Restore, not in itinerary import.
+
+## Run locally
 
 ```bash
-git clone https://github.com/<your-username>/travel-itinerary.git
+git clone https://github.com/iirg4x/travel-itinerary.git
 cd travel-itinerary
-# That's it — open index.html in any browser
+python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Or just open `index.html` directly. There's no build step.
-
----
-
-## Deploy to GitHub Pages (one-time setup)
-
-1. **Push this repo to GitHub** (see *Pushing your fork* below).
-2. In your GitHub repo: **Settings → Pages**.
-3. Under **Build and deployment**:
-   - **Source**: `GitHub Actions`
-4. Wait ~30 seconds for the first run of `.github/workflows/pages.yml`.
-5. Your app is live at `https://<your-username>.github.io/travel-itinerary/`.
-
-Every push to `main` auto-deploys via the included workflow.
-
----
+Open `http://localhost:8000/index.html`. Use a local HTTP server for testing rather than opening the HTML file directly; service workers need a supported secure context such as localhost or an HTTPS deployment. No package install or build command is required.
 
 ## Install on iPhone
 
-1. Open the GitHub Pages URL in **Safari** (not in-app browsers).
-2. Tap the share icon → **Add to Home Screen**.
-3. Launches fullscreen, works offline.
+1. Open your deployment's HTTPS URL in Safari.
+2. Use **Share → Add to Home Screen** and launch the installed app.
+3. Import your itinerary through **Choose from Files**, or restore a full backup inside the installed app.
 
-On Android: same flow in Chrome — you'll get a native install prompt instead.
+Keep a full backup when moving between Safari and a Home Screen installation. Do not rely on one browser/app context inheriting another's saved data. For an existing installation, confirm its actual URL before changing the deployment or origin.
 
----
+Other browsers may offer their own install action. Installation and print/download controls depend on the browser and operating system.
 
-## File structure
+## Local storage and offline use
 
-```
-.
-├── index.html               # The entire app (HTML + CSS + JS in one file)
-├── manifest.json            # PWA metadata
-├── service-worker.js        # Offline caching strategy
-├── icons/                   # PNG icons (32, 180, 192, 512 + maskable variants)
-├── AI_JSON_GUIDE.md         # Copy-paste prompt for generating trip JSON via any LLM
-├── _headers                 # Cloudflare Pages cache headers (ignored by GitHub Pages)
-├── .nojekyll                # Tells GitHub Pages to serve files verbatim
-├── .github/workflows/
-│   └── pages.yml            # Auto-deploy on push to main
-├── deploy.ps1               # Optional PowerShell helper for non-GitHub-Pages hosts
-└── README.md                # You're reading it
-```
+Itineraries and progress are stored in `localStorage` in the current browser/app context. Existing storage names and trip IDs remain compatible:
 
----
+| Data | Storage keys |
+| --- | --- |
+| Trips and app selections | `trips_v1`, `active_trip`, `last_route`, `theme` |
+| Expenses and checklists | `expenses_<id>`, `prep_<id>_<item>`, `chk_<id>_<dayIndex>` |
+| Last day and converter choices | `lastday_<id>`, `conv_from_<id>`, `conv_to_<id>` |
+| FX and visited stops | `fx_cache`, `visited_<id>` |
 
-## Updating the app
+After the complete app shell has been cached, itinerary viewing, local editing, visited controls and expense entry can work offline. Currency conversion uses saved rates or built-in estimates when fresh rates are unavailable. Converted totals can change when rates refresh; original expense amounts and currencies are retained.
 
-When you edit `index.html` (or any other file), bump the cache version in `service-worker.js`:
+**Map tiles and external directions/booking destinations require internet.** The app does not download offline maps. Clearing site/app data removes local records; exported full backups are separate files you can keep.
 
-```js
-const SHELL_CACHE = 'swiss-shell-vN';   // increment N
-```
+## Privacy and external requests
 
-Then push:
+There is no account, application backend or automatic trip-data sync. The app keeps saved trip data locally. Import and export use files on the device; an exported itinerary or backup contains the information included in that file.
 
-```bash
-git add -A
-git commit -m "Describe the change"
-git push
-```
+Network use includes:
 
-GitHub Pages auto-deploys (~30 s). Installed devices see a *"New version available · Reload"* banner on next open.
+- Your hosting origin for the HTML, JavaScript, styles, icons, guide and illustration.
+- `open.er-api.com` for exchange rates.
+- `unpkg.com` for the optional Leaflet map library and `tile.openstreetmap.org` for map tiles.
+- External map or booking destinations when you open their links.
 
----
+Opening maps or directions shares the selected area or place with the corresponding provider.
 
-## Adding a new trip
+The service worker retains a legacy live-data allowlist; that does not mean weather or another FX provider is implemented. There is no weather feature in the current app. Do not add real personal trip records, exports or backups to the repository or preview fixtures.
 
-Three ways, in order of fastest:
+The coastal image in `assets/coast.png` is a generated illustration used for the interface. It is not a photograph or verification of the destination in an imported itinerary.
 
-### 1. From scratch in the app
-Trip switcher → **+ New trip** → fill name, dates, currencies, budget → **+ Add day** → **+ Stop** for each timeline item. All editable forever after.
+## Source layout
 
-### 2. Import JSON
-Trip switcher → **📁 Import JSON** → paste a trip object. Schema is documented in [AI_JSON_GUIDE.md](./AI_JSON_GUIDE.md).
-
-### 3. Have an AI generate JSON for you
-1. Open Claude / ChatGPT / Gemini in another tab
-2. In the import modal, tap **📋 Copy AI prompt** — copies the full schema + voice guide
-3. Paste into the AI chat, then add your rough plan ("we're going to Bali Oct 5–12, surf + temples")
-4. AI returns valid JSON, paste back into the import dialog
-5. Done — your trip is live, fully editable
-
----
-
-## Pushing your fork
-
-If you cloned this from someone else and want your own GitHub repo:
-
-```bash
-# Create an empty repo on github.com first (no README, no .gitignore)
-# Then in this folder:
-git remote remove origin                                    # if it exists
-git remote add origin https://github.com/<you>/travel-itinerary.git
-git push -u origin main
+```text
+index.html                 Static application shell
+assets/legacy.js           Existing models, routes and supporting editor/tool views
+assets/legacy.css          Supporting view and editor styles
+assets/data.js             Compatible import, backup/restore and data helpers
+assets/companion.js        Trip, Essentials, import and two-tab navigation
+assets/companion.css       Companion layout and visual styles
+assets/spending.js         Expense log, entry/editing and currency display
+assets/spending.css        Spending screen and expense sheet styles
+assets/boot.js             Application startup
+assets/register.js         Service-worker registration and update interaction
+assets/coast.png           Generated illustrative image
+manifest.json              Installable PWA metadata
+service-worker.js          Versioned offline shell and runtime caching
+icons/                     App icons
+AI_JSON_GUIDE.md            Itinerary schema and fictional JSON examples
+.github/workflows/pages.yml Existing GitHub Pages deployment workflow
 ```
 
-Then follow the **Deploy to GitHub Pages** section above.
+The app uses plain HTML, CSS and JavaScript with a web app manifest and service worker. Leaflet is loaded only for the map. There is no framework or build pipeline.
 
----
+For reproducible model checks and their verification limits, see [tests/README.md](./tests/README.md). Node.js is needed for these checks, not for running the app.
 
-## Privacy
+## Updates and deployment
 
-The app makes outbound requests to exactly two domains:
+The included GitHub Pages workflow publishes the repository root on a push to `main` or a manual workflow run. Keep development and review artifacts outside the deployed root, and deploy only reviewed changes. The workflow's Pages URL does not establish the URL of an already installed app.
 
-- **`api.open-meteo.com`** — weather forecasts (no key, no tracking)
-- **`open.er-api.com`** (with `cdn.jsdelivr.net` fallback) — FX rates
+When a shell asset changes, increment `SHELL_CACHE` in `service-worker.js` and keep `SHELL_ASSETS` complete. Required assets must download successfully before the new shell can activate. Use the update control to apply a downloaded release; it defers the request while an editor is open. Closing all app windows also allows a waiting worker to activate. The first upgrade from the older v69 worker may require closing all app windows before the new worker can activate.
 
-Trip data, expenses, and checklist progress are stored in `localStorage` on the device only. **Nothing syncs between devices.** Use **📤 Export trip as JSON** to back up or move trips.
-
----
-
-## Tech
-
-- One static `index.html` (~5,500 lines) — HTML, CSS, and JS inlined
-- ES6+ JavaScript, no transpiler, no bundler
-- Service worker (vanilla, no Workbox)
-- Web App Manifest
-- No frameworks, no dependencies
-
-The whole thing weighs ~250 KB uncompressed, ~50 KB gzipped.
-
----
+Before a release, verify full backup/restore, existing IDs and deep links, file and paste imports, offline launch/editing, and updating with an unsaved form. Check the actual target iPhone Home Screen installation as well as desktop browsers. Preserve a rollback revision and the matching asset set.
 
 ## License
 

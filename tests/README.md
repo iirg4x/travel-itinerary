@@ -1,0 +1,31 @@
+# Model regression checks
+
+Run with Node.js 20 or later. These scripts use Node built-ins only; no package installation, running server or browser is required.
+
+From the repository root:
+
+```bash
+node tests/data-compatibility.cjs
+node tests/spending-model.cjs
+node tests/pwa-model-tests.cjs
+```
+
+Each script resolves the repository relative to its own location, so it also works when invoked by an absolute path from another working directory. A failed check exits with a nonzero status. Results are printed to the console; the tests do not write report files or modify application files.
+
+| Script | Coverage |
+| --- | --- |
+| `data-compatibility.cjs` | Existing storage, trip-only export, full backup/restore, import validation, stable IDs, stop metadata, day/checklist changes, routing, FX states and storage failures |
+| `spending-model.cjs` | Original amounts and AED totals, saved-rate labels, date grouping, missing conversions, record immutability and escaped expense notes |
+| `pwa-model-tests.cjs` | Complete shell installation, missing/corrupt assets, cache failures, cached navigation, online-only tiles, guarded updates and editor-safe reload behavior |
+
+The scripts execute application JavaScript with isolated in-memory storage, mock network responses and small DOM/service-worker stubs. They do not access a browser profile or the user's saved trips.
+
+## Synthetic fixture
+
+`fixtures/full-backup-acceptance-fixture.json` contains two fictional trips, Bellora and Orven, with fictional stops, dates, expenses and checklist progress. It also includes active trip/day selections, converter choices, theme and saved fixture exchange rates.
+
+This fixture describes raw test storage. It is not a full-backup export or a whole-trip import file. Test exchange rates are deliberate fixed values, not current financial data. Keep real trip exports and device data out of this directory.
+
+## What these checks do not establish
+
+Passing model checks does not verify rendered layouts, touch/focus behavior, the native Files picker, browser print/PDF controls, actual service-worker lifecycle behavior or iPhone Home Screen storage. Browser and target-device checks remain separate requirements, including an existing installation update and full backup/restore into a fresh installation.

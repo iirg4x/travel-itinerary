@@ -1,0 +1,223 @@
+/* Approved two-tab travel companion. Existing storage and secondary routes stay compatible. */
+'use strict';
+function cIcon(name){
+ const paths={
+ list:'<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+ wallet:'<path d="M4 7V5l13-3v5M4 7h16v14H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><path d="M16 12h6v5h-6z"/>',
+ down:'<path d="m6 9 6 6 6-6"/>',chevron:'<path d="m9 5 7 7-7 7"/>',arrow:'<path d="M6 18 18 6M6 6h12v12"/>',
+ document:'<path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h8"/>',
+ plus:'<path d="M12 4v16M4 12h16"/>',dots:'<circle cx="4" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="12" r="1"/>',
+ check:'<path d="m5 12 4 4L19 6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',
+ bed:'<path d="M3 4v17M21 12v9M3 17h18M3 9h6v8M9 10h9a3 3 0 0 1 3 3v4"/>',
+ food:'<path d="M4 3v6q3 4 6 0V3M7 3v18M18 3v18M18 3q-6 6 0 10"/>',
+ train:'<rect x="5" y="2" width="14" height="17" rx="4"/><path d="M5 12h14M9 19l-3 3M15 19l3 3M9 6h6"/><circle cx="9" cy="15" r=".7"/><circle cx="15" cy="15" r=".7"/>',
+ ticket:'<path d="m2 7 10-5 10 5H2ZM4 21h16M6 9v9M12 9v9M18 9v9"/>',
+ folder:'<path d="M2 6h8l2 3h10v12H2zM2 6V3h8l2 3h10v3"/>'
+ };
+ return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.document)+'</svg>';
+}
+function companionURL(value){ if(typeof value!=='string'||!/^https?:\/\//i.test(value.trim()))return '';try{const u=new URL(value,location.href);return /^https?:$/.test(u.protocol)?u.href:'';}catch(e){return '';} }
+function companionVisits(id){const value=Storage.getJSON('visited_'+id,{});return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}
+function companionFee(value,currency){try{return new Intl.NumberFormat('en',{style:'currency',currency:currency||'EUR',maximumFractionDigits:2}).format(Number(value));}catch(e){return fmtMoney(value,currency);}}
+function tripPath(id,tail){return '/trip/'+encodeURIComponent(id)+'/'+tail;}
+function companionRange(t){
+ const a=t.start,b=t.end;
+ if(isNaN(a)||isNaN(b)) return '';
+ const month=new Intl.DateTimeFormat('en',{month:'short'});
+ return a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear()
+  ? a.getDate()+'–'+b.getDate()+' '+month.format(b)+' '+b.getFullYear()
+  : a.toLocaleDateString('en',{day:'numeric',month:'short'})+' – '+b.toLocaleDateString('en',{day:'numeric',month:'short',year:'numeric'});
+}
+function companionDayIndex(app,t){
+ const today=window.isoLocal(), current=t.days.findIndex((d,i)=>window.isoLocal(t.dayDate(i))===today);
+ return current>=0?current:Math.max(0,Math.min(t.dayCount-1,app.lastDay(t.id)||0));
+}
+class CompanionTripView extends View {
+ constructor(app,p){
+  super(app,p);this.trip=app.store.get(p.id);this.title='Trip';this.tab='trip';this.companion=true;
+  this.idx=this.trip?(p.n?Math.max(0,Math.min(this.trip.dayCount-1,(parseInt(p.n,10)||1)-1)):companionDayIndex(app,this.trip)):0;
+  if(this.trip){app.setLastDay(p.id,this.idx);app.store.setActive(p.id);}
+ }
+ build(){const el=super.build();el.classList.add('companion-view','trip-view');return el;}
+ render(){
+  const t=this.trip;if(!t)return this.app.notFound();
+  const days=t.days||[],d=days[this.idx], visits=companionVisits(t.id);
+  const stops=d&&Array.isArray(d.timeline)?d.timeline:[];
+  const next=stops.findIndex(s=>!s._visitId||!visits[s._visitId]);
+  const selector=days.map((day,i)=>{
+   const date=t.dayDate(i);return '<button class="day-choice'+(i===this.idx?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+'" aria-current="'+(i===this.idx?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong></button>';
+  }).join('');
+  return '<header class="trip-header"><button class="trip-switch" id="tripSwitch" aria-label="Switch trip"><strong>'+esc(t.name)+cIcon('down')+'</strong><span>'+esc(companionRange(t))+'</span></button><button class="essentials-btn" id="essentialsBtn">'+cIcon('document')+'Essentials</button></header>'+
+   '<img class="destination-strip" src="assets/coast.png" alt="" aria-hidden="true" width="1200" height="180">'+
+   (days.length?'<div class="day-selector" aria-label="Choose day">'+selector+'</div><div class="day-caption">'+esc(t.dayDate(this.idx).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+' · Day '+(this.idx+1)+' of '+days.length+'</div>':'')+
+   '<div class="companion-timeline">'+stops.map((s,i)=>{
+    const done=!!(s._visitId&&visits[s._visitId]), active=i===next, info=s.stopInfo||{};
+    const fee=typeof info.fee==='object'&&info.fee?info.fee.chf:info.fee;
+    let feeText=fee==null?'':Number(fee)===0?'Free entry':companionFee(fee,t.baseCurrency)+' entry';
+    const opening=[info.hours?'Open '+info.hours:'',feeText].filter(Boolean).join(' · ');
+    const loc=s.location||s.placeQuery||'';
+    const url=s.placeQuery?gmaps(s.placeQuery):(Number.isFinite(s.lat)&&Number.isFinite(s.lon)?gmaps(s.lat+','+s.lon):'');
+    return '<article class="companion-stop'+(active?' next-stop':'')+(done?' visited':'')+'" data-stop="'+i+'"><span class="rail-dot" aria-hidden="true"></span><div class="stop-time">'+esc(s.time||'')+(active?'<span>Next</span>':'')+'</div><div class="stop-main"><button class="stop-title" data-details="'+i+'">'+esc(s.label||'Stop')+'</button>'+(loc?'<div class="stop-location">'+esc(loc)+'</div>':'')+
+     (active?'<div class="next-info">'+(opening?'<p>'+esc(opening)+'</p>':'')+(info.parking?'<p>'+esc(info.parking)+'</p>':'')+'</div><div class="stop-actions">'+(url?'<a class="direction-btn" href="'+esc(url)+'" target="_blank" rel="noopener">'+cIcon('arrow')+'Directions</a>':'')+'<button class="details-btn" data-details="'+i+'">Details '+cIcon('down')+'</button></div>':'')+
+     '</div><button class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+esc(s.label||'Stop')+'"><span class="visit-circle">'+(done?cIcon('check'):'')+'</span><span>'+(done?'Visited':'Mark<br>visited')+'</span></button></article>';
+   }).join('')+'</div>'+
+   (!stops.length?'<div class="companion-empty-day"><h2>No stops for this day</h2><p>Your imported information is available in Essentials.</p></div>':'')+
+   '<button class="day-tools-link" id="dayTools">Day information '+cIcon('chevron')+'</button>';
+ }
+ mount(){
+  if(!this.trip)return;
+  this.el.querySelector('#tripSwitch').onclick=()=>this.app.openTripSwitcher();
+  this.el.querySelector('#essentialsBtn').onclick=()=>this.app.openEssentials(this.trip,this.idx);
+  this.el.querySelector('#dayTools').onclick=()=>this.app.openDayInformation(this.trip,this.idx);
+  this.el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>this.app.router.go(tripPath(this.trip.id,'day/'+(+b.dataset.day+1))));
+  this.el.querySelectorAll('[data-details]').forEach(b=>b.onclick=()=>this.app.openStopDetails(this.trip,this.idx,+b.dataset.details));
+  this.el.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>{
+   const restoreFocus=document.activeElement===b,visitIndex=b.dataset.visit;
+   const staged=JSON.parse(JSON.stringify(this.app.store.trips)),raw=staged[this.trip.id],s=raw.days[this.idx].timeline[+b.dataset.visit],key='visited_'+this.trip.id;
+   try{
+    if(!s._visitId)s._visitId=uid();
+    const visits={...companionVisits(this.trip.id)};visits[s._visitId]=!visits[s._visitId];
+    AppData.commit({trips_v1:JSON.stringify(staged),[key]:JSON.stringify(visits)});
+    this.app.store.trips=staged;this.trip=this.app.store.get(this.trip.id);
+    const y=scrollY;this.el.innerHTML=this.render();this.mount();window.scrollTo(0,y);
+    if(restoreFocus){const control=this.el.querySelector('[data-visit="'+visitIndex+'"]');if(control)control.focus({preventScroll:true});}
+   }catch(e){toast(e.message||'Could not save this visit');}
+  });
+  const strip=this.el.querySelector('.day-selector'),selected=this.el.querySelector('.day-choice.selected');
+  if(strip&&selected)strip.scrollLeft=Math.max(0,selected.offsetLeft-strip.offsetLeft-(strip.clientWidth-selected.offsetWidth)/2);
+ }
+}
+class CompanionTripsView extends View {
+ constructor(app,p){super(app,p);this.title='Your itinerary';this.companion=true;}
+ build(){const el=super.build();el.classList.add('companion-view','import-view');return el;}
+ render(){
+  const trips=this.app.store.list();
+  return '<header class="import-header"><h1>'+(trips.length?'Your trips':'Your itinerary')+'</h1></header>'+
+   (trips.length?'<div class="saved-trips">'+trips.map(t=>'<button class="saved-trip" data-trip="'+esc(t.id)+'"><span><strong>'+esc(t.name)+'</strong><small>'+esc(companionRange(t))+'</small></span>'+cIcon('chevron')+'</button>').join('')+'</div>':'<div class="import-intro">'+cIcon('document')+'<h2>Bring your itinerary</h2><p>Open your itinerary JSON file to get started.</p></div>')+
+   '<button class="primary-action" id="chooseFile">'+cIcon('folder')+'Choose from Files</button><input type="file" id="initialFile" accept=".json,application/json" hidden><p class="import-error" id="importError" role="alert"></p>'+
+   '<button class="text-action" id="pasteTrip">Paste itinerary JSON</button><button class="restore-link" id="restoreBackup">Restore a backup '+cIcon('chevron')+'</button>'+
+   (trips.length?'<button class="text-action" id="backupAll">Back up all data</button>':'');
+ }
+ mount(){
+  this.el.querySelectorAll('[data-trip]').forEach(b=>b.onclick=()=>{this.app.store.setActive(b.dataset.trip);this.app.router.go(tripPath(b.dataset.trip,'overview'));});
+  const input=this.el.querySelector('#initialFile');
+  this.el.querySelector('#chooseFile').onclick=()=>input.click();
+  input.onchange=async()=>{try{if(!input.files[0])return;const id=this.app.importTripJSON(await input.files[0].text());this.app.store.setActive(id);this.app.router.go(tripPath(id,'overview'));}catch(e){this.el.querySelector('#importError').textContent=e.message;}finally{input.value='';}};
+  this.el.querySelector('#pasteTrip').onclick=()=>this.app.openImport(id=>{if(id){this.app.store.setActive(id);this.app.router.go(tripPath(id,'overview'));}});
+  this.el.querySelector('#restoreBackup').onclick=()=>this.app.openRestore();
+  const backup=this.el.querySelector('#backupAll');if(backup)backup.onclick=()=>this.app.exportBackup();
+ }
+}
+App.prototype._routes=function(){
+ this.router.add('/',()=>new CompanionTripsView(this,{}),0).add('/trips',()=>new CompanionTripsView(this,{}),0)
+ .add('/trip/:id/overview',p=>new CompanionTripView(this,p),1).add('/trip/:id/days',p=>new CompanionTripView(this,p),1)
+ .add('/trip/:id/day/:n',p=>new CompanionTripView(this,p),1)
+ .add('/trip/:id/day/:n/edit',p=>new DayDetailView(this,p),2)
+ .add('/trip/:id/summary',p=>new OverviewView(this,p),2)
+ .add('/trip/:id/map',p=>new MapView(this,p),2).add('/trip/:id/map/:n',p=>new MapView(this,p),2)
+ .add('/trip/:id/currency',p=>new CurrencyView(this,p),2)
+ .add('/trip/:id/spend',p=>new CompanionSpendingView(this,p),1)
+ .add('/trip/:id/prep',p=>new PrepView(this,p),2);
+};
+const originalChrome=App.prototype.applyChrome;
+App.prototype.applyChrome=function(view){
+ originalChrome.call(this,view);
+ document.body.classList.toggle('companion-chrome',!!view.companion);
+ document.title=view.title+' · Itinerary';
+};
+App.prototype._tabs=function(id,active){
+ const isSpend=active==='spend';
+ return [['trip','list','Trip',tripPath(id,'day/'+((this.lastDay(id)||0)+1))],['spend','wallet','Spending',tripPath(id,'spend')]].map(([key,icon,label,path])=>'<a class="tab'+((key==='spend')===isSpend?' active':'')+'" '+(((key==='spend')===isSpend)?'aria-current="page"':'')+' href="#'+esc(path)+'"><span class="tab-selection">'+cIcon(icon)+'<span>'+label+'</span></span></a>').join('');
+};
+App.prototype.start=function(){
+ if(!location.hash){
+  const id=this.store.activeId();let dest=Storage.get('last_route')||'';
+  try{const match=dest.match(/^\/trip\/([^/]+)/);if(match&&!this.store.get(decodeURIComponent(match[1])))dest='';}catch(e){dest='';}
+  if(id){
+   const t=this.store.get(id),today=t.days.some((d,i)=>window.isoLocal(t.dayDate(i))===window.isoLocal());
+   if(today||!dest||dest==='/trips'||dest==='/')dest=tripPath(id,'overview');
+  }else dest='/trips';
+  history.replaceState(null,'','#'+(dest||'/trips'));
+ }
+ this.router.resolve();this.fx.refresh();
+};
+App.prototype.openTripSwitcher=function(){
+ const trips=this.store.list(),ui=this.sheet('<h3>Your trips</h3><div class="menu-list">'+trips.map(t=>'<button data-open-trip="'+esc(t.id)+'">'+cIcon('list')+'<span>'+esc(t.name)+'</span>'+cIcon('chevron')+'</button>').join('')+'<button id="switchImport">'+cIcon('folder')+'Import another itinerary</button><button id="switchBackup">'+cIcon('document')+'Back up all data</button><button id="switchRestore">'+cIcon('document')+'Restore a backup</button><button id="switchTheme">'+svg('moon')+'Switch appearance</button></div><button class="btn ghost block" id="closeSwitch">Done</button>');
+ ui.$('#closeSwitch').onclick=ui.close;
+ ui.sheet.querySelectorAll('[data-open-trip]').forEach(b=>b.onclick=()=>{ui.close();this.store.setActive(b.dataset.openTrip);this.router.go(tripPath(b.dataset.openTrip,'overview'));});
+ ui.$('#switchImport').onclick=()=>{ui.close();this.openImport(id=>{if(id)this.router.go(tripPath(id,'overview'));});};
+ ui.$('#switchBackup').onclick=()=>this.exportBackup();
+ ui.$('#switchRestore').onclick=()=>{ui.close();this.openRestore();};
+ ui.$('#switchTheme').onclick=()=>this.toggleTheme();
+};
+App.prototype.openEssentials=function(t,day){
+ const safeLink=(url,label)=>{url=companionURL(url);return url?'<a class="essential-link" href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(label)+' '+cIcon('arrow')+'</a>':'';};
+ const hotels=(t.hotels||[]).map(x=>'<div class="essential-item"><strong>'+esc(x.name)+'</strong><p>'+esc([x.nights,x.loc].filter(Boolean).join(' · '))+'</p>'+safeLink(x.url,'Booking details')+'</div>').join('');
+ const bookings=(t.bookings||[]).map(x=>safeLink(x.url,x.label||'Booking')).join('');
+ const ui=this.sheet('<div class="sheet-title-row"><h3>Essentials</h3><button class="icon-btn" id="closeEssentials" aria-label="Close">'+cIcon('close')+'</button></div>'+
+  (hotels?'<h4>Where you’re staying</h4>'+hotels:'')+(bookings?'<h4>Bookings</h4>'+bookings:'')+
+  (typeof t.notes==='string'?'<p>'+esc(t.notes)+'</p>':'')+
+  (!hotels&&!bookings&&!t.notes?'<p class="muted">No trip-wide bookings or accommodation were included in this itinerary.</p>':'')+
+  '<div class="menu-list essential-tools"><button id="essentialDay">'+cIcon('list')+'Day information & checklist</button><button id="essentialPrep">'+cIcon('document')+'Pre-departure checklist</button><button id="essentialTools">'+cIcon('dots')+'Trip tools</button><button id="essentialTheme">'+svg('moon')+'Switch appearance</button></div>');
+ ui.$('#closeEssentials').onclick=ui.close;
+ ui.$('#essentialDay').onclick=()=>{ui.close();this.openDayInformation(t,day);};
+ ui.$('#essentialPrep').onclick=()=>{ui.close();this.router.go(tripPath(t.id,'prep'));};
+ ui.$('#essentialTools').onclick=()=>{ui.close();this.openCompanionTools(t,day);};
+ ui.$('#essentialTheme').onclick=()=>this.toggleTheme();
+};
+App.prototype.openDayInformation=function(t,i){
+ const d=t.days[i]||{},checks=Array.isArray(d.checklist)?d.checklist:[],saved=Storage.getJSON('chk_'+t.id+'_'+i,[]);
+ const ui=this.sheet('<div class="sheet-title-row"><h3>'+esc(d.title||'Day information')+'</h3><button id="closeDayInfo" class="icon-btn" aria-label="Close">'+cIcon('close')+'</button></div>'+
+  (typeof d.note==='string'?'<p>'+esc(d.note)+'</p>':'')+
+  (checks.length?'<div class="day-checklist">'+checks.map((x,k)=>'<label class="check-row"><input type="checkbox" data-check="'+k+'" '+(saved.includes(k)?'checked':'')+'><span>'+esc(x)+'</span></label>').join('')+'</div>':'<p class="muted">No checklist was included for this day.</p>')+
+  '<div class="menu-list"><button id="editDayJSON">'+svg('code')+'Paste or edit this day’s JSON</button><button id="editDayPlan">'+svg('pencil')+'Edit day and stops</button></div>');
+ ui.sheet.dataset.autosave='true';
+ ui.$('#closeDayInfo').onclick=ui.close;
+ ui.sheet.querySelectorAll('[data-check]').forEach(c=>c.onchange=()=>{const values=[...ui.sheet.querySelectorAll('[data-check]:checked')].map(x=>+x.dataset.check);try{Storage.setJSON('chk_'+t.id+'_'+i,values);}catch(e){c.checked=!c.checked;toast(e.message);}});
+ ui.$('#editDayJSON').onclick=()=>{ui.close();this.openDayJsonEditor(t,i,()=>this.router.resolve({instant:true,keepScroll:true}));};
+ ui.$('#editDayPlan').onclick=()=>{ui.close();this.router.go(tripPath(t.id,'day/'+(i+1)+'/edit'));};
+};
+App.prototype.openStopDetails=function(t,i,j){
+ const s=t.days[i].timeline[j],p=s.stopInfo||{};
+ const values=[['Notes',s.note],['Parking',p.parking],['Opening hours',p.hours],['Duration',p.duration],['Tip',p.tip]];
+ if(p.fee!=null)values.push(['Entry',typeof p.fee==='object'?fmtMoney(p.fee.chf,t.baseCurrency)+(p.fee.note?' · '+p.fee.note:''):fmtMoney(p.fee,t.baseCurrency)]);
+ const url=s.placeQuery?gmaps(s.placeQuery):(Number.isFinite(s.lat)&&Number.isFinite(s.lon)?gmaps(s.lat+','+s.lon):'');
+ const book=s.bookLink&&companionURL(s.bookLink.url);
+ const ui=this.sheet('<div class="sheet-title-row"><h3>'+esc(s.label||'Stop details')+'</h3><button class="icon-btn" id="closeStop" aria-label="Close">'+cIcon('close')+'</button></div>'+
+  (s.time?'<p class="detail-time">'+esc(s.time)+'</p>':'')+values.filter(x=>x[1]!=null&&x[1]!=='').map(([label,value])=>'<div class="essential-item"><h4>'+label+'</h4><p>'+esc(value)+'</p></div>').join('')+
+  (book?'<a class="essential-link" href="'+esc(book)+'" target="_blank" rel="noopener">'+esc(s.bookLink.label||'Booking')+' '+cIcon('arrow')+'</a>':'')+
+  '<div class="sheet-actions">'+(url?'<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">'+cIcon('arrow')+'Directions</a>':'')+'<button class="btn ghost" id="editStopInfo">Edit stop</button></div>');
+ ui.$('#closeStop').onclick=ui.close;
+ ui.$('#editStopInfo').onclick=()=>{ui.close();this.openStopForm(t,i,j,()=>this.router.resolve({instant:true,keepScroll:true}));};
+};
+App.prototype.openCompanionTools=function(t,i){
+ const ui=this.sheet('<h3>Trip tools</h3><div class="menu-list"><button id="toolsManage">'+svg('pencil')+'Edit trip / JSON</button><button id="toolsExport">'+svg('upload')+'Export itinerary JSON</button><button id="toolsBackup">'+cIcon('document')+'Back up all data</button><button id="toolsRestore">'+cIcon('document')+'Restore a backup</button><button id="toolsMap">'+svg('map')+'Map (online)</button><button id="toolsConvert">'+svg('exchange')+'Currency converter</button></div><button class="btn ghost block" id="closeTools">Done</button>');
+ ui.$('#closeTools').onclick=ui.close;
+ ui.$('#toolsManage').onclick=()=>{ui.close();this.openTripMenu(t);};
+ ui.$('#toolsExport').onclick=()=>this.exportTrip(t);
+ ui.$('#toolsBackup').onclick=()=>this.exportBackup();
+ ui.$('#toolsRestore').onclick=()=>{ui.close();this.openRestore();};
+ ui.$('#toolsMap').onclick=()=>{ui.close();this.router.go(tripPath(t.id,'map/'+(i+1)));};
+ ui.$('#toolsConvert').onclick=()=>{ui.close();this.router.go(tripPath(t.id,'currency'));};
+};
+const companionOriginalTheme=App.prototype.toggleTheme;
+App.prototype.toggleTheme=function(){companionOriginalTheme.call(this);companionThemeColor();};
+function companionThemeColor(){const m=document.querySelector('#themeColorMeta');if(m)m.content=document.documentElement.dataset.theme==='dark'?'#102126':'#f7f9fa';}
+companionThemeColor();
+function companionViewport(){
+ const v=window.visualViewport,h=v?v.height:innerHeight;
+ document.documentElement.style.setProperty('--visual-viewport-height',h+'px');
+ document.documentElement.style.setProperty('--keyboard-inset',Math.max(0,innerHeight-h-(v?v.offsetTop:0))+'px');
+}
+if(window.visualViewport){visualViewport.addEventListener('resize',companionViewport);visualViewport.addEventListener('scroll',companionViewport);}
+window.addEventListener('resize',companionViewport);companionViewport();
+// Remember each route's reading position across tab switches and browser Back.
+const companionRender=Router.prototype._render;
+Router.prototype._render=function(view,dir,opts){
+ this._scrollPositions=this._scrollPositions||new Map();
+ if(this._scrollPath)this._scrollPositions.set(this._scrollPath,window.scrollY);
+ const path=location.hash.slice(1),target=opts&&opts.keepScroll?window.scrollY:(this._scrollPositions.get(path)||0);
+ companionRender.call(this,view,dir,opts);
+ this._scrollPath=path;
+ requestAnimationFrame(()=>{if(this.current===view)window.scrollTo({top:target,left:0,behavior:'instant'});});
+};
