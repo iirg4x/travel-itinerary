@@ -4,7 +4,7 @@ import { View } from './router.js';
 import { SpendingModel } from './spending-model.js';
 import { AppData } from './storage-repository.js';
 import { cIcon, tripDaySelector, mountTripDayAnchor, centerTripDay, captureTripDayPaint, animateTripDayPaint } from './trip-presenters.js';
-import { CATS, CURRENCIES, MO, esc, svg, toast } from './ui-primitives.js';
+import { CATS, CURRENCIES, CURRENCY_GROUPS, MO, esc, svg, toast } from './ui-primitives.js';
 
 'use strict';
 
@@ -18,11 +18,24 @@ function spendingChoiceTrigger(id,label,value,visible=value,currency=false){
   return `<button type="button" class="expense-filter-chip${currency?' currency-choice-chip':''}" id="${id}" aria-haspopup="dialog" aria-label="${label}: ${esc(value)}"><span data-choice-value>${esc(visible)}</span>${cIcon('down')}</button>`;
 }
 function spendingCurrencyChoices(current,...extra){
-  return [...new Set([current,...extra.filter(code=>!CURRENCIES.includes(code)),...CURRENCIES])].filter(Boolean).map(code=>({value:code,label:code}));
+  const known=CURRENCY_GROUPS.flatMap(({label:region,items})=>items.map(value=>({value,label:value,region})));
+  const other=[...new Set([current,...extra])].filter(code=>code&&!CURRENCIES.includes(code));
+  return [...known,...other.map(value=>({value,label:value,region:'Other'}))];
+}
+function renderSpendingChoices(choices,current){
+  const button=({value,label})=>`<button type="button" class="spend-day-choice" data-spend-choice="${esc(value)}"${value===current?' aria-current="true"':''}>${esc(label)}</button>`;
+  if(!choices.some(choice=>choice.region))return choices.map(button).join('');
+  const groups=new Map();
+  for(const choice of choices){
+    const label=choice.region||'Other';
+    if(!groups.has(label))groups.set(label,[]);
+    groups.get(label).push(button(choice));
+  }
+  return [...groups].map(([label,items])=>`<section class="spend-choice-region" aria-label="${esc(label)}"><h4>${esc(label)}</h4>${items.join('')}</section>`).join('');
 }
 function openSpendingChoiceDrawer(app,trigger,title,choices,current,onChoice){
   trigger.focus({preventScroll:true});
-  const ui=app.sheet(`<div class="sheet-title-row"><h3>${title}</h3><button type="button" class="icon-btn" data-choice-close aria-label="Close ${title.toLowerCase()}">${cIcon('close')}</button></div><div class="spend-day-choices">${choices.map(({value,label})=>`<button type="button" class="spend-day-choice" data-spend-choice="${esc(value)}"${value===current?' aria-current="true"':''}>${esc(label)}</button>`).join('')}</div>`);
+  const ui=app.sheet(`<div class="sheet-title-row"><h3>${title}</h3><button type="button" class="icon-btn" data-choice-close aria-label="Close ${title.toLowerCase()}">${cIcon('close')}</button></div><div class="spend-day-choices">${renderSpendingChoices(choices,current)}</div>`);
   ui.$('[data-choice-close]').onclick=ui.close;
   ui.$('.spend-day-choices').onclick=async event=>{
     const choice=event.target.closest('[data-spend-choice]');
