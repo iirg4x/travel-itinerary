@@ -22,6 +22,7 @@ function attachMapCardSwipe(surface,label,{canStep,step,beforeDrag}){
   }
   surface.addEventListener('pointerdown',event=>{
     if(disposed||busy||drag||!event.isPrimary||event.button!==0)return;
+    suppressUntil=0;
     drag={id:event.pointerId,startX:event.clientX,startY:event.clientY,time:event.timeStamp,width:surface.clientWidth,own:false,offset:0};
   },options);
   surface.addEventListener('pointermove',event=>{

@@ -8,6 +8,5 @@ html {overscroll-behavior:none;}
    strips must continue to own their pan gestures, and zoom remains available. */
 .day-selector {overscroll-behavior-x:none;}
 .sheet-scroll,.pdf-scroll,.day-share-preview,
-.ticket-sheet:not(.ticket-preview-sheet) .ticket-body,
 .sheet textarea {overscroll-behavior:none;}
 .tabbar {overscroll-behavior:none;}

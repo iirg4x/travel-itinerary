@@ -266,8 +266,42 @@ async function run(engine, base) {
     await prep.waitFor({state:'detached'});
     await page.locator('#tripSwitch').tap();
     const theme=await page.locator('html').getAttribute('data-theme');
-    await page.getByRole('button',{name:'App settings'}).tap();
+    const opener=page.getByRole('button',{name:'App settings'});
     const appSettings=page.getByRole('dialog',{name:'App settings'});
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await opener.tap();
+    const grip=appSettings.locator('.sheet-handle');
+    await grip.waitFor();
+    await page.waitForFunction(()=>{const sheet=document.querySelector('.sheet[data-edge-painted]');return sheet&&!sheet.getAnimations().length;});
+    const resting=await appSettings.evaluate(sheet=>{
+      const r=sheet.getBoundingClientRect(),edge=document.elementFromPoint(innerWidth/2,innerHeight-1);
+      return {top:r.top,attached:sheet.contains(edge),overdraw:r.bottom-innerHeight,
+        theme:document.querySelector('#themeColorMeta').content===getComputedStyle(sheet).backgroundColor,
+        locked:document.documentElement.dataset.overlayOpen==='true'&&document.querySelector('#outlet').inert};
+    });
+    assert.equal(resting.attached,true);
+    assert.ok(resting.overdraw>=80);
+    assert.equal(resting.theme,true);
+    assert.equal(resting.locked,true);
+    const dragDrawer=(type,dy)=>grip.evaluate((handle,{type,dy})=>{
+      if(type==='pointerdown')window._dragY=handle.getBoundingClientRect().top+12;
+      handle.dispatchEvent(new PointerEvent(type,{pointerId:5,pointerType:'touch',isPrimary:true,button:0,bubbles:true,cancelable:true,clientX:120,clientY:window._dragY+dy}));
+    },{type,dy});
+    await dragDrawer('pointerdown',0);
+    await dragDrawer('pointermove',32);
+    const dragged=await appSettings.boundingBox();
+    assert.ok(Math.abs(dragged.y-resting.top-32)<=1,'handle follows the finger');
+    assert.equal(await page.locator('html').getAttribute('data-overlay-open'),'true');
+    await page.waitForTimeout(120);
+    await dragDrawer('pointerup',32);
+    await page.waitForFunction(top=>Math.abs(document.querySelector('.sheet').getBoundingClientRect().top-top)<=1,resting.top);
+    await dragDrawer('pointerdown',0);
+    await dragDrawer('pointermove',150);
+    await dragDrawer('pointerup',150);
+    await appSettings.waitFor({state:'detached'});
+    await page.waitForFunction(()=>!document.documentElement.dataset.overlayOpen && !document.querySelector('#outlet').inert && /^#/.test(document.querySelector('#themeColorMeta').content));
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await opener.tap();
     await appSettings.getByRole('button',{name:theme==='dark'?'Light':'Dark',exact:true}).tap();
     await appSettings.waitFor({state:'detached'});
     assert.equal(await page.locator('html').getAttribute('data-theme'),theme==='dark'?'light':'dark');
@@ -379,7 +413,7 @@ async function run(engine, base) {
       const routeCenter=points[0].add(points[1]).divideBy(2);
       return map.project(map.getCenter()).distanceTo(routeCenter)<=2&&view.groups.every(group=>map.getBounds().contains(group.point));
     });
-    const mapURL=await openGoogle(page.locator('.map-card'),{position:{x:6,y:6}});
+    const mapURL=await openGoogle(page.locator('.map-card'),{position:{x:12,y:6}});
     assert.equal(mapURL.searchParams.get('query'),'45,12');
     await page.locator('#mapStopLink').focus();
     await page.keyboard.press('ArrowRight');

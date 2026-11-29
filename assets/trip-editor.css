@@ -12,8 +12,7 @@
 .stop-editor-actions button[data-editor-action=move] {color:var(--accent);}
 .stop-editor-actions .ic {width:20px;height:20px;}
 .trip-is-editing .next-info,.trip-is-editing .stop-actions {display:none;}
-.trip-edit-sheet {--sheet-pad-top:0px;--sheet-pad-bottom:16px;--sheet-scroll-top:60px;}
-.trip-edit-sheet .sheet-grip {margin:8px auto 0;}
+.trip-edit-sheet {--sheet-pad-top:0px;--sheet-handle-height:22px;--sheet-pad-bottom:16px;--sheet-scroll-top:60px;}
 .trip-edit-header {position:sticky;top:0;z-index:2;display:grid;grid-template-columns:minmax(44px,max-content) minmax(0,1fr) minmax(44px,max-content);align-items:center;gap:8px;min-height:48px;background:var(--card);}
 .trip-edit-header h2 {font-size:var(--text-subheading);font-weight:600;line-height:1.3;text-align:center;margin:0;overflow-wrap:anywhere;}
 .trip-edit-header button {min-width:44px;min-height:44px;padding:8px 0;border:0;border-radius:6px;background:transparent;color:var(--accent);font:inherit;font-size:var(--text-body);font-weight:550;}
