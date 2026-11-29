@@ -98,6 +98,12 @@ class CompactConverterView extends View {
   }
   update() {
     if (!this.isCurrent()) return;
+    this.paintValues();
+  }
+  // Also paints a read-only swipe preview without mounting or requesting rates.
+  paintValues() {
+    this.amountEl=this.el.querySelector('#converterAmount');
+    this.fromEl=this.el.querySelector('#converterFrom');this.toEl=this.el.querySelector('#converterTo');
     for (const picker of [this.fromEl,this.toEl]) picker.closest('label').querySelector('[data-code]').textContent = picker.value;
     const value = ConverterModel.calculate(this.app, this.amountEl.value, this.from, this.to);
     const result = this.el.querySelector('#converterResult');

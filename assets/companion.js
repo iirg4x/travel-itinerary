@@ -194,7 +194,7 @@ App.prototype._routes=function(){
  .add('/trip/:id/day/:n',p=>new CompanionTripView(this,p),1)
  .add('/trip/:id/day/:n/edit',p=>new DayDetailView(this,p),2)
  .add('/trip/:id/summary',p=>new OverviewView(this,p),2)
- .add('/trip/:id/map',p=>new MapView(this,p),2).add('/trip/:id/map/:n',p=>new MapView(this,p),2)
+ .add('/trip/:id/map',p=>new MapView(this,p),1).add('/trip/:id/map/:n',p=>new MapView(this,p),1)
  .add('/trip/:id/currency',p=>new CompactConverterView(this,p),1)
  .add('/trip/:id/spend',p=>new CompanionSpendingView(this,p),1)
  .add('/trip/:id/prep',p=>new PrepView(this,p),2);
@@ -212,9 +212,19 @@ App.prototype.applyChrome=function(view){
  document.body.classList.toggle('companion-chrome',!!view.companion);
  document.title=view.title+' · Itinerary';
 };
+App.prototype.tabItems=function(id){
+ const trip=this.store.get(id),count=trip?.days?.length||0,saved=this.lastDay(id);
+ const day=Number.isInteger(saved)&&saved>=0&&saved<count?saved:0;
+ return [
+  {key:'trip',icon:'list',label:'Trip',path:tripPath(id,'day/'+(day+1))},
+  {key:'map',icon:'map',label:'Map',path:tripPath(id,count?'map/'+(day+1):'map')},
+  {key:'spend',icon:'wallet',label:'Spending',path:tripPath(id,'spend')},
+  {key:'convert',icon:'exchange',label:'Converter',path:tripPath(id,'currency')}
+ ];
+};
 App.prototype._tabs=function(id,active){
- const selected=active==='spend'?'spend':active==='convert'?'convert':'trip';
- return [['trip','list','Trip',tripPath(id,'day/'+((this.lastDay(id)||0)+1))],['spend','wallet','Spending',tripPath(id,'spend')],['convert','exchange','Converter',tripPath(id,'currency')]].map(([key,icon,label,path])=>'<a class="tab'+(key===selected?' active':'')+'" '+(key===selected?'aria-current="page"':'')+' href="#'+esc(path)+'"><span class="tab-selection">'+cIcon(icon)+'<span>'+label+'</span></span></a>').join('');
+ const items=this.tabItems(id),selected=items.some(item=>item.key===active)?active:'trip';
+ return items.map(({key,icon,label,path})=>'<a class="tab'+(key===selected?' active':'')+'" data-tab="'+key+'" '+(key===selected?'aria-current="page"':'')+' href="#'+esc(path)+'"><span class="tab-selection">'+(key==='map'?svg(icon):cIcon(icon))+'<span>'+label+'</span></span></a>').join('');
 };
 App.prototype.start=function(){
  if(!location.hash){
