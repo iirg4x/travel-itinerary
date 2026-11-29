@@ -183,8 +183,12 @@ async function run(engine, base) {
     await page.setViewportSize({width:320,height:568});
     const keypadFrame=await keypad.boundingBox(),converterBar=await page.locator('#tabbar').boundingBox();
     assert.ok(keypadFrame.y+keypadFrame.height<converterBar.y,'phone keypad is visible above the original tab bar');
-    const rateFrame=await page.locator('#converterRate').boundingBox();
-    assert.ok(rateFrame.y+rateFrame.height<converterBar.y,'rate provenance also remains visible');
+    assert.equal(await page.locator('.converter-meta, #converterRate, #converterFetched').count(),0);
+    assert.equal(await page.getByRole('link',{name:'Rates by Exchange Rate API'}).getAttribute('href'),'https://www.exchangerate-api.com');
+    assert.equal(await page.locator('#converterError').isHidden(),true);
+    await amount.fill('invalid');
+    await page.locator('#converterError').getByText('Enter a valid amount.').waitFor();
+    await amount.fill('100');
     const key=keypad.getByRole('button',{name:'1',exact:true});
     assert.equal(await key.evaluate(button=>getComputedStyle(button).borderTopWidth),'0px');
     await page.setViewportSize(originalViewport);
@@ -195,12 +199,28 @@ async function run(engine, base) {
     const dayInfo=essentials.getByRole('button',{name:/Day 3 information/});
     await dayInfo.waitFor();
     assert.equal(await essentials.locator('.essentials-group').count(),3);
-    await utilities.getByRole('button',{name:'Pre-departure checklist'}).tap();
-    await utilities.getByRole('checkbox',{name:'Check passport'}).waitFor();
-    await utilities.getByRole('button',{name:'Pre-departure checklist'}).tap();
-    await utilities.getByRole('button',{name:'Trip & data'}).tap();
-    await utilities.getByText('Harbour House',{exact:true}).waitFor();
-    await utilities.getByRole('button',{name:'Trip & data'}).tap();
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.evaluate(()=>{
+      const animate=Element.prototype.animate;
+      window.essentialsSlides=[];
+      Element.prototype.animate=function(frames,timing){
+        if(this.matches('.sheet')&&Array.isArray(frames))window.essentialsSlides.push(frames.map(frame=>Object.keys(frame)));
+        return animate.call(this,frames,timing);
+      };
+    });
+    for(const [name,contents] of [['Pre-departure checklist','Check passport'],['Trip & data','Harbour House']]){
+      await utilities.getByRole('button',{name,exact:true}).tap();
+      const drawer=page.getByRole('dialog',{name,exact:true});
+      await drawer.getByText(contents,{exact:true}).waitFor();
+      await page.waitForFunction(()=>window.essentialsSlides.length>0);
+      assert.ok(await page.evaluate(()=>window.essentialsSlides.flat(2).every(key=>key==='transform')));
+      assert.equal(await page.getByRole('navigation',{name:'Main navigation'}).count(),0);
+      await drawer.getByRole('button',{name:'Close'}).tap();
+      await drawer.waitFor({state:'detached'});
+      await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
+      await page.evaluate(()=>window.essentialsSlides.length=0);
+    }
+    await page.emulateMedia({reducedMotion:'reduce'});
     const theme=await page.locator('html').getAttribute('data-theme');
     await essentials.getByRole('button',{name:/Appearance/}).tap();
     const appearance=page.getByRole('dialog',{name:'Appearance'});

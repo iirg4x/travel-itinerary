@@ -24,28 +24,10 @@ const ConverterModel = Object.freeze({
     if(!/^\d$/.test(key))return value;
     return value==='0'?key:value+key;
   },
-  fetchedAt(app, from, to) {
-    if(from&&to&&app.fx.describePair){
-      const pair=app.fx.describePair(from,to);
-      const date=at=>new Date(at).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
-      if(pair.quotedAt)return 'Oldest quote '+date(pair.quotedAt);
-      if(pair.fetchedAt)return 'Quote time unavailable · oldest fetch '+date(pair.fetchedAt);
-      return '';
-    }
-    if(from&&to&&(from===to||spendingConversion(app,1,from,to)===null||[from,to].filter(code=>code!=='CHF').some(code=>!app.fx.rateSources?.[code]||app.fx.rateSources[code]==='fallback')))return '';
-    const at=Number(app.fx.fetchedAt);
-    if(!Number.isFinite(at)||at<=0||at>Date.now()+60000)return '';
-    return 'Table fetched '+new Date(at).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
-  },
-  rate(app, from, to, online) {
-    if (from === to) return 'Same currency';
-    const one = spendingConversion(app, 1, from, to);
-    if (one === null) return `No rate available for ${from} → ${to}.`;
-    const sources = [from,to].filter(code => code !== 'CHF').map(code => app.fx.rateSources?.[code] || 'fallback');
-    const state=app.fx.describePair?.(from,to,{online})?.source ?? (sources.includes('fallback') ? 'fallback' : sources.includes('saved') || online === false ? 'saved' : 'live');
-    const source = state === 'live' ? 'Live rate' : state === 'saved' ? 'Saved rate' : 'Estimated rate';
-    const unit = one.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:6});
-    return `1 ${from} = ${to} ${unit} · ${source}${state === 'fallback' ? '' : ' estimate'}`;
+  error(value, from, to) {
+    if (!value.valid) return 'Enter a valid amount.';
+    if (!value.empty && value.result === null) return `No rate available for ${from} → ${to}.`;
+    return '';
   },
   calculate(app, raw, from, to) {
     const amount = this.amount(raw);
@@ -98,21 +80,20 @@ class CompactConverterView extends View {
       <h1 id="converterTitle" class="sr-only">Converter</h1>
       <div class="converter-cards">
         <div class="converter-card converter-card-input">
+          <a class="converter-credit" href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" aria-label="Rates by Exchange Rate API" title="Rates by Exchange Rate API"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".65" fill="currentColor" stroke="none"/></svg><span class="sr-only">Rates by Exchange Rate API</span></a>
           <button type="button" class="converter-clear" data-converter-key="clear">Clear</button>
           ${this.picker('converterFrom', this.from, 'From currency')}
-          <div class="converter-quantity"><input id="converterAmount" class="converter-amount" type="text" inputmode="none" autocomplete="off" spellcheck="false" value="${esc(this.state.amount)}" placeholder="0" aria-label="From amount" aria-describedby="converterRate converterError"></div>
+          <div class="converter-quantity"><input id="converterAmount" class="converter-amount" type="text" inputmode="none" autocomplete="off" spellcheck="false" value="${esc(this.state.amount)}" placeholder="0" aria-label="From amount" aria-describedby="converterError"></div>
         </div>
         <div class="converter-card converter-card-output">
           ${this.picker('converterTo', this.to, 'To currency')}
-          <div class="converter-quantity"><input id="converterResult" class="converter-result" type="text" inputmode="none" autocomplete="off" spellcheck="false" placeholder="—" aria-label="To amount" aria-describedby="converterRate converterError"></div>
+          <div class="converter-quantity"><input id="converterResult" class="converter-result" type="text" inputmode="none" autocomplete="off" spellcheck="false" placeholder="—" aria-label="To amount" aria-describedby="converterError"></div>
         </div>
       </div>
+      <p id="converterError" class="converter-error" role="alert" hidden></p>
       <output id="converterAnnouncement" class="sr-only" aria-live="polite"></output>
       <div class="converter-controls">
         <div class="converter-keypad" role="group" aria-label="Number keypad">${['1','2','3','4','5','6','7','8','9','.','0','backspace'].map(key=>`<button type="button" data-converter-key="${key}" aria-label="${key==='backspace'?'Backspace':key==='.'?'Decimal point':key}">${key==='backspace'?converterBackspace:key}</button>`).join('')}</div>
-        <div class="converter-meta"><p id="converterError" class="converter-error" role="alert" hidden></p>
-          <p id="converterRate" class="converter-rate"></p><div class="converter-source"><span id="converterFetched" class="converter-fetched"></span><a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates by Exchange Rate API</a></div>
-        </div>
       </div>
     </section>`;
   }
@@ -206,11 +187,10 @@ class CompactConverterView extends View {
       calculated.style.setProperty('--value-length',String(Math.max(5,number.length)));
       this.el.querySelector('#converterAnnouncement').textContent=number?number+' '+this[computed]:'';
     });
-    paint('.converter-meta',()=>{
-      const fetched=this.el.querySelector('#converterFetched');fetched.textContent=this.from===this.to?'':ConverterModel.fetchedAt(this.app,this.from,this.to);fetched.hidden=!fetched.textContent;
-      const error=this.el.querySelector('#converterError');error.hidden=value.valid;error.textContent=value.valid?'':'Enter a valid amount.';
-      this.el.querySelector('#converterRate').textContent=ConverterModel.rate(this.app,this[active],this[computed],navigator.onLine);
-    });
+    const error=this.el.querySelector('#converterError');
+    const message=ConverterModel.error(value,this[active],this[computed]);
+    if(error.textContent!==message)error.textContent=message;
+    error.hidden=!message;
   }
 
   refreshRates() {
