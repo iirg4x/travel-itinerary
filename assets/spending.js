@@ -167,17 +167,18 @@ class CompanionSpendingView extends View {
       options.afterCommit?.();
       if(options.motion==='move'&&!AppMotion.reduced())this.el.querySelectorAll('[data-expense-id]').forEach(node=>{const old=before.get(node.dataset.expenseId);if(!old)return;const next=node.getBoundingClientRect(),x=old.left-next.left,y=old.top-next.top;if((Math.abs(x)>.5||Math.abs(y)>.5)&&node.animate)this._rowMotion.push(node.animate([{transform:'translate('+x+'px,'+y+'px)'},{transform:'translate(0,0)'}],{duration:AppMotion.duration,easing:AppMotion.easing}));});
     };
+    if(options.motion==='slide'&&typeof TabMotion!=='undefined')return TabMotion.slide(this.el,render,options.direction||1);
     if(options.motion==='fade')return AppMotion.fadeSwap(this.el,render);
     AppMotion.cancelFade(this.el);render();return Promise.resolve(true);
   }
   showActivity(category='all') {
     const s=this.state;s.overviewScroll=window.scrollY;s.overviewCategory=category==='all'?null:category;
     s.panel='activity';s.activityPeriod=s.period;s.category=category;s.search='';s.filters=category!=='all';
-    this.rerender(true,{motion:'fade',afterCommit:()=>this.el.querySelector('#spendBack')?.focus({preventScroll:true})});
+    this.rerender(true,{motion:'slide',direction:1,afterCommit:()=>this.el.querySelector('#spendBack')?.focus({preventScroll:true})});
   }
   showOverview() {
     const s=this.state;s.panel='overview';
-    this.rerender(false,{motion:'fade',afterCommit:()=>{window.scrollTo({top:s.overviewScroll||0,behavior:'instant'});const target=s.overviewCategory?[...this.el.querySelectorAll('[data-category]')].find(el=>el.dataset.category===s.overviewCategory)||this.el.querySelector('#spendSeeAll'):this.el.querySelector('#spendSeeAll');target?.focus({preventScroll:true});}});
+    this.rerender(false,{motion:'slide',direction:-1,afterCommit:()=>{window.scrollTo({top:s.overviewScroll||0,behavior:'instant'});const target=s.overviewCategory?[...this.el.querySelectorAll('[data-category]')].find(el=>el.dataset.category===s.overviewCategory)||this.el.querySelector('#spendSeeAll'):this.el.querySelector('#spendSeeAll');target?.focus({preventScroll:true});}});
   }
   toggleFilters(){
     const s=this.state;s.filters=!s.filters;const button=this.el.querySelector('#spendFilters');

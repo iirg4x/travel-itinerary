@@ -322,6 +322,7 @@ function companionViewport(){
  style.setProperty('--keyboard-inset',inset+'px');
  style.setProperty('--sheet-safe-bottom',companionKeyboardOpen?'0px':'env(safe-area-inset-bottom)');
  document.documentElement.dataset.keyboardOpen=String(companionKeyboardOpen);
+ if(typeof TabMotion!=='undefined')TabMotion.setBarVisible(!companionKeyboardOpen,{keyboard:true});
  // Scroll the inner pane only. Scrolling the page here would displace the
  // saved itinerary position and recreate the gap around keyboard accessories.
  if(companionKeyboardOpen && textEntry && active.closest('.sheet-scroll')) requestAnimationFrame(()=>{

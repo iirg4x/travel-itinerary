@@ -1,10 +1,12 @@
 /* Full first-party calculator, within the shared app scale and tab footprint. */
 .converter-view {max-width:520px;}
-.converter-view .currency-converter {min-width:0;}
+.converter-view .currency-converter {display:flex;flex-direction:column;min-width:0;min-height:calc(100dvh - var(--screen-top) - var(--tabbar-clearance));}
+.converter-controls {margin-top:auto;padding-top:12px;}
+.converter-meta {min-height:4.5em;font-size:var(--type-caption);}
 .converter-view .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 .converter-display {padding:12px 0 20px;text-align:center;}
 .converter-view .converter-result {display:block;margin:0;color:var(--text);font-size:var(--type-amount);font-weight:var(--weight-medium);line-height:1.25;letter-spacing:-.4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
-.converter-equation {margin:6px 0 0;color:var(--text-muted);font-size:var(--text-small);line-height:1.4;overflow-wrap:anywhere;}
+.converter-equation {min-height:1.4em;margin:6px 0 0;color:var(--text-muted);font-size:var(--text-small);line-height:1.4;overflow-wrap:anywhere;}
 .converter-amount-row {display:flex;align-items:center;gap:16px;min-width:0;border-bottom:1px solid var(--border);color:var(--text-muted);font-size:var(--text-small);}
 .converter-view .converter-amount {flex:1;min-width:0;width:100%;min-height:48px;margin:0;border:0;border-radius:0;padding:8px 0;background:transparent;box-shadow:none;text-align:right;color:var(--text);font:var(--weight-medium) max(var(--text-heading),16px)/1.3 var(--font-ui);font-variant-numeric:tabular-nums;}
 .converter-view .converter-amount:focus {outline:0;box-shadow:none;}
@@ -32,3 +34,7 @@
 html[data-input-modality="keyboard"] .converter-view .converter-amount:focus,
 html[data-input-modality="keyboard"] .converter-currency:has(select:focus) {outline:2px solid var(--accent);outline-offset:3px;border-radius:4px;}
 html[data-keyboard-open="true"] .converter-keypad,html[data-keyboard-open="true"] .converter-presets {display:none;}
+
+/* Native keyboard and short viewports use the document scroll, never a fixed keypad. */
+html[data-keyboard-open="true"] .converter-view .currency-converter {min-height:0;}
+html[data-keyboard-open="true"] .converter-controls {margin-top:0;}

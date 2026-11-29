@@ -18,14 +18,17 @@ const OverlayScroll=(()=>{
   root.dataset.overlayOpen='true';root.style.overflow='hidden';
   body.style.position='fixed';body.style.top=-p.y+'px';body.style.left=-p.x+'px';body.style.right='0';body.style.width='100%';body.style.overflow='hidden';
   if(gutter)body.style.paddingRight=(parseFloat(getComputedStyle(body).paddingRight)||0)+gutter+'px';
-  body.classList.add('no-scroll');if(bar)bar.inert=true;
+  body.classList.add('no-scroll');
+  if(typeof TabMotion!=='undefined'&&TabMotion.setBarVisible)TabMotion.setBarVisible(false,{modal:true});
+  else if(bar)bar.inert=true;
  }
  function thaw(){
   if(!saved)return;const previous=saved;saved=null;touch=null;
   const root=document.documentElement,body=document.body;
   restore(body.style,previous.body);restore(root.style,previous.root);
   delete root.dataset.overlayOpen;
-  if(previous.bar?.isConnected)previous.bar.inert=previous.barInert;
+  if(typeof TabMotion!=='undefined'&&TabMotion.setBarVisible)TabMotion.setBarVisible(true,{modal:true});
+  else if(previous.bar?.isConnected)previous.bar.inert=previous.barInert;
   if(!document.querySelector('.sheet,.pdf-overlay'))body.classList.remove('no-scroll');
   // Disable any authored smooth scroll only for this exact restoration.
   const behavior=root.style.getPropertyValue('scroll-behavior'),priority=root.style.getPropertyPriority('scroll-behavior');
