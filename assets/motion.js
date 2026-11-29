@@ -109,17 +109,17 @@ const AppMotion = (() => {
   while((pending=[...activeFades].filter(s=>s.element===element||element?.contains(s.element)||s.element.contains(element))).length)await Promise.all(pending.map(s=>s.done));
  }
  function finishFade(element){cancelFade(element);}
- /* Only the two soft edges travel. Counter-moving the old snapshot
-    keeps stops in place and lets browsers animate transforms, not clips. */
+ /* A short gradient bridges the two downward-moving edges. It conceals
+    the snapshot's cut, so both sets of stops stay still and soften at the seam. */
  function cancelDayCurtain(owner,{keep=false}={}){
   const state=dayCurtains.get(owner);
   if(!state)return;
   dayCurtains.delete(owner);
   if(state.onScroll)window.removeEventListener('scroll',state.onScroll);
+  if(state.frame)cancelAnimationFrame(state.frame);
   if(keep){
-   const parts=state.animations.map(({effect})=>effect.target);
-   const positions=parts.map(part=>getComputedStyle(part).transform);
-   parts.forEach((part,i)=>{part.style.transform=positions[i];});
+   state.old.style.clipPath=getComputedStyle(state.old).clipPath;
+   state.strip.style.transform=getComputedStyle(state.strip).transform;
   }
   state.animations.forEach(animation=>animation.cancel());
   if(!keep)state.layer.remove();
@@ -132,11 +132,11 @@ const AppMotion = (() => {
   const previous=cancelDayCurtain(owner,{keep:true});
   const old=snapshot(outgoing.closest('.companion-view')||owner);
   if(previous)old.append(previous);
-  const layer=document.createElement('div');
+  const layer=document.createElement('div'),strip=document.createElement('div');
   layer.className='motion-snapshot';layer.inert=true;
   layer.setAttribute('aria-hidden','true');layer.dataset.dayWipe='true';
   Object.assign(layer.style,{position:'fixed',inset:'0',zIndex:'40',overflow:'hidden',pointerEvents:'none',contain:'strict'});
-  const state={layer,animations:[]};dayCurtains.set(owner,state);
+  const state={layer,old,strip,animations:[]};dayCurtains.set(owner,state);
   const current=()=>dayCurtains.get(owner)===state;
   try{
    commit();
@@ -146,22 +146,27 @@ const AppMotion = (() => {
    if(top>=bottom)return;
    layer.style.clipPath='inset('+top+'px 0 0)';
    const gap=Math.min(80,(bottom-top)*.19),feather=Math.min(32,gap*.5);
-   const mask='linear-gradient(to bottom, transparent, black '+feather+'px)';
-   const panel=edge=>{
-    const node=document.createElement('div');node.dataset.dayWipeEdge=edge;
-    Object.assign(node.style,{position:'absolute',inset:'0',maskImage:mask,webkitMaskImage:mask});
-    layer.append(node);return node;
-   };
-   const reveal=panel('incoming'),depart=panel('outgoing');
-   reveal.style.background='var(--bg)';
-   depart.append(old);
-   document.body.append(layer);
-   // Both masks begin above the cropped region, so the old first frame
-   // is intact. The gap follows the outgoing edge all the way offscreen.
-   const lead=top-feather,trail=lead-gap-feather,travel=bottom-trail;
+   strip.dataset.dayWipeGap='true';
+   Object.assign(strip.style,{position:'absolute',top:'0',left:'0',right:'0',height:(gap+2*feather)+'px',zIndex:'41',
+    background:`linear-gradient(to bottom, transparent, var(--bg) ${feather}px, var(--bg) ${feather+gap}px, transparent)`});
+   layer.append(old,strip);document.body.append(layer);
+   // Start with the separator above the content. A flat center hides the
+   // exact cut at the start of the lower fade, even on fractional pixels.
+   const trail=top-gap-2*feather,lead=top-feather-.5,travel=bottom-trail;
    const timing={duration:dayCurtainDuration,easing:dayCurtainEasing,fill:'both'};
-   const move=(node,from,to)=>node.animate([from,to].map(y=>({transform:'translateY('+y+'px)'})),timing);
-   state.animations=[move(reveal,trail,trail+travel),move(depart,lead,lead+travel),move(old,-lead,-lead-travel)];
+   const position=y=>({transform:'translateY('+y+'px)'});
+   // Insets beyond the viewport are valid; keep the same travel throughout
+   // so the solid seam and the snapshot's edge stay aligned.
+   const oldMask=y=>({clipPath:'inset('+y+'px 0 0)'});
+   Object.assign(old.style,{...oldMask(lead),willChange:'clip-path'});
+   Object.assign(strip.style,{...position(trail),willChange:'transform'});
+   state.animations=[old.animate([oldMask(lead),oldMask(lead+travel)],timing),strip.animate([position(trail),position(trail+travel)],timing)];
+   // Let the old frame paint once before spending any of the motion's
+   // timeline. A late first paint must not skip the top of the curtain.
+   state.animations.forEach(animation=>{animation.pause();animation.currentTime=0;});
+   state.frame=requestAnimationFrame(()=>{
+    state.frame=requestAnimationFrame(()=>{state.frame=null;state.animations.forEach(animation=>animation.play());});
+   });
    const start=window.scrollY;
    state.onScroll=()=>{if(current()&&window.scrollY!==start)cancelDayCurtain(owner);};
    window.addEventListener('scroll',state.onScroll,{passive:true});

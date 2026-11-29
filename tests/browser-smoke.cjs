@@ -173,23 +173,26 @@ async function run(engine, base) {
       const layer=document.querySelector('body > [data-day-wipe]'),live=outlet.querySelector('.companion-timeline');
       let wipe=null;
       if(layer){
-        const [incoming,outgoing]=layer.children,retained=outgoing.firstElementChild;
-        const animations=[incoming,outgoing,retained].map(node=>node.getAnimations()[0]);
+        const [retained,strip]=layer.children;
+        const animations=[retained,strip].map(node=>node.getAnimations()[0]);
         const duration=animations[0].effect.getTiming().duration;
+        const top=clip=>parseFloat(clip.slice(6));
         animations.forEach(animation=>animation.pause());
         const frameAt=fraction=>{
           animations.forEach(animation=>animation.currentTime=duration*fraction);
-          return {trail:incoming.getBoundingClientRect().top,lead:outgoing.getBoundingClientRect().top,
+          return {trail:strip.getBoundingClientRect().top,lead:top(getComputedStyle(retained).clipPath),
             anchor:retained.querySelector('.companion-timeline').getBoundingClientRect().top};
         };
         const start=frameAt(0),early=frameAt(.25),middle=frameAt(.5),late=frameAt(.75),end=frameAt(1);
-        const mask=getComputedStyle(outgoing).maskImage, feather=Number(mask.match(/([\d.]+)px/)?.[1]);
-        wipe={duration,start,early,middle,late,end,height:innerHeight,
-          gap:middle.lead-middle.trail-feather,mask,matchingMasks:mask===getComputedStyle(incoming).maskImage,
+        const gradient=getComputedStyle(strip).backgroundImage;
+        const stops=[...gradient.matchAll(/ ([\d.]+)px/g)].map(match=>Number(match[1]));
+        wipe={duration,start,early,middle,late,end,height:innerHeight,gradient,feather:stops[0],gap:stops[1]-stops[0],
+          seamCovered:Math.abs(middle.lead-middle.trail-stops[1])<=1,
+          startsIntact:start.trail+strip.offsetHeight<=top(getComputedStyle(layer).clipPath)+1,
           anchored:Math.abs(start.anchor-middle.anchor)<.05&&Math.abs(start.anchor-late.anchor)<.05,
           oldVisible:!!retained.querySelector('[data-day="'+oldDay+'"].selected'),newMounted:live!==oldTimeline,
-          transformOnly:animations.every(a=>a.effect.getKeyframes().every(frame=>'transform' in frame&&!('opacity' in frame)&&!('clipPath' in frame)))};
-        animations.forEach(animation=>{animation.currentTime=duration/2;animation.play();});
+          noWholeFade:animations.every(a=>a.effect.getKeyframes().every(frame=>!('opacity' in frame)))};
+        animations.forEach(animation=>{animation.currentTime=0;});
       }
       const date=outlet.querySelector('.day-choice.selected').getAnimations()[0];
       let colorFades=false;
@@ -209,10 +212,10 @@ async function run(engine, base) {
     const curtains=await sampleDay(0);
     await page.waitForURL('**/#/trip/bellora/day/1');
     const wipe=curtains.wipe;
-    assert.ok(wipe?.transformOnly,'curtain uses transforms without moving the timeline');
+    assert.ok(wipe?.noWholeFade,'the curtain does not crossfade the timelines');
     assert.ok(wipe.duration>=500&&wipe.gap>56,'the gap and relaxed timing are preserved');
-    assert.match(wipe.mask,/linear-gradient/,'the curtain feathers rather than slicing through stops');
-    assert.ok(wipe.matchingMasks&&wipe.anchored,'both edges are soft and the old stops stay fixed');
+    assert.match(wipe.gradient,/linear-gradient/,'the curtain feathers rather than slicing through stops');
+    assert.ok(wipe.feather>=28&&wipe.seamCovered&&wipe.startsIntact&&wipe.anchored,'the soft edges cover the seam and keep the stops fixed');
     assert.ok(wipe.start.trail<wipe.early.trail&&wipe.early.trail<wipe.middle.trail&&wipe.middle.trail<wipe.late.trail,'the incoming edge only moves downward');
     assert.ok(wipe.start.lead<wipe.early.lead&&wipe.early.lead<wipe.middle.lead&&wipe.middle.lead<wipe.late.lead,'the outgoing edge only moves downward');
     assert.ok(wipe.end.trail>=wipe.height-.2,'the curtain runs off the bottom');
