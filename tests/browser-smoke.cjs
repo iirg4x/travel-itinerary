@@ -11,6 +11,7 @@ const prefix = '/travel-itinerary/';
 const storage = { ...require('./fixtures/full-backup-acceptance-fixture.json').storage };
 const trips = JSON.parse(storage.trips_v1);
 const mapStops = trips.bellora.days[2].timeline;
+mapStops.forEach(stop=>{stop.area='Coast';});
 Object.assign(mapStops[1], { lat:mapStops[0].lat, lon:mapStops[0].lon });
 delete mapStops[3].lat;
 delete mapStops[3].lon;
@@ -77,6 +78,15 @@ async function run(engine, base) {
   try {
     await page.goto(base);
     await page.getByRole('heading', { name: 'Your Trips', exact: true }).waitFor();
+    const chrome=await page.evaluate(async()=>{
+      const meta=document.querySelector('#themeColorMeta').content;
+      const color=getComputedStyle(document.documentElement).backgroundColor;
+      const manifest=await(await fetch('./manifest.json')).json();
+      return {meta,color,manifestColor:manifest.theme_color,manifestBackground:manifest.background_color};
+    });
+    assert.equal(chrome.meta,chrome.color==='rgb(9, 9, 11)'?'#09090b':'#f5f5f7');
+    assert.equal(chrome.manifestColor,'#09090b');
+    assert.equal(chrome.manifestBackground,chrome.manifestColor);
     const libraryBar = page.getByRole('navigation',{name:'Trip library actions'});
     assert.deepEqual(await libraryBar.getByRole('button').allTextContents(),['New trip','Import','Back up all data']);
     assert.equal(await libraryBar.evaluate(bar=>getComputedStyle(bar).position),'fixed');
@@ -108,6 +118,24 @@ async function run(engine, base) {
       const bottom=area.getBoundingClientRect().top + parseFloat(paint.top) + parseFloat(paint.height);
       return Math.abs(bottom-(end.top+end.height/2)) <= 1;
     }), 'terminal timeline rail reaches no further than the last dot');
+    const progress=async()=>page.evaluate(()=>{
+      const area=document.querySelector('.itinerary-area');
+      const rows=[...area.querySelectorAll('.companion-stop')];
+      return {rail:getComputedStyle(area,'::after').backgroundImage,dots:rows.map(row=>getComputedStyle(row.querySelector('.rail-dot')).backgroundColor)};
+    });
+    const neutral=await progress();
+    assert.equal(neutral.rail,'none');
+    assert.equal(new Set(neutral.dots).size,1,'next and future markers start neutral');
+    await page.locator('[data-visit="0"]').tap();
+    await page.waitForFunction(()=>document.querySelector('[data-visit="0"]').getAttribute('aria-pressed')==='true');
+    const completed=await progress();
+    assert.notEqual(completed.dots[0],neutral.dots[0]);
+    assert.deepEqual(completed.dots.slice(1),neutral.dots.slice(1));
+    assert.match(completed.rail,/linear-gradient/);
+    assert.equal((completed.rail.match(/linear-gradient/g)||[]).length,1,'accent fades only toward the next stop');
+    await page.locator('[data-visit="0"]').tap();
+    await page.waitForFunction(()=>document.querySelector('[data-visit="0"]').getAttribute('aria-pressed')==='false');
+    assert.equal((await progress()).rail,'none');
     await page.getByRole('button', { name: 'Edit itinerary' }).waitFor();
     await page.getByRole('button', { name: /^Day information:/ }).tap();
     await page.getByRole('button', { name: 'Share this day' }).waitFor();
@@ -276,12 +304,13 @@ async function run(engine, base) {
     const resting=await appSettings.evaluate(sheet=>{
       const r=sheet.getBoundingClientRect(),edge=document.elementFromPoint(innerWidth/2,innerHeight-1);
       return {top:r.top,attached:sheet.contains(edge),overdraw:r.bottom-innerHeight,
-        theme:document.querySelector('#themeColorMeta').content===getComputedStyle(sheet).backgroundColor,
+        theme:document.querySelector('#themeColorMeta').content,
+        expectedTheme:document.documentElement.dataset.ios==='true'?getComputedStyle(sheet).backgroundColor:document.documentElement.dataset.theme==='dark'?'#09090b':'#f5f5f7',
         locked:document.documentElement.dataset.overlayOpen==='true'&&document.querySelector('#outlet').inert};
     });
     assert.equal(resting.attached,true);
     assert.ok(resting.overdraw>=80);
-    assert.equal(resting.theme,true);
+    assert.equal(resting.theme,resting.expectedTheme);
     assert.equal(resting.locked,true);
     const dragDrawer=(type,dy)=>grip.evaluate((handle,{type,dy})=>{
       if(type==='pointerdown')window._dragY=handle.getBoundingClientRect().top+12;

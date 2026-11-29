@@ -1,9 +1,9 @@
-/* Trip reading layout: one quiet rail per area, one filled next stop. */
+/* Trip reading layout: one quiet rail per area, with accent reserved for completed stops. */
 :is(.trip-view,.map-route) {
  --trip-date-gap:7px;
  --trip-rail-inset:19px;
  --trip-tile:color-mix(in srgb,var(--bg) 92%,var(--text));
- --trip-next:color-mix(in srgb,var(--bg) 90%,var(--accent));
+ --trip-next:var(--trip-tile);
  --trip-dot:color-mix(in srgb,var(--text-muted) 78%,var(--bg));
  --trip-completion:color-mix(in srgb,var(--bg) 86%,var(--text));
  padding-inline:max(20px,var(--app-safe-left)) max(20px,var(--app-safe-right));
@@ -25,9 +25,12 @@
 .trip-view .day-map-link,.trip-view .trip-edit-toggle {display:inline-flex;justify-content:center;align-items:center;min-width:44px;min-height:44px;padding:6px;color:var(--accent);border-radius:8px;}
 .trip-view .day-map-link .ic,.trip-view .trip-edit-toggle .ic {width:20px;height:20px;}
 .companion-timeline.itinerary-groups {padding:0;}
-.trip-view .itinerary-area {position:relative;min-width:0;margin-top:14px;--rail-start:0px;--rail-length:0px;--rail-visible:0;--rail-color:color-mix(in srgb,var(--trip-dot) 55%,transparent);}
+.trip-view .itinerary-area {position:relative;min-width:0;margin-top:14px;--rail-start:0px;--rail-length:0px;--rail-visible:0;--rail-accent:color-mix(in srgb,var(--accent) 78%,transparent);--rail-color:color-mix(in srgb,var(--trip-dot) 55%,transparent);}
 .trip-view .itinerary-area:first-child {margin-top:0;}
-.trip-view .itinerary-area:has(.next-stop) {--rail-color:color-mix(in srgb,var(--accent) 72%,transparent);}
+.trip-view .itinerary-area::after {
+ content:"";position:absolute;left:7px;top:0;bottom:-23px;width:1px;pointer-events:none;
+ background:var(--rail-progress,none);
+}
 .trip-view .itinerary-area:before {
  content:"";position:absolute;left:7px;top:calc(var(--rail-start) - 15px);
  width:1px;height:calc(var(--rail-length) + 46px);opacity:var(--rail-visible);
@@ -50,7 +53,7 @@
 .itinerary-groups .companion-stop:before {display:none;}
 .itinerary-groups .companion-stop.next-stop {min-height:54px;background:var(--trip-next);}
 .itinerary-groups .rail-dot {left:-15px;top:22px;width:7px;height:7px;border:0;background:var(--trip-dot);box-shadow:none;pointer-events:none;}
-.itinerary-groups .next-stop .rail-dot {top:10px;width:9px;height:9px;background:var(--accent);}
+.itinerary-groups .next-stop .rail-dot {top:10px;width:9px;height:9px;}
 .itinerary-groups .visited .rail-dot {background:var(--accent);}
 .itinerary-groups .stop-main {display:block;grid-area:main;min-width:0;padding-block:5px;}
 .itinerary-groups .stop-title {display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;width:100%;min-height:44px;padding:0;margin:0;font-size:.9375rem;font-weight:650;line-height:1.24;letter-spacing:0;text-align:left;}
@@ -60,7 +63,7 @@
 .itinerary-groups .stop-meta {display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;color:var(--text-muted);font-size:.8125rem;font-weight:400;line-height:1.22;}
 .itinerary-groups .stop-time {font:inherit;line-height:inherit;color:inherit;min-height:0;padding:0;border:0;}
 .itinerary-groups .next-stop .stop-time {color:var(--text);}
-.itinerary-groups .stop-status {padding:1px 6px;border-radius:6px;color:var(--accent);background:color-mix(in srgb,var(--trip-next) 91%,var(--accent));font-size:.75rem;font-weight:650;}
+.itinerary-groups .stop-status {padding:1px 6px;border-radius:6px;color:var(--text-muted);background:var(--trip-completion);font-size:.75rem;font-weight:650;}
 .itinerary-groups .stop-status:before {display:none;}
 .itinerary-groups .visited .stop-name {color:var(--text-muted);}
 .itinerary-groups .visit-toggle {margin:0;align-self:center;}
@@ -86,7 +89,7 @@
 .trip-menu-trigger .ic {width:21px;height:21px;}
 
 /* Stretch navigation across the row, leaving the visit control above it. */
-.trip-view .companion-stop {position:relative;}
+.trip-view .companion-stop {position:relative;z-index:1;}
 .trip-view a.stop-title {text-decoration:none;}
 .trip-view a.stop-title::after {content:"";position:absolute;inset:0;}
 .trip-view .visit-toggle {position:relative;z-index:1;}

@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');
+const {timelineProgress}=require('../assets/timeline-progress.js');
+const at=(y,visited=false)=>({y,visited});
+assert.deepEqual(timelineProgress([]),[]);
+assert.deepEqual(timelineProgress([at(10),at(50),at(90)]),[]);
+assert.deepEqual(timelineProgress([at(10,true),at(50),at(90)]),[{start:10,length:40,fade:true}]);
+assert.deepEqual(timelineProgress([at(10,true),at(50,true),at(90)]),[{start:10,length:40,fade:false},{start:50,length:40,fade:true}]);
+assert.deepEqual(timelineProgress([at(10),at(50,true),at(90)]),[{start:50,length:40,fade:true}]);
+assert.deepEqual(timelineProgress([at(90,true)]),[]);
+assert.deepEqual(timelineProgress([at(90,true)],20),[{start:90,length:20,fade:true}]);
+assert.deepEqual(timelineProgress([at(90,true),at(90),at(120)]),[]);
+console.log('PASS neutral, completed, fading, out-of-order and terminal timeline rails');

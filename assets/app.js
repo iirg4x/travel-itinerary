@@ -83,7 +83,6 @@ class App {
     const next=cur==='dark'?'light':'dark';
     document.documentElement.setAttribute('data-theme',next);
     Storage.set('theme',next);
-    const meta=$('#themeColorMeta'); if(meta) meta.setAttribute('content', next==='dark'?'#09090b':'#f5f5f7');
     this._syncThemeIcon();
   }
   _syncThemeIcon(){ syncThemeColor(); const b=$('#themeBtn'); if(b) b.innerHTML = (document.documentElement.getAttribute('data-theme')==='dark') ? svg('sun') : svg('moon'); }
