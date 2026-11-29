@@ -2,7 +2,7 @@ import { AppMotion } from './motion.js';
 import { OverlayScroll } from './overlay-scroll.js';
 import { CATS, esc, fmtMoney, h, svg, toast } from './ui-primitives.js';
 
-function app_exportSpendPDF(trip){
+function app_exportSpendPDF(trip,trigger=document.activeElement){
     const exp=this.expensesFor(trip.id).slice().sort(this._expCmp);
     if(!exp.length){ toast('No expenses to export'); return; }
     const hc=trip.homeCurrency;
@@ -36,7 +36,6 @@ function app_exportSpendPDF(trip){
     // so the user is never stranded (a popup window has no in-app way back, especially
     // in a standalone PWA). The toolbar's Save button triggers the browser print dialog.
     const overlay=h('<div class="pdf-overlay" role="dialog" aria-modal="true" aria-labelledby="pdfTitle"></div>');
-    const reportTrigger=document.activeElement;
     overlay.innerHTML=`
       <div class="pdf-bar">
         <button class="appbar-btn" id="pdfBack" aria-label="Back">‹</button>
@@ -45,8 +44,7 @@ function app_exportSpendPDF(trip){
       </div>
       <div class="pdf-scroll">${report}</div>`;
     overlay.style.animation='none';
-    // Options may have called close() in this same handler. Keep its painted
-    // surface still until the full-screen report has slid over it.
+    // Preserve a visible predecessor until the report has slid over it.
     const previous=this._activeSheet;
     let retained=previous?.retainForReplacement?.({keepBackdrop:true}) || [];
     if(this._activeSheet===previous)this._activeSheet=null;
@@ -77,7 +75,7 @@ function app_exportSpendPDF(trip){
       const departures=retained.map(item=>item.close({restoreFocus:false,keepScrollLock:true}));
       const done=()=>{
         release();overlay.remove();OverlayScroll.release(overlay);
-        const target=previous?.returnFocus || reportTrigger;
+        const target=previous?.returnFocus || trigger;
         if(!this._activeSheet && target?.isConnected && (!previous || location.hash===previous.returnRoute))target.focus({preventScroll:true});
       };
       if(AppMotion.reduced() || typeof overlay.animate!=='function'){Promise.all(departures).then(done);return;}
