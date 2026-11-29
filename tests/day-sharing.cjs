@@ -1,11 +1,12 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 /* Synthetic security boundary checks. Never load personal itineraries. */
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
-const DaySharing=require(path.join(root,'assets/day-sharing.js'));
-const source=fs.readFileSync(path.join(root,'assets/day-sharing.js'),'utf8');
+const DaySharing=require(path.join(root,'assets/day-sharing.js')).default;
+const source=fixtureSource('day-sharing.js');
 const results=[];
 async function test(name,fn){try{await fn();results.push({name,status:'passed'});}catch(error){results.push({name,status:'failed',message:error.stack});}}
 const canonical=(lat,lon)=>'https://www.google.com/maps/search/?api=1&query='+lat+','+lon;

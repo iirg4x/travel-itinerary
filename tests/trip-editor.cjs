@@ -1,3 +1,4 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict');
 const root=path.resolve(__dirname,'..'),results=[];
 const localISO=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -8,8 +9,8 @@ function setup(){
  const localStorage={get length(){return values.size;},key(i){return [...values.keys()][i]},getItem(k){return values.get(k)??null},setItem(k,v){if(failing===k){failing=null;throw Error('quota')}values.set(k,String(v))},removeItem(k){values.delete(k)}};
  const window={isoLocal:localISO,matchMedia:()=>({matches:true})},document={documentElement:{setAttribute(){}},querySelector(){return null},querySelectorAll(){return []}};
  const ctx=vm.createContext({console,Date,URL,Blob,Set,Map,JSON,Number,Math,Object,Array,String,RegExp,Error,localStorage,document,window,isoLocal:localISO,setTimeout(){},clearTimeout(){},fetch:async()=>{throw Error('offline')},confirm:()=>true});
- for(const file of ['legacy.js','data.js','itinerary-model.js'])vm.runInContext(fs.readFileSync(path.join(root,'assets',file),'utf8'),ctx);
- vm.runInContext('class CompanionTripView{};class CompanionTripsView{};',ctx);vm.runInContext(fs.readFileSync(path.join(root,'assets/trip-editor.js'),'utf8'),ctx);
+ for(const file of ['legacy.js','data.js','itinerary-model.js'])vm.runInContext(fixtureSource(file),ctx);
+ vm.runInContext('class CompanionTripView{};class CompanionTripsView{};',ctx);vm.runInContext(fixtureSource('trip-editor.js'),ctx);
  vm.runInContext('toast=()=>{};globalThis.Test={App,TripStore,Trip,TripEditing,AppData};',ctx);
  const app=Object.create(ctx.Test.App.prototype);app.store=new ctx.Test.TripStore();app.download=(name,text)=>app.lastDownload={name,text};
  return {app,edit:ctx.Test.TripEditing,data:ctx.Test.AppData,values,trip:()=>app.store.trips.sample,snapshot:()=>JSON.stringify([...values].sort((a,b)=>a[0].localeCompare(b[0]))),fail:key=>failing=key};
@@ -72,12 +73,12 @@ test('A failed travel save does not leave a generated origin ID or partial trave
 test('An imported unbound leg is bound before reordering and is not reapplied to a different predecessor',()=>{
  const x=setup(),day=x.trip().days[0];day.timeline[1].incomingTravelMinutes=35;day.timeline[1].fromStopId='unrelated';day.timeline.push({label:'Third place',_visitId:'third-place',time:'11:00'});
  x.edit.move(x.app,'sample',0,2,0,1);const changed=x.trip().days[0],destination=changed.timeline[2];assert.equal(destination._visitId,'second');assert.equal(destination.incomingTravelMinutes,35);assert.equal(destination.incomingTravelFromStopId,'first');assert.equal(destination.fromStopId,'unrelated');
- const model=require('../assets/itinerary-model.js');assert.equal(model.incomingLeg(changed,x.trip(),2),null);
+ const model=require('../assets/itinerary-model.js').default;assert.equal(model.incomingLeg(changed,x.trip(),2),null);
 });
 test('Deleting a preceding occurrence does not reapply its imported travel duration to another stop',()=>{
  const x=setup(),day=x.trip().days[0];day.timeline.push({label:'Third place',_visitId:'third-place',time:'11:00',incomingTravelMinutes:20});
  x.app.deleteStop('sample',0,1);const changed=x.trip().days[0],destination=changed.timeline[1];assert.equal(destination._visitId,'third-place');assert.equal(destination.incomingTravelMinutes,20);assert.equal(destination.incomingTravelFromStopId,'second');
- const model=require('../assets/itinerary-model.js');assert.equal(model.incomingLeg(changed,x.trip(),1),null);
+ const model=require('../assets/itinerary-model.js').default;assert.equal(model.incomingLeg(changed,x.trip(),1),null);
 });
 test('Day time zone can be saved, omitted or cleared while retaining dates and source metadata',()=>{
  const x=setup();x.trip().days[0].unknownDay={retain:true};x.edit.saveDay(x.app,'sample',0,{title:'Arrival',date:'2027-06-01',timeZone:'Europe/Zurich'});assert.equal(x.trip().days[0].timeZone,'Europe/Zurich');

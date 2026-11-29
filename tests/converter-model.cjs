@@ -1,3 +1,4 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 'use strict';
 // Calculator behavior with synthetic rates and isolated storage; no network.
 const vm = require('node:vm');
@@ -18,7 +19,7 @@ const context = {
   setTimeout, clearTimeout
 };
 vm.createContext(context);
-for (const file of ['legacy.js','data.js','spending-model.js','spending.js','currency-converter.js']) vm.runInContext(fs.readFileSync(path.join(root,'assets',file),'utf8'),context);
+for (const file of ['legacy.js','data.js','spending-model.js','spending.js','currency-converter.js']) vm.runInContext(fixtureSource(file),context);
 const run = code => vm.runInContext(code, context);
 run(`
 const converterTrip={id:'fictional',baseCurrency:'CHF',homeCurrency:'AED',days:[]};

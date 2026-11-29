@@ -1,5 +1,5 @@
 /* Pure itinerary spending calculations. No storage, UI or network access. */
-(function (scope) {
+const SpendingModel = (() => {
   'use strict';
   const labels = Object.freeze({ tickets:'Tickets', food:'Food', groceries:'Groceries', fuel:'Fuel', parking:'Parking', hotel:'Hotel', flight:'Flight', transport:'Transport', shopping:'Shopping', other:'Other' });
   const digitsCache = new Map();
@@ -197,6 +197,8 @@
     return [...groups].map(([date, records]) => ({ date, records }));
   }
   const model = Object.freeze({ periods, defaultPeriod, adjacentPeriod, inPeriod, summarize, convertedAmount, fractionDigits, category, filter, chronological, groupByDay });
-  scope.SpendingModel = model;
-  if (typeof module !== 'undefined' && module.exports) module.exports = model;
-})(typeof globalThis !== 'undefined' ? globalThis : window);
+  return model;
+})();
+
+export { SpendingModel };
+export default SpendingModel;

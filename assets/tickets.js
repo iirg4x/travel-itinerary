@@ -1,3 +1,6 @@
+import { validateBackupEnvelope } from './backup-schema.js';
+import { AppData } from './storage-repository.js';
+
 /* Private device-local tickets. No attachment references are written into trips. */
 'use strict';
 const TicketFiles = (() => {
@@ -189,7 +192,7 @@ const TripTickets = (() => {
  async function exportFile(recordId){return serial(async()=>{const resource=await createObjectURL(recordId);try{const link=document.createElement('a');link.href=resource.url;link.download=resource.record.name;document.body.appendChild(link);link.click();link.remove();setTimeout(resource.revoke,60000);return resource.record;}catch(error){resource.revoke();throw error;}});}
  async function validateBackup(raw){
   if(raw&&typeof raw==='object'&&preparedBackups.has(raw))return raw;
-  const result=await TicketFiles.validateBackup(raw,value=>appData().validateBackup(value));
+  const result=await TicketFiles.validateBackup(raw,validateBackupEnvelope);
   Object.freeze(result.storage);result.tickets.forEach(ticket=>{Object.freeze(ticket.blob);Object.freeze(ticket);});Object.freeze(result.tickets);Object.freeze(result);preparedBackups.add(result);return result;
  }
  async function exportBackup(app){return serial(async()=>{
@@ -217,8 +220,5 @@ const TripTickets = (() => {
  });}
  return Object.freeze({DB_NAME,DB_VERSION,GENERATION_KEY:GEN,LIMITS:TicketFiles.LIMITS,MIME:TicketFiles.MIME,busy:()=>pending>0,open,list,listAll:()=>list(),add,remove,deleteTrip,createObjectURL,exportFile,validateBackup,exportBackup,restoreBackup});
 })();
-if(typeof AppData!=='undefined'){
- const ticketOwns=AppData.owns;
- AppData.owns=function(key){return key===TicketFiles.GENERATION_KEY||ticketOwns.call(this,key);};
-}
-if(typeof module!=='undefined'&&module.exports)module.exports={TicketFiles,TripTickets};
+
+export { TicketFiles, TripTickets };

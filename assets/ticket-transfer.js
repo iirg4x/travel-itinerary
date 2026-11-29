@@ -1,11 +1,16 @@
+import { isoLocal } from './dates.js';
+import { Storage } from './storage.js';
+import { TripTickets } from './tickets.js';
+import { esc, svg, toast } from './ui-primitives.js';
+
 /* Private full backups include local ticket bytes; trip exports stay unchanged. */
 'use strict';
-App.prototype.exportBackup = function () {
+function app_exportBackup() {
   if (this._backupExportPromise) return this._backupExportPromise;
   this._backupExportPromise = (async () => {
     try {
       const backup = await TripTickets.exportBackup(this);
-      this.download('itinerary-backup-' + window.isoLocal(new Date()) + '.json', JSON.stringify(backup));
+      this.download('itinerary-backup-' + isoLocal(new Date()) + '.json', JSON.stringify(backup));
       toast('Full backup exported');
       return backup;
     } catch (error) {
@@ -15,11 +20,11 @@ App.prototype.exportBackup = function () {
   })();
   return this._backupExportPromise;
 };
-App.prototype.restoreBackup = async function (raw) {
+async function app_restoreBackup(raw) {
   const restored = await TripTickets.restoreBackup(raw);
   return this.applyBackupStorage(restored.storage);
 };
-App.prototype.openRestore = function () {
+function app_openRestore() {
   const ui = this.sheet(`<h3>Restore a backup</h3>
     <p class="hint">Restore trips, spending, progress and saved tickets. This replaces this app’s saved data on this device.</p>
     <button class="btn block" id="restoreChoose">${svg('folder')} Choose backup from Files</button>
@@ -75,7 +80,7 @@ App.prototype.openRestore = function () {
   return ui;
 };
 
-App.prototype.openDeleteTrip = function(trip) {
+function app_openDeleteTrip(trip) {
   const ui=this.sheet(`<h3>Delete ${esc(trip.name)}?</h3>
     <p class="hint">This removes the itinerary, spending, progress and preferences on this device. Kept tickets remain in Saved tickets and future full backups as unlinked files.</p>
     <p class="hint" id="deleteTripStatus" role="status"></p>
@@ -98,3 +103,5 @@ App.prototype.openDeleteTrip = function(trip) {
   ui.$('#deleteTripPurge').onclick=()=>run(false);
   ui.$('#deleteTripCancel').onclick=()=>ui.close();ui.focus?.('#deleteTripCancel');return ui;
 };
+
+export { app_exportBackup, app_openDeleteTrip, app_openRestore, app_restoreBackup };

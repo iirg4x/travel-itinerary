@@ -1,3 +1,6 @@
+import { cIcon } from './trip-presenters.js';
+import { esc, toast } from './ui-primitives.js';
+
 /* Explicit, read-only day sharing. This projection never serializes a trip. */
 'use strict';
 const DaySharing = (() => {
@@ -53,9 +56,8 @@ const DaySharing = (() => {
  }
  return Object.freeze({snapshot,directions,time});
 })();
-if(typeof module!=='undefined'&&module.exports)module.exports=DaySharing;
 
-if(typeof App!=='undefined')App.prototype.openDayShare=function(trip,index){
+function app_openDayShare(trip,index){
  let snapshot;try{snapshot=DaySharing.snapshot(trip,index);}catch(error){toast(error.message);return;}
  const hasNativeShare=typeof navigator.share==='function';
  const ui=this.sheet('<div class="sheet-title-row"><h3>Share day</h3><button type="button" class="icon-btn" id="dayShareClose" aria-label="Close share preview">'+cIcon('close')+'</button></div>'+
@@ -83,3 +85,6 @@ if(typeof App!=='undefined')App.prototype.openDayShare=function(trip,index){
  ui.focus?.('#dayShareClose');
  return ui;
 };
+
+export { DaySharing, app_openDayShare };
+export default DaySharing;

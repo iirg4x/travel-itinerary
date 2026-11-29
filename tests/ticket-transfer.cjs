@@ -1,10 +1,11 @@
+const {fixtureSource,moduleBody}=require('./helpers/source.cjs');
 'use strict';
 // Async transfer UI contracts with synthetic backups and no browser or IDB access.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.resolve(__dirname, '../assets/ticket-transfer.js'), 'utf8');
+const source = fixtureSource('ticket-transfer.js');
 const turn = () => new Promise(resolve => setImmediate(resolve));
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return {promise,resolve,reject}; }
 function candidate(version=2, ticketCount=1) { return {version,storage:{trips_v1:JSON.stringify({fictional:{id:'fictional',name:'Sample trip',days:[]}}),active_trip:'fictional'},tickets:Array.from({length:ticketCount},(_,i)=>({id:'sample-'+i}))}; }
@@ -25,7 +26,7 @@ function setup(overrides={}) {
     calls.sheets.push(ui);return ui;
   }
   class App {}
-  const context={App,TripTickets:api,Storage:{get:key=>storage.get(key)||null},window:{isoLocal:()=> '2027-03-04'},Date,JSON,Promise,encodeURIComponent,svg:()=>'<svg></svg>',toast:message=>calls.toasts.push(message)};
+  const context={App,TripTickets:api,Storage:{get:key=>storage.get(key)||null},isoLocal:()=> '2027-03-04',window:{},Date,JSON,Promise,encodeURIComponent,svg:()=>'<svg></svg>',toast:message=>calls.toasts.push(message)};
   vm.createContext(context);vm.runInContext(source,context);
   const app=new App();Object.assign(app,{sheet,store:{trips:{}},download:(name,body)=>calls.downloads.push({name,body}),applyBackupStorage:values=>{calls.applies.push(values);return values.active_trip||null;},router:{go:route=>calls.routes.push(route)}});
   function file(name='sample-backup.json',text='sample',size=10) {let reads=0;return {name,size,text:()=>{reads++;return typeof text==='function'?text():Promise.resolve(text);},get reads(){return reads;}};}
@@ -33,9 +34,7 @@ function setup(overrides={}) {
   return {app,calls,api,storage,file,choose};
 }
 // Exercise the production Router guard, including its real render/Chrome path.
-const legacySource=fs.readFileSync(path.resolve(__dirname,'../assets/legacy.js'),'utf8');
-const routerStart=legacySource.indexOf('class Router {'),routerEnd=legacySource.indexOf('/* ════════════ Views',routerStart);
-assert(routerStart>=0&&routerEnd>routerStart,'Router source boundary exists');
+const routerSource=moduleBody('navigation-policy.js')+'\n'+moduleBody('router.js');
 function routerSetup() {
   const calls={pushes:[],replacements:[],writes:[],constructs:[],builds:0,mounts:0,unmounts:0,renders:0,chrome:0,closes:0},events=new Map();
   const location={hash:'#/trip/fictional/day/1'},storage=new Map([['last_route','/trip/fictional/day/1']]);
@@ -48,7 +47,7 @@ function routerSetup() {
     Storage:{set:(key,value)=>{calls.writes.push([key,value]);storage.set(key,value);}},
     AppMotion:{finishFade(){},whenFadeEnds:()=>Promise.resolve(),isFading:()=>false,cancelFade(){},fadeSwap:(_el,commit)=>{commit();return Promise.resolve();}}
   };
-  vm.createContext(context);vm.runInContext(legacySource.slice(routerStart,routerEnd)+'\nglobalThis.TestRouter=Router;',context);
+  vm.createContext(context);vm.runInContext(routerSource+'\nglobalThis.TestRouter=Router;',context);
   const router=new context.TestRouter(app);app.router=router;
   const factory=params=>{calls.constructs.push({params,dataset:app.datasetVersion});return {params,tab:'trip',title:'Synthetic',build(){calls.builds++;return node;},mount(){calls.mounts++;}};};
   for(const route of ['/trip/:id/day/:n','/trip/:id/spend','/trip/:id/currency','/trips'])router.add(route,factory,1);

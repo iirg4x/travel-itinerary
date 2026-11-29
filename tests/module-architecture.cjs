@@ -1,0 +1,31 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname,'..');
+const names = fs.readdirSync(path.join(root,'assets')).filter(name=>name.endsWith('.js'));
+const source = name=>fs.readFileSync(path.join(root,'assets',name),'utf8');
+const graph = new Map(names.map(name=>[name,[...source(name).matchAll(/^import .+? from '\.\/([^']+)';$/gm)].map(match=>match[1])]));
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+assert.deepEqual([...html.matchAll(/<script[^>]*\ssrc="([^"]+)"[^>]*>/g)].map(match=>match[1]),['assets/initial-state.js','assets/boot.js'],'one runtime entry and one tiny pre-paint script');
+assert.match(html,/<script type="module" src="assets\/boot.js">/);
+assert(!graph.has('legacy.js'),'the monolithic script must not return');
+const worker=fs.readFileSync(path.join(root,'service-worker.js'),'utf8');
+const shell=/^const SHELL_ASSETS = \[([\s\S]*?)\];/m.exec(worker)[1];
+const visited=new Set(),active=new Set();
+function traverse(name) {
+  assert(!active.has(name),'Cyclic module imports: '+[...active,name].join(' → '));
+  if(visited.has(name))return;
+  assert(graph.has(name),'Missing module: '+name);
+  assert(shell.includes("'./assets/"+name+"'"),'Offline shell omitted '+name);
+  assert(!/\b(?:App|TripStore|CompanionTripView)\.prototype\.\w+\s*=/.test(source(name)),'Runtime prototype override in '+name);
+  active.add(name);
+  for(const dependency of graph.get(name))traverse(dependency);
+  active.delete(name);
+  visited.add(name);
+}
+traverse('boot.js');
+assert.equal(visited.size,names.length-1,'no orphan runtime modules aside from the pre-paint script');
+const {App}=require('../assets/app.js');
+assert.equal(typeof App,'function','link the production module graph without a browser');
+console.log('Module architecture: '+visited.size+' reachable modules, no import cycles, no runtime override or missing offline asset.');

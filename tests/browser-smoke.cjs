@@ -70,17 +70,18 @@ async function run(engine, base) {
     second.on('pageerror', error => errors.push(error.message));
     await second.goto(base);
     await second.getByRole('heading', { name: 'Your trips', exact: true }).waitFor();
-    const addTrip = (window, id) => window.evaluate(id => AppData.write(() => __app.importTripJSON({
+    const addTrip = (window, id) => window.evaluate(async id => {const {AppData}=await import('./assets/storage-repository.js');return AppData.write(() => __app.importTripJSON({
       id, name: id, startDate:'2027-06-01', endDate:'2027-06-01', days:[]
-    })), id);
+    }));}, id);
     const imported = await Promise.all([addTrip(page, 'release-smoke-first'), addTrip(second, 'release-smoke-second')]);
-    assert.equal(await page.evaluate(() => ['release-smoke-first','release-smoke-second']
-      .every(id => Object.hasOwn(AppData.tripSnapshot().trips,id))), true, 'both simultaneous trip writes persist: '+JSON.stringify(imported));
-    await page.evaluate(() => AppData.write(() => __app.store.update('bellora', {
+    assert.equal(await page.evaluate(async () => {const {AppData}=await import('./assets/storage-repository.js');return ['release-smoke-first','release-smoke-second']
+      .every(id => Object.hasOwn(AppData.tripSnapshot().trips,id));}), true, 'both simultaneous trip writes persist: '+JSON.stringify(imported));
+    await page.evaluate(async () => {const {AppData}=await import('./assets/storage-repository.js');return AppData.write(() => __app.store.update('bellora', {
       ...__app.store.trips.bellora, name:'Bellora renamed in first window'
-    })));
+    }));});
     const conflict=await second.evaluate(async () => {
       try {
+        const {AppData}=await import('./assets/storage-repository.js');
         await AppData.write(() => __app.store.update('bellora', {...__app.store.trips.bellora,name:'Stale overwrite'}));
         return false;
       } catch (error) { return error.message.includes('changed in another window'); }

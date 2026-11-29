@@ -1,3 +1,4 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 'use strict';
 // Spending render and currency compatibility checks with synthetic data.
 // Run with Node.js from any working directory. Node built-ins only.
@@ -20,9 +21,9 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(
-  fs.readFileSync(path.join(root, 'assets/legacy.js'), 'utf8') + '\n' +
-  fs.readFileSync(path.join(root, 'assets/spending-model.js'), 'utf8') + '\n' +
-  fs.readFileSync(path.join(root, 'assets/spending.js'), 'utf8'),
+  fixtureSource('legacy.js') + '\n' +
+  fixtureSource('spending-model.js') + '\n' +
+  fixtureSource('spending.js'),
   context
 );
 const result = vm.runInContext(`(() => {

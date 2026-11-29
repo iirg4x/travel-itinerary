@@ -1,6 +1,8 @@
 /* One motion per interaction. Native keyboard and picker animation stays native. */
 'use strict';
 const AppMotion = (() => {
+ let transitionCapture=null;
+ function connectTransitionCapture(captureLayer){transitionCapture=captureLayer;}
  const duration=180,easing='cubic-bezier(.2,.7,.2,1)';
  const fades=new WeakMap(),activeFades=new Set(),reveals=new WeakMap();
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -96,7 +98,7 @@ const AppMotion = (() => {
    [...activeFades].filter(s=>s.element===element||element.contains(s.element)||s.element.contains(element)).forEach(s=>settle(s));
    commit();return Promise.resolve(true);
   }
-  const layer=bounded?capture(element,{bounded:true}):typeof TabMotion!=='undefined'?TabMotion.capture(element):capture(element);
+  const layer=bounded?capture(element,{bounded:true}):(transitionCapture||capture)(element);
   let resolve;const done=new Promise(r=>{resolve=r;});
   const state={element,snapshot:layer,animation:null,done,resolve};fades.set(element,state);activeFades.add(state);
   try{
@@ -121,5 +123,7 @@ const AppMotion = (() => {
   const animation=element.animate([{height:from+'px'},{height:to+'px'}],{duration,easing});reveals.set(element,animation);
   animation.finished.catch(()=>{}).then(()=>{if(reveals.get(element)!==animation)return;reveals.delete(element);element.hidden=!open;element.style.removeProperty('height');element.style.removeProperty('overflow');});
  }
- return Object.freeze({duration,easing,reduced,capture,fadeSwap,fadeContent:(element,commit)=>fadeSwap(element,commit,true),cancelFade,finishFade,whenFadeEnds,reveal,isFading:element=>fades.has(element)});
+ return Object.freeze({connectTransitionCapture,duration,easing,reduced,capture,fadeSwap,fadeContent:(element,commit)=>fadeSwap(element,commit,true),cancelFade,finishFade,whenFadeEnds,reveal,isFading:element=>fades.has(element)});
 })();
+
+export { AppMotion };

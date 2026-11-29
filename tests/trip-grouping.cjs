@@ -1,3 +1,4 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 /* Synthetic model tests for grouping an already-installed chronological day. */
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict');
 const root=path.resolve(__dirname,'..'),results=[];
@@ -18,9 +19,9 @@ function setup(){
  const localStorage={get length(){return values.size;},key(i){return [...values.keys()][i]},getItem(k){return values.get(k)??null},setItem(k,v){if(failing===k){failing=null;throw Error('quota')}values.set(k,String(v))},removeItem(k){values.delete(k)}};
  const window={isoLocal:localISO,matchMedia:()=>({matches:true})},document={documentElement:{setAttribute(){}},querySelector(){return null},querySelectorAll(){return []}};
  const ctx=vm.createContext({console,Date,URL,Blob,Set,Map,JSON,Number,Math,Object,Array,String,RegExp,Error,localStorage,document,window,isoLocal:localISO,setTimeout(){},clearTimeout(){},fetch:async()=>{throw Error('offline')},confirm:()=>true});
- for(const file of ['legacy.js','data.js','itinerary-model.js'])vm.runInContext(fs.readFileSync(path.join(root,'assets',file),'utf8'),ctx);
+ for(const file of ['legacy.js','data.js','itinerary-model.js'])vm.runInContext(fixtureSource(file),ctx);
  vm.runInContext('class CompanionTripView{};class CompanionTripsView{};',ctx);
- vm.runInContext(fs.readFileSync(path.join(root,'assets/trip-editor.js'),'utf8'),ctx);
+ vm.runInContext(fixtureSource('trip-editor.js'),ctx);
  vm.runInContext('toast=()=>{};globalThis.Test={App,TripStore,Trip,TripEditing,AppData,tripEditorAreas};',ctx);
  const app=Object.create(ctx.Test.App.prototype);app.store=new ctx.Test.TripStore();app.download=(name,text)=>app.lastDownload={name,text};
  return {app,edit:ctx.Test.TripEditing,data:ctx.Test.AppData,areas:ctx.Test.tripEditorAreas,values,trip:()=>app.store.trips.sample,snapshot:()=>JSON.stringify([...values].sort((a,b)=>a[0].localeCompare(b[0]))),fail:key=>failing=key};
@@ -83,7 +84,7 @@ test('Removed grouping stays explicitly cleared after rename, move and export',(
  const x=setup();x.edit.groupRange(x.app,'sample',0,2,2,{remove:true});x.edit.saveStop(x.app,'sample',0,2,{label:'Renamed garden entry',area:'',subarea:''});
  x.edit.move(x.app,'sample',0,2,1,0,{area:'',subarea:''});const stop=x.trip().days[1].timeline[0];assert.equal(stop.area,'');assert.equal(stop.subarea,'');assert.equal(stop.region,'Original region');
  x.app.exportTrip(x.app.store.get('sample'));const exported=JSON.parse(x.app.lastDownload.text),id=x.app.importTripJSON(exported);assert.equal(x.app.store.trips[id].days[1].timeline[0].area,'');assert.equal(x.app.store.trips[id].days[1].timeline[0].subarea,'');
- const model=require('../assets/itinerary-model.js');assert.equal(model.projectDay(x.trip().days[1],x.trip())[0].area,'');
+ const model=require('../assets/itinerary-model.js').default;assert.equal(model.projectDay(x.trip().days[1],x.trip())[0].area,'');
 });
 test('Unchanged empty group inputs on an untagged stop do not create opt-out metadata',()=>{
  const x=setup();x.edit.saveStop(x.app,'sample',0,2,{label:'Renamed garden entry',area:'',subarea:''});let stop=x.trip().days[0].timeline[2];assert(!Object.hasOwn(stop,'area'));assert(!Object.hasOwn(stop,'subarea'));

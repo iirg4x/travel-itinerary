@@ -1,3 +1,4 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 const fs = require('fs');
 const path = require('node:path');
 const vm = require('vm');
@@ -15,9 +16,11 @@ function setup(initial = {}) {
     removeItem(k){ if(fail&&fail(k,null)){fail=null;throw Error('quota');} values.delete(k); }, clear(){ values.clear(); }
   };
   const document = { documentElement:{setAttribute(){}}, querySelector(){ return null; },querySelectorAll(){return [];} };
-  const ctx = vm.createContext({console, confirm:()=>true, Date, URL, Blob, Set, Map, JSON, Number, Math, Object, Array, String, RegExp, Error, localStorage, document, setTimeout(){}, clearTimeout(){}, fetch:async()=>{throw Error('offline')},window:{isoLocal:d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,matchMedia:()=>({matches:false})}});
-  vm.runInContext(fs.readFileSync(root+'/assets/legacy.js','utf8'),ctx);
-  vm.runInContext(fs.readFileSync(root+'/assets/data.js','utf8'),ctx);
+  const ctx = vm.createContext({console, cIcon:()=>'', confirm:()=>true, Date, URL, Blob, Set, Map, JSON, Number, Math, Object, Array, String, RegExp, Error, localStorage, document, setTimeout(){}, clearTimeout(){}, fetch:async()=>{throw Error('offline')},window:{isoLocal:d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,matchMedia:()=>({matches:false})}});
+  ctx.isoLocal = ctx.window.isoLocal;
+  vm.runInContext(fixtureSource('legacy.js'),ctx);
+  vm.runInContext(fixtureSource('data.js'),ctx);
+  vm.runInContext(fixtureSource('trip-editor.js'),ctx);
   vm.runInContext('toast=()=>{}; globalThis.Test={Storage,Trip,TripStore,FX,App,AppData,Router};',ctx);
   const {App,TripStore,FX}=ctx.Test;
   const app=Object.create(App.prototype); app.store=new TripStore();app.fx=new FX();app._syncThemeIcon=()=>{};app.download=(name,text)=>{app.lastDownload={name,text};};
@@ -27,7 +30,7 @@ function equal(a,b){assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JS
 function test(name,fn){try{fn();results.push({name,status:'passed'});}catch(e){results.push({name,status:'failed',message:e.stack});}}
 function fakeSheet(app, entries = {}) {
  const elements = {}, state = {closed:false};
- app.sheet=()=>({close(){state.closed=true;},$:selector=>elements[selector]||(elements[selector]={value:entries[selector.slice(1)]||'',addEventListener(type,fn){this[type]=fn;},focus(){}})});
+ app.sheet=()=>({sheet:{classList:{add(){}},querySelector(){return null;}},close(){state.closed=true;},$:selector=>elements[selector]||(elements[selector]={value:entries[selector.slice(1)]||'',addEventListener(type,fn){this[type]=fn;},focus(){}})});
  return {elements,state};
 }
 (async()=>{
@@ -97,8 +100,8 @@ function fakeSheet(app, entries = {}) {
  test('Stop form editing preserves hidden metadata and visit ID while updating visible fields',()=>{
   const x=setup(fixture),stop=x.app.store.trips.bellora.days[2].timeline[1];stop._visitId='visit-edit';x.app.store.save();
   const entries={sfTime:'11:30',sfLabel:'Garden revised',sfPlace:'Fictional Bellora gardens',sfNote:'',sfKind:'normal',sfBookLabel:'Garden tickets',sfBookUrl:'https://example.com/garden'};const elements={};
-  x.app.sheet=()=>({close(){},$:selector=>elements[selector]||(elements[selector]={value:entries[selector.slice(1)]||'',addEventListener(type,fn){this[type]=fn;},focus(){}})});
-  x.app.openStopForm(x.app.store.get('bellora'),2,1,()=>{});elements['#sfSave'].click();const saved=x.app.store.get('bellora').days[2].timeline[1];assert.equal(saved.label,'Garden revised');assert.equal(saved.lat,45.01);assert.equal(saved.lon,12.02);assert.equal(saved.stopInfo.parking,'East gate parking');assert.equal(saved._visitId,'visit-edit');assert(!saved.note);
+  x.app.sheet=()=>({sheet:{classList:{add(){}},querySelector(){return null;}},close(){},$:selector=>elements[selector]||(elements[selector]={value:entries[selector.slice(1)]||'',addEventListener(type,fn){this[type]=fn;},focus(){}})});
+  x.app.openStopForm(x.app.store.get('bellora'),2,1,()=>{});elements['#stopEditForm'].onsubmit({preventDefault(){}});const saved=x.app.store.get('bellora').days[2].timeline[1];assert.equal(saved.label,'Garden revised');assert.equal(saved.lat,45.01);assert.equal(saved.lon,12.02);assert.equal(saved.stopInfo.parking,'East gate parking');assert.equal(saved._visitId,'visit-edit');assert(!saved.note);
  });
  test('Derived route refreshes when stops change; explicit custom route stays intact',()=>{const x=setup();const old=[{placeQuery:'A'},{placeQuery:'B'}];const day={timeline:[{placeQuery:'A'},{placeQuery:'C'}],routeMapUrl:'https://www.google.com/maps/dir/A/B'};x.app.refreshDayRoute(day,old);assert.equal(day.routeMapUrl,'https://www.google.com/maps/dir/A/C');day.routeMapUrl='https://example.com/custom';x.app.refreshDayRoute(day,old);assert.equal(day.routeMapUrl,'https://example.com/custom');});
  test('Fallback and saved FX statuses are distinct, with unchanged AED arithmetic',()=>{const empty=setup(),cached=setup(fixture);assert.equal(empty.app.fx.status,'fallback');assert.equal(cached.app.fx.status,'saved');assert.equal(cached.app.fx.live,false);assert.equal(cached.app.fx.convert(50,'EUR','AED'),200);assert.equal(cached.app.fx.convert(50,'UNKNOWN','AED'),null);});
@@ -121,24 +124,24 @@ function fakeSheet(app, entries = {}) {
  });
  test('Failed stop edit leaves memory and storage unchanged and cannot leak through a later save',()=>{
   const x=setup(fixture),before=JSON.parse(fixture.trips_v1).bellora.days[2].timeline[1];const ui=fakeSheet(x.app,{sfLabel:'UNSAVED CHANGED LABEL',sfKind:'normal'});
-  x.app.openStopForm(x.app.store.get('bellora'),2,1);x.failOnce(k=>k==='trips_v1');assert.doesNotThrow(()=>ui.elements['#sfSave'].click());assert.equal(ui.state.closed,false);equal(x.app.store.get('bellora').days[2].timeline[1],before);x.app.store.save();equal(JSON.parse(x.localStorage.getItem('trips_v1')).bellora.days[2].timeline[1],before);
-  ui.elements['#sfSave'].click();assert.equal(ui.state.closed,true);assert.equal(x.app.store.get('bellora').days[2].timeline[1].label,'UNSAVED CHANGED LABEL');
+  x.app.openStopForm(x.app.store.get('bellora'),2,1);x.failOnce(k=>k==='trips_v1');assert.doesNotThrow(()=>ui.elements['#stopEditForm'].onsubmit({preventDefault(){}}));assert.equal(ui.state.closed,false);equal(x.app.store.get('bellora').days[2].timeline[1],before);x.app.store.save();equal(JSON.parse(x.localStorage.getItem('trips_v1')).bellora.days[2].timeline[1],before);
+  ui.elements['#stopEditForm'].onsubmit({preventDefault(){}});assert.equal(ui.state.closed,true);assert.equal(x.app.store.get('bellora').days[2].timeline[1].label,'UNSAVED CHANGED LABEL');
  });
  test('Failed stop additions can be retried without duplicated stops',()=>{
-  const x=setup(fixture),count=x.app.store.get('bellora').days[2].timeline.length,ui=fakeSheet(x.app,{sfLabel:'New synthetic stop',sfKind:'normal'});x.app.openStopForm(x.app.store.get('bellora'),2,null);x.failOnce(k=>k==='trips_v1');ui.elements['#sfSave'].click();assert.equal(x.app.store.get('bellora').days[2].timeline.length,count);ui.elements['#sfSave'].click();assert.equal(x.app.store.get('bellora').days[2].timeline.length,count+1);
+  const x=setup(fixture),count=x.app.store.get('bellora').days[2].timeline.length,ui=fakeSheet(x.app,{sfLabel:'New synthetic stop',sfKind:'normal'});x.app.openStopForm(x.app.store.get('bellora'),2,null);x.failOnce(k=>k==='trips_v1');ui.elements['#stopEditForm'].onsubmit({preventDefault(){}});assert.equal(x.app.store.get('bellora').days[2].timeline.length,count);ui.elements['#stopEditForm'].onsubmit({preventDefault(){}});assert.equal(x.app.store.get('bellora').days[2].timeline.length,count+1);
  });
  test('Failed stop deletion leaves the current trip and hidden stop metadata intact',()=>{
   const x=setup(fixture),before=x.snap(),trip=JSON.stringify(x.app.store.trips);x.failOnce(k=>k==='trips_v1');assert.throws(()=>x.app.deleteStop('bellora',2,1));equal(x.snap(),before);assert.equal(JSON.stringify(x.app.store.trips),trip);
  });
  test('Failed day edit and addition preserve memory and can retry without duplicate days',()=>{
-  for(const index of [2,null]){const x=setup(fixture),before=JSON.stringify(x.app.store.trips),count=x.app.store.get('bellora').days.length,ui=fakeSheet(x.app,{dfTitle:'Revised synthetic day',dfTags:'Walk',dfDate:'2027-05-16'});x.app.openDayForm(x.app.store.get('bellora'),index);x.failOnce(k=>k==='trips_v1');ui.elements['#dfSave'].click();assert.equal(JSON.stringify(x.app.store.trips),before);assert.equal(ui.state.closed,false);ui.elements['#dfSave'].click();assert.equal(x.app.store.get('bellora').days.length,count+(index==null?1:0));assert.equal(x.app.store.get('bellora').days[index==null?count:index].title,'Revised synthetic day');}
+  for(const index of [2,null]){const x=setup(fixture),before=JSON.stringify(x.app.store.trips),count=x.app.store.get('bellora').days.length,ui=fakeSheet(x.app,{dfTitle:'Revised synthetic day',dfTags:'Walk',dfDate:'2027-05-16'});x.app.openDayForm(x.app.store.get('bellora'),index);x.failOnce(k=>k==='trips_v1');ui.elements['#dayEditForm'].onsubmit({preventDefault(){}});assert.equal(JSON.stringify(x.app.store.trips),before);assert.equal(ui.state.closed,false);ui.elements['#dayEditForm'].onsubmit({preventDefault(){}});assert.equal(x.app.store.get('bellora').days.length,count+(index==null?1:0));assert.equal(x.app.store.get('bellora').days[index==null?count:index].title,'Revised synthetic day');}
  });
  test('Trip update, add and delete stage memory until persistence succeeds',()=>{
   for(const action of ['update','add','remove']){const x=setup(fixture),before=x.snap(),memory=JSON.stringify(x.app.store.trips);x.failOnce(k=>k==='trips_v1');assert.throws(()=>{if(action==='update')x.app.store.update('bellora',{...x.app.store.trips.bellora,name:'Changed'});if(action==='add')x.app.store.add({name:'Added',startDate:'2027-01-01',endDate:'2027-01-01',days:[]});if(action==='remove')x.app.store.remove('bellora');});equal(x.snap(),before);assert.equal(JSON.stringify(x.app.store.trips),memory);}
  });
  test('Trip deletion rolls back if expense cleanup fails after the trip write',()=>{const x=setup(fixture),before=x.snap(),memory=JSON.stringify(x.app.store.trips);x.failOnce(k=>k==='expenses_bellora');assert.throws(()=>x.app.store.remove('bellora'));equal(x.snap(),before);assert.equal(JSON.stringify(x.app.store.trips),memory);});
  test('Day deletion moves checked progress, selected day and stored deep link together',()=>{
-  const x=setup({...fixture,chk_bellora_1:'[9]',chk_bellora_3:'[1]'}),oldDays=x.app.store.trips.bellora.days;const ui=fakeSheet(x.app);x.app.openDayForm(x.app.store.get('bellora'),1);ui.elements['#dfDelete'].click();assert.equal(ui.state.closed,true);assert.equal(x.app.store.get('bellora').days[1].title,oldDays[2].title);assert.equal(x.localStorage.getItem('chk_bellora_1'),fixture.chk_bellora_2);assert.equal(x.localStorage.getItem('chk_bellora_2'),'[1]');assert.equal(x.localStorage.getItem('chk_bellora_3'),null);assert.equal(x.app.lastDay('bellora'),1);assert.equal(x.localStorage.getItem('lastday_bellora'),'1');assert.equal(x.localStorage.getItem('last_route'),'/trip/bellora/day/2');assert.equal(x.localStorage.getItem('prep_bellora_passport'),fixture.prep_bellora_passport);assert.equal(x.localStorage.getItem('expenses_bellora'),fixture.expenses_bellora);
+  const x=setup({...fixture,chk_bellora_1:'[9]',chk_bellora_3:'[1]'}),oldDays=x.app.store.trips.bellora.days;const ui=fakeSheet(x.app);x.app.openDayForm(x.app.store.get('bellora'),1);ui.elements['#dfDelete'].onclick();assert.equal(ui.state.closed,true);assert.equal(x.app.store.get('bellora').days[1].title,oldDays[2].title);assert.equal(x.localStorage.getItem('chk_bellora_1'),fixture.chk_bellora_2);assert.equal(x.localStorage.getItem('chk_bellora_2'),'[1]');assert.equal(x.localStorage.getItem('chk_bellora_3'),null);assert.equal(x.app.lastDay('bellora'),1);assert.equal(x.localStorage.getItem('lastday_bellora'),'1');assert.equal(x.localStorage.getItem('last_route'),'/trip/bellora/day/2');assert.equal(x.localStorage.getItem('prep_bellora_passport'),fixture.prep_bellora_passport);assert.equal(x.localStorage.getItem('expenses_bellora'),fixture.expenses_bellora);
  });
  test('Day deletion is atomic if writing shifted checklist progress fails',()=>{
   const x=setup({...fixture,chk_bellora_1:'[9]'}),before=x.snap(),memory=JSON.stringify(x.app.store.trips);x.failOnce(k=>k==='chk_bellora_1');assert.throws(()=>x.app.deleteDayWithProgress('bellora',1));equal(x.snap(),before);assert.equal(JSON.stringify(x.app.store.trips),memory);assert.equal(x.app.lastDay('bellora'),2);

@@ -1,11 +1,12 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 /* Synthetic map regression cases; no personal itinerary or service requests. */
 'use strict';
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict');
 const root=path.resolve(__dirname,'..'),results=[];
 function setup(){
  const context=vm.createContext({console,URL,Date,Map,Set,Number,JSON,Math,Object,Array,String,RegExp,Error,setTimeout,clearTimeout,window:{},document:{documentElement:{setAttribute(){}}}});
- vm.runInContext(fs.readFileSync(path.join(root,'assets/legacy.js'),'utf8'),context);
- vm.runInContext(fs.readFileSync(path.join(root,'assets/itinerary-model.js'),'utf8'),context);
+ vm.runInContext(fixtureSource('legacy.js'),context);
+ vm.runInContext(fixtureSource('itinerary-model.js'),context);
  vm.runInContext("function tripPath(id,tail){return '/trip/'+encodeURIComponent(id)+'/'+tail;}function companionURL(v){try{const u=new URL(v);return /^https?:$/.test(u.protocol)?u.href:'';}catch(e){return '';}}function cIcon(){return '';}globalThis.Test={MapView};",context);
  const trip={id:'map/test',name:'Synthetic map trip',days:[{title:'First day',timeline:[{label:'Arrival',lat:45,lon:12,area:'Harbour'},{label:'Desk',directionsUrl:'https://example.com/desk'},{label:'Lookout',lat:45,lon:12,area:'Harbour'}]},{title:'Later day',timeline:[{label:'Return',lat:45,lon:12},{label:'Station',lat:46,lon:11}]}]};
  const app={store:{get:()=>trip},lastDay:()=>1,setLastDay(id,n){this.savedDay=n;},clearLastDay(){throw Error('Whole trip must not clear current day');},notFound:()=>'<p>Not found</p>'};

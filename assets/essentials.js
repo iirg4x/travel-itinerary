@@ -1,3 +1,11 @@
+import { isoLocal } from './dates.js';
+import { AppMotion } from './motion.js';
+import { View } from './router.js';
+import { AppData } from './storage-repository.js';
+import { Storage } from './storage.js';
+import { cIcon, companionRange, companionURL } from './trip-presenters.js';
+import { esc, svg, toast } from './ui-primitives.js';
+
 /* Trip-wide information and existing device-local utilities, in one destination. */
 'use strict';
 const EssentialsModel=Object.freeze({
@@ -6,7 +14,7 @@ const EssentialsModel=Object.freeze({
   const days=Array.isArray(trip?.days)?trip.days:[],saved=app.lastDay(trip?.id);
   if(!days.length)return null;
   if(Number.isInteger(saved)&&saved>=0&&saved<days.length)return saved;
-  const today=window.isoLocal(),index=days.findIndex((day,i)=>window.isoLocal(trip.dayDate(i))===today);
+  const today=isoLocal(),index=days.findIndex((day,i)=>isoLocal(trip.dayDate(i))===today);
   return index>=0?index:0;
  },
  records(items,kind){
@@ -91,3 +99,5 @@ class CompanionEssentialsView extends View {
   });
  }
 }
+
+export { CompanionEssentialsView, EssentialsModel };

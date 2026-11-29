@@ -1,3 +1,4 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 /* Provider and storage are simulated; these regression tests make no network requests. */
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
@@ -8,7 +9,7 @@ function setup(initial){
  const values=new Map(initial?[['fx_cache',JSON.stringify(initial)]]:[]);
  class Clock extends Date { constructor(...args){super(...(args.length?args:[now]));} static now(){return now;} }
  const c=vm.createContext({Date:Clock,console,AbortController,setTimeout,clearTimeout,navigator:{onLine:true},window:{},document:{},localStorage:{getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value)},fetch:async(...args)=>{calls++;return response(...args);}});
- for(const file of ['legacy.js','spending-model.js','spending.js','currency-converter.js'])vm.runInContext(fs.readFileSync(path.join(root,'assets',file),'utf8'),c);
+ for(const file of ['legacy.js','spending-model.js','spending.js','currency-converter.js'])vm.runInContext(fixtureSource(file),c);
  const run=source=>vm.runInContext(source,c);
  run('const fx=new FX();'); const fx=run('fx');
  function provider(rates,quotedAt,extra={}){

@@ -227,4 +227,6 @@ const ItineraryModel = (() => {
  }
  return Object.freeze({metadata,coordinates,directions,projectDay,groupDay,locationLabel,heading,nextContext,incomingLeg});
 })();
-if(typeof module!=='undefined'&&module.exports)module.exports=ItineraryModel;
+
+export { ItineraryModel };
+export default ItineraryModel;

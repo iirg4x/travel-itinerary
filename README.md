@@ -120,33 +120,7 @@ The service worker retains a legacy live-data allowlist; that does not mean weat
 
 ## Source layout
 
-```text
-index.html                 Static application shell
-assets/legacy.js           Existing models, routes and supporting editor/tool views
-assets/legacy.css          Supporting view and editor styles
-assets/data.js             Compatible import, backup/restore and data helpers
-assets/companion.js        Trip, import and five-tab navigation
-assets/companion.css       Companion layout and visual styles
-assets/essentials.js       Trip information and existing checklist/data utilities
-assets/trip-library.js     Dedicated Your trips landing page and launch policy
-assets/overlay-scroll.js   Modal background lock and exact scroll restoration
-assets/tab-navigation.js  Directional tab transitions and bar-only gestures
-assets/tab-navigation.css Five-tab bar and transition layers
-assets/spending.js         Expense log, entry/editing and currency display
-assets/spending.css        Spending screen and expense sheet styles
-assets/currency-converter.js Shared-rate Converter tab
-assets/day-sharing.js      Safe day-share projection and explicit preview/actions
-assets/tickets.js          Private IndexedDB ticket storage and backup staging
-assets/ticket-ui.js        Local file picker, viewers and saved-ticket controls
-assets/ticket-transfer.js  Version 2 private full-backup UI
-assets/boot.js             Application startup
-assets/register.js         Service-worker registration and update interaction
-manifest.json              Installable PWA metadata
-service-worker.js          Versioned offline shell and runtime caching
-icons/                     App icons
-AI_JSON_GUIDE.md            Itinerary schema and fictional JSON examples
-.github/workflows/pages.yml Existing GitHub Pages deployment workflow
-```
+See [code ownership](#code-ownership) for the module map and where to start a change.
 
 The app uses plain HTML, CSS and JavaScript with a web app manifest and service worker. The locally served Leaflet library is loaded only for the map. Its bundled license is under `assets/vendor/leaflet`. The document enforces a content security policy on GitHub Pages, allowing only app scripts, the two documented data providers, and the local resources used by the UI. There is no framework.
 
@@ -163,3 +137,19 @@ Before a release, verify full backup/restore, existing IDs and deep links, file 
 ## License
 
 MIT — see [LICENSE](./LICENSE).
+
+## Code ownership
+
+The app uses native JavaScript modules. `assets/boot.js` is the only runtime entry in HTML; `initial-state.js` applies the saved theme before paint. No framework or bundler is needed. New runtime modules belong in the offline asset list and must not introduce an import cycle.
+
+| Change | Start here |
+| --- | --- |
+| Route names, app startup, or how features connect | `assets/app.js`, `assets/router.js`, `assets/navigation-policy.js` |
+| Tab slides or gesture behavior | `assets/navigation-motion.js`, `assets/tab-navigation.js`, `assets/motion.js` |
+| Modal focus, scroll lock, keyboard or safe areas | `assets/sheet-dialog.js`, `assets/overlay-scroll.js` |
+| Trip persistence and cross-window writes | `assets/trip-store.js`, `assets/storage-repository.js` |
+| JSON import, day replacement, and backup validation | `assets/data.js`, `assets/backup-schema.js`; ticket-aware transfer is in `assets/ticket-transfer.js` |
+| Map, exchange rates, spending, or itinerary editing | `assets/map-view.js`, `assets/exchange-rates.js`, `assets/spending.js`, `assets/trip-editor.js` |
+| Published assets and deployment | `scripts/release.cjs`, `service-worker.js`, `.github/workflows/pages.yml` |
+
+Feature files export their functions and views. `App` delegates to those exports directly rather than overriding methods when a script loads. New trip writes go through the storage repository. After editing a runtime asset, run `node scripts/release.cjs --write` and `npm test`. The architecture test walks the actual module graph and checks offline coverage; the browser smoke test runs the same artifact that Pages publishes.

@@ -1,3 +1,11 @@
+import { AppMotion } from './motion.js';
+import { TabMotion } from './navigation-motion.js';
+import { View } from './router.js';
+import { SpendingModel } from './spending-model.js';
+import { AppData } from './storage-repository.js';
+import { cIcon } from './trip-presenters.js';
+import { CATS, CURRENCIES, MO, esc, svg, toast } from './ui-primitives.js';
+
 'use strict';
 
 /* Dirham's ring → category list → recent activity hierarchy, using local trip data. */
@@ -56,7 +64,7 @@ function spendingArc(start, end) {
 }
 
 /* Admitted tab reselection resets navigation, never expense data. */
-App.prototype.resetSpendingOverview=function(id){
+function app_resetSpendingOverview(id){
  const state=this._spendingStates?.get(id);if(!state)return false;
  const changed=state.panel!=='overview'||state.activityPeriod!==state.period||state.category!=='all'||!!state.search||!!state.filters;
  Object.assign(state,{panel:'overview',activityPeriod:state.period,category:'all',search:'',filters:false,overviewScroll:0,overviewCategory:null});
@@ -242,3 +250,5 @@ class CompanionSpendingView extends View {
   }
   updateAmounts(){if(AppMotion.isFading(this.el)){clearTimeout(this._rateTimer);this._rateTimer=setTimeout(()=>{if(this.app.router.current===this)this.updateAmounts();},AppMotion.duration);return;}if(this.state.panel==='activity')this.updateActivityList();else this.rerender();}
 }
+
+export { CompanionSpendingView, app_resetSpendingOverview, spendingArc, spendingCategory, spendingColor, spendingConversion, spendingCurrencyOptions, spendingDateLabel, spendingIcon, spendingMoney, spendingRange, spendingRateLabel, spendingSummary };

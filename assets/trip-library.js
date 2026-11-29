@@ -1,3 +1,9 @@
+import { isoLocal } from './dates.js';
+import { View } from './router.js';
+import { AppData } from './storage-repository.js';
+import { cIcon, companionRange, tripPath } from './trip-presenters.js';
+import { esc, svg } from './ui-primitives.js';
+
 /* Your trips is the full app entry point; saved trip context never bypasses it. */
 'use strict';
 const TripLibraryModel=Object.freeze({
@@ -5,7 +11,7 @@ const TripLibraryModel=Object.freeze({
  day(app,trip){
   const count=trip?.days?.length||0,saved=app.lastDay(trip.id);
   if(Number.isInteger(saved)&&saved>=0&&saved<count)return saved;
-  if(count){const today=window.isoLocal(),current=trip.days.findIndex((_,i)=>window.isoLocal(trip.dayDate(i))===today);if(current>=0)return current;}
+  if(count){const today=isoLocal(),current=trip.days.findIndex((_,i)=>isoLocal(trip.dayDate(i))===today);if(current>=0)return current;}
   return 0;
  },
  path(app,trip){return tripPath(trip.id,'day/'+(this.day(app,trip)+1));},
@@ -43,8 +49,8 @@ class TripLibraryView extends View {
  }
 }
 
-App.prototype.openTripSwitcher=function(){return this.router.go('/trips');};
-App.prototype.openTripLibraryOptions=function(){
+function app_openTripSwitcher(){return this.router.go('/trips');};
+function app_openTripLibraryOptions(){
  const hasTrips=this.store.list().length>0;
  const ui=this.sheet('<div class="sheet-title-row"><h3>Trip library</h3><button class="icon-btn" id="libraryClose" aria-label="Close">'+cIcon('close')+'</button></div><div class="menu-list">'+
   '<button id="backupAll">'+cIcon('document')+'<span>Back up all data</span></button><button id="savedTickets">'+cIcon('ticket')+'<span>Saved tickets</span></button><button id="libraryTheme">'+svg('moon')+'<span>Switch appearance</span></button></div>');
@@ -54,3 +60,5 @@ App.prototype.openTripLibraryOptions=function(){
  ui.$('#libraryTheme').onclick=()=>{ui.close();this.toggleTheme();};
  if(!hasTrips)ui.$('#backupAll').setAttribute('aria-description','Includes any saved tickets on this device.');
 };
+
+export { TripLibraryModel, TripLibraryView, app_openTripLibraryOptions, app_openTripSwitcher };
