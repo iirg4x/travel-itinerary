@@ -98,11 +98,6 @@ class Router {
         button.setAttribute('aria-current',selected?'date':'false');
       });
     }
-    if(view.tab==='map'&&this.current?.tab==='map')this.current.el?.querySelectorAll('a.map-chip').forEach(link=>{
-      const selected=link.getAttribute('href')==='#'+path;
-      link.classList.toggle('on',selected);
-      if(selected)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
-    });
   }
   finishTransition(){AppMotion.finishFade(document.getElementById('outlet'));}
   async whenTransitionEnds(){
@@ -141,6 +136,10 @@ class Router {
         AppMotion.cancelFade(outlet);
         commit();
         return view.revealDay();
+      }
+      if(opts?.mapDay&&!opts?.instant&&this.current?.tab==='map'&&view.tab==='map'&&this.current.params.id===view.params.id){
+        TabMotion.finish();
+        return AppMotion.fadeSwap(outlet,commit);
       }
       if(opts?.tabGesture&&typeof TabMotion!=='undefined')return TabMotion.commit(opts.tabGesture,outlet,commit);
       if(this.current&&!opts?.instant&&(tabDirection||opts?.tabReselect)&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,tabDirection||-1);

@@ -5,7 +5,7 @@ import { View } from './router.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
 import { mountTripEditing, refreshTripEditor } from './trip-editor.js';
-import { cIcon, companionDayIndex, companionRange, companionURL, companionVisits, tripPath } from './trip-presenters.js';
+import { cIcon, companionDayIndex, tripHeading, tripDaySelector, centerTripDay, companionURL, companionVisits, tripPath } from './trip-presenters.js';
 import { esc, fmtMoney, svg, toast, uid } from './ui-primitives.js';
 
 class CompanionTripView extends View {
@@ -21,12 +21,8 @@ class CompanionTripView extends View {
   const days=t.days||[],d=days[this.idx], visits=companionVisits(t.id);
   const stops=d&&Array.isArray(d.timeline)?d.timeline:[];
   const next=stops.findIndex(s=>!s._visitId||!visits[s._visitId]),groups=ItineraryModel.groupDay(d,t);
-  const selector=days.map((day,i)=>{
-   const date=t.dayDate(i);return '<button type="button" class="day-choice'+(i===this.idx?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(i===this.idx?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong></button>';
-  }).join('');
   const dateLabel=t.dayDate(this.idx).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  return '<header class="trip-header"><h1><button type="button" class="trip-switch" id="tripSwitch" aria-label="'+esc(t.name+', back to Your Trips')+'" data-library-return><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><strong>'+esc(t.name)+'</strong></button></h1><p class="trip-date-range">'+esc(companionRange(t,'month-first'))+'</p></header>'+
-   (days.length?'<div class="day-selector" aria-label="Choose day">'+selector+'</div><div class="day-caption"><button type="button" class="day-counter" id="dayTools" aria-haspopup="dialog" aria-label="'+esc('Day information: '+dateLabel+', day '+(this.idx+1)+' of '+days.length)+'">Day '+(this.idx+1)+' of '+days.length+'</button><div class="day-view-controls"><a class="day-map-link" aria-label="Show day on map" href="#'+esc(tripPath(t.id,'map/'+(this.idx+1)))+'">'+svg('map')+'</a></div></div>':'')+
+  return tripHeading(t)+(days.length?tripDaySelector(t,this.idx)+'<div class="day-caption"><button type="button" class="day-counter" id="dayTools" aria-haspopup="dialog" aria-label="'+esc('Day information: '+dateLabel+', day '+(this.idx+1)+' of '+days.length)+'">Day '+(this.idx+1)+' of '+days.length+'</button><div class="day-view-controls"><a class="day-map-link" aria-label="Show day on map" href="#'+esc(tripPath(t.id,'map/'+(this.idx+1)))+'">'+svg('map')+'</a></div></div>':'')+
    '<div class="companion-timeline itinerary-groups">'+groups.map((group,gi)=>{
     const areaTitle=ItineraryModel.heading(group.area,group.entries);
     const onlySubgroup=group.subgroups.length===1?group.subgroups[0]:null;
@@ -150,8 +146,7 @@ class CompanionTripView extends View {
     if(restoreFocus){const control=this.el.querySelector('[data-visit="'+visitIndex+'"]');if(control)control.focus({preventScroll:true});}
    }catch(e){toast(e.message||'Could not save this visit');}
   }));
-  const strip=this.el.querySelector('.day-selector'),selected=this.el.querySelector('.day-choice.selected');
-  if(strip&&selected)strip.scrollLeft=Math.max(0,selected.offsetLeft-strip.offsetLeft-(strip.clientWidth-selected.offsetWidth)/2);
+  centerTripDay(this.el);
   this.app.mountTripTickets(this);
   mountTripEditing.call(this);
  }
@@ -188,10 +183,11 @@ function app_openEssentials(t){
 };
 function app_openDayInformation(t,i){
  const d=t.days[i]||{},checks=Array.isArray(d.checklist)?d.checklist:[],saved=Storage.getJSON('chk_'+t.id+'_'+i,[]);
+ const route=companionURL(d.routeMapUrl);
  const ui=this.sheet('<div class="sheet-title-row"><h3>'+esc(d.title||'Day information')+'</h3><button id="closeDayInfo" class="icon-btn" aria-label="Close">'+cIcon('close')+'</button></div>'+
   (typeof d.note==='string'?'<p>'+esc(d.note)+'</p>':'')+
   (checks.length?'<div class="day-checklist">'+checks.map((x,k)=>'<label class="check-row"><input type="checkbox" data-check="'+k+'" '+(saved.includes(k)?'checked':'')+'><span>'+esc(x)+'</span></label>').join('')+'</div>':'<p class="muted">No checklist was included for this day.</p>')+
-  '<div class="menu-list"><button id="shareDay">'+cIcon('arrow')+'Share this day</button><button id="editDayJSON">'+svg('code')+'Paste or edit this day’s JSON</button><button id="editDayPlan">'+svg('pencil')+'Edit day and stops</button></div>');
+  '<div class="menu-list"><button id="shareDay">'+cIcon('arrow')+'Share this day</button>'+(route?'<a href="'+esc(route)+'" target="_blank" rel="noopener">'+svg('map')+'Open saved route in Maps</a>':'')+'<button id="editDayJSON">'+svg('code')+'Paste or edit this day’s JSON</button><button id="editDayPlan">'+svg('pencil')+'Edit day and stops</button></div>');
  ui.sheet.dataset.autosave='true';
  ui.$('#closeDayInfo').onclick=ui.close;
  ui.$('#shareDay').onclick=()=>{ui.close();this.openDayShare(t,i);};

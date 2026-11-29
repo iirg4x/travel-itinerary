@@ -34,6 +34,8 @@ The existing import and editing paths remain distinct:
 
 A single-day paste is a day object, not a complete trip or backup. Existing hash links to trips, days, maps, spending, currency and prep remain supported; the Trip tab is the main itinerary view.
 
+The Map tab shows one day at a time. Pins sharing the same saved coordinates are grouped; tapping a grouped pin again cycles through its activities. The card arrows include stops without coordinates. The dashed line shows stop order, not a road route. When a day includes a saved navigation route, open it from **Day information**. An offline schematic preserves the pins and activity controls when basemap tiles are unavailable.
+
 Existing untagged trips can show source-supported place headings without reimporting or rewriting their data. Explicit area/subarea fields take precedence; limited recognized regional aliases and shared named places supply conservative fallbacks. Unknown or ambiguous locations stay unresolved. The app does not geocode stops or invent coordinates.
 
 To correct a day in place, choose **Edit → Group stops**, select **From** and **Through**, and name the main area. An optional subarea applies to the same range; leaving it blank preserves existing subareas. **Remove grouping** clears the selected range’s grouping and prevents automatic fallback there. These changes preserve stop order, dates, IDs, links, visits, expenses and checklist progress, and are included in itinerary exports and full backups.

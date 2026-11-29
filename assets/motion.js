@@ -45,13 +45,6 @@ const AppMotion = (() => {
    // Small stationary regions lose ancestor selectors when lifted out. Freeze
    // their actual paint (only a handful of nodes), not generic text defaults.
    if(bounded){const style=getComputedStyle(node);for(const property of style)clone.style.setProperty(property,style.getPropertyValue(property));}
-   // Freeze the few ID-styled view details before removing IDs. Copying every
-   // computed property is expensive and changes inherited text rendering;
-   // dynamically cloned stylesheets also apply too late in mobile WebKit.
-   if(node.id==='mapEl'){
-    const style=getComputedStyle(node);
-    for(const property of ['width','height','min-height','border','border-radius','box-shadow','background','overflow','isolation','z-index'])clone.style.setProperty(property,style.getPropertyValue(property));
-   }
    // A mode change can interrupt a stop/heading FLIP. Preserve its painted
    // position in the outgoing fade instead of cloning the final layout.
    if(node.matches?.('[data-stop-key],.itinerary-area-title,.itinerary-subarea-title,.itinerary-leg')){

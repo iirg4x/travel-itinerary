@@ -404,13 +404,6 @@
   .fab:active { transform: scale(.9); }
 
   /* ─── Map ─── */
-  #mapEl { width: 100%; height: calc(100vh - var(--appbar-h) - var(--tabbar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 224px); min-height: 300px; border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow-soft); }
-  .map-view { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px); }
-  .map-chips { display: flex; gap: 7px; overflow-x: auto; padding: 2px 0 12px; -webkit-overflow-scrolling: touch; }
-  .map-chip { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 14px; font-weight: 600; background: var(--card); border: 1px solid var(--border); color: var(--text-muted); transition: transform .15s; }
-  .map-chip:active { transform: scale(.9); }
-  .map-chip.on { background: var(--navy); color: #fff; border-color: var(--navy); }
-  [data-theme="dark"] .map-chip.on { background: color-mix(in srgb, var(--gold) 30%, var(--card)); color: var(--navy-text); border-color: transparent; }
   .map-legend { margin-top: 11px; font-size: 13px; color: var(--text-muted); text-align: center; }
   .map-pin.focus { background: var(--navy); transform: rotate(-45deg) scale(1.25); z-index: 1000; }
   .map-pin.dim { opacity: .5; }

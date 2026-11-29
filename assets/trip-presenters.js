@@ -1,6 +1,6 @@
 import { isoLocal } from './dates.js';
 import { Storage } from './storage.js';
-import { fmtMoney } from './ui-primitives.js';
+import { esc, fmtMoney } from './ui-primitives.js';
 
 /* Travel companion. Existing storage and secondary routes stay compatible. */
 'use strict';
@@ -44,4 +44,19 @@ function companionDayIndex(app,t){
  return current>=0?current:Math.max(0,Math.min(t.dayCount-1,app.lastDay(t.id)||0));
 }
 
-export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath };
+function tripHeading(t){
+ return '<header class="trip-header"><h1><button type="button" class="trip-switch" id="tripSwitch" aria-label="'+esc(t.name+', back to Your Trips')+'" data-library-return><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><strong>'+esc(t.name)+'</strong></button></h1><p class="trip-date-range">'+esc(companionRange(t,'month-first'))+'</p></header>';
+}
+function tripDaySelector(t,index){
+ const tiles=t.days.map((day,i)=>{
+  const date=t.dayDate(i),selected=i===index;
+  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong></button>';
+ }).join('');
+ return '<div class="day-selector" aria-label="Choose day">'+tiles+'</div>';
+}
+function centerTripDay(root){
+ const strip=root.querySelector('.day-selector'),selected=strip?.querySelector('.day-choice.selected');
+ if(strip&&selected)strip.scrollLeft=Math.max(0,selected.offsetLeft-strip.offsetLeft-(strip.clientWidth-selected.offsetWidth)/2);
+}
+
+export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripHeading, tripDaySelector, centerTripDay };
