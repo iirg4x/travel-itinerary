@@ -108,43 +108,44 @@ const AppMotion = (() => {
   while((pending=[...activeFades].filter(s=>s.element===element||element?.contains(s.element)||s.element.contains(element))).length)await Promise.all(pending.map(s=>s.done));
  }
  function finishFade(element){cancelFade(element);}
- /* Use the same moving edge both ways: retract the old day upward,
-    then reveal the new day from the top. No content opacity or scale. */
- function cancelDayCurtain(owner){
+ /* One downward wipe: the opaque old day covers everything below the
+    moving edge, and the live new day is already painted above it. */
+ function cancelDayCurtain(owner,{keep=false}={}){
   const state=dayCurtains.get(owner);
   if(!state)return;
-  dayCurtains.delete(owner);state.animation?.cancel();
- }
- function curtainEdges(element){
-  const rect=element.getBoundingClientRect(),height=rect.height;
-  const visibleStart=Math.max(0,Math.min(height,-rect.top));
-  const visibleEnd=Math.max(visibleStart,Math.min(height,window.innerHeight-rect.top+12));
-  const top=visibleStart-8;
-  const clip=bottom=>'inset('+top+'px -16px '+bottom+'px)';
-  return {open:clip(Math.max(0,height-visibleEnd)),closed:clip(height-visibleStart),visible:visibleEnd>visibleStart};
+  dayCurtains.delete(owner);
+  if(state.onScroll)window.removeEventListener('scroll',state.onScroll);
+  if(keep)state.layer.style.clipPath=getComputedStyle(state.layer).clipPath;
+  state.animation?.cancel();
+  if(!keep)state.layer.remove();
+  return keep?state.layer:undefined;
  }
  async function curtainDay(owner,outgoing,commit,incoming){
-  const from=outgoing?getComputedStyle(outgoing).clipPath:'none';
-  cancelDayCurtain(owner);
-  if(reduced()||!outgoing?.animate){commit();return;}
-  const edge=curtainEdges(outgoing);
-  if(!edge.visible){commit();return;}
-  const state={animation:null};dayCurtains.set(owner,state);
+  if(reduced()||!outgoing?.animate){
+   cancelDayCurtain(owner);commit();return;
+  }
+  const previous=cancelDayCurtain(owner,{keep:true});
+  const source=outgoing.closest('.companion-view')||owner;
+  const layer=snapshot(source);
+  if(previous)layer.append(previous);
+  layer.dataset.dayWipe='true';
+  const state={layer,animation:null};dayCurtains.set(owner,state);
   const current=()=>dayCurtains.get(owner)===state;
-  const run=(element,a,b,ms,curve)=>{
-   state.animation=element.animate([{clipPath:a},{clipPath:b}],{duration:ms,easing:curve,fill:'both'});
-   return state.animation.finished.catch(()=>{});
-  };
   try{
-   await run(outgoing,from==='none'?edge.open:from,edge.closed,112,'cubic-bezier(.3,0,.67,.75)');
-   if(!current())return;
-   state.animation.cancel();
    commit();
    const next=incoming();
-   if(next?.animate){
-    const nextEdge=curtainEdges(next);
-    if(nextEdge.visible)await run(next,nextEdge.closed,nextEdge.open,215,'cubic-bezier(.27,.65,.18,1)');
-   }
+   if(!next)return;
+   const top=Math.max(0,next.getBoundingClientRect().top-6),bottom=window.innerHeight;
+   if(top>=bottom)return;
+   const mask=y=>'inset('+y+'px 0 0)';
+   // Set both bounds in the same task as the live swap. The incoming
+   // content needs no second animation: the old layer is its moving mask.
+   state.animation=layer.animate([{clipPath:mask(top)},{clipPath:mask(bottom)}],
+     {duration:265,easing:'cubic-bezier(.33,.08,.28,1)',fill:'both'});
+   const start=window.scrollY;
+   state.onScroll=()=>{if(current()&&window.scrollY!==start)cancelDayCurtain(owner);};
+   window.addEventListener('scroll',state.onScroll,{passive:true});
+   await state.animation.finished.catch(()=>{});
   }finally{if(current())cancelDayCurtain(owner);}
  }
  function reveal(element,open){
