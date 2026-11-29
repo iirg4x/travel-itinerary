@@ -1,5 +1,18 @@
 /* The opaque sheet stays anchored to the layout viewport while its interior
    uses the visible viewport above the keyboard. Never translate the shell. */
+/* iOS standalone can report a fixed viewport ending above its drawable edge.
+   Overdraw with the same shell, not a separate footer. Equal ballast below
+   the scroller keeps the header and controls at their original safe positions. */
+html[data-ios-standalone="true"] {
+ --sheet-edge-bleed:max(64px,var(--app-safe-bottom,0px));
+}
+html[data-ios-standalone="true"] .sheet {
+ bottom:calc(-1 * var(--sheet-edge-bleed));
+ max-height:calc(var(--layout-viewport-height,100dvh) - var(--screen-top) + var(--sheet-edge-bleed));
+}
+html[data-ios-standalone="true"] .sheet::after {
+ height:calc(var(--keyboard-inset,0px) + var(--sheet-edge-bleed));
+}
 html[data-overlay-open="true"] {overscroll-behavior:none;}
 html[data-overlay-open="true"] #tabbar {pointer-events:none;}
 .sheet-backdrop {touch-action:pinch-zoom;overscroll-behavior:none;}
