@@ -7,7 +7,7 @@ html {overflow-x:clip;}
 .tabbar .tab.active {color:var(--accent-dark);}
 .tabbar .tab:focus-visible {outline:2px solid var(--accent-dark);outline-offset:-3px;}
 .tab-motion-stage {position:fixed;inset:0;z-index:40;overflow:hidden;pointer-events:none;contain:strict;}
-html[data-keyboard-open="true"] #tabbar {visibility:hidden;pointer-events:none;}
+html[data-keyboard-open="true"] #tabbar {pointer-events:none;}
 @media(min-width:760px){.map-route.companion-view .map-panel {top:calc(var(--screen-top) + 12px);}}
 @media(forced-colors:active){.tabbar .tab.active {color:Highlight;}.tabbar .tab.active .tab-selection {background:transparent;outline:0;}}
 

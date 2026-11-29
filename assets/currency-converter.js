@@ -71,11 +71,11 @@ class CompactConverterView extends View {
       <h1 id="converterTitle" class="sr-only">Converter</h1>
       <div class="converter-display"><output id="converterResult" class="converter-result" aria-label="Converted amount" aria-live="polite"></output><p id="converterEquation" class="converter-equation"></p></div>
       <label class="converter-amount-row" for="converterAmount"><span>Amount</span><input id="converterAmount" class="converter-amount" type="text" inputmode="decimal" autocomplete="off" value="${esc(this.state.amount)}" aria-label="Amount to convert" aria-describedby="converterRate converterError"></label>
-      <div class="converter-pair"><div><span class="converter-label">From</span>${this.picker('converterFrom', this.from, 'From currency')}</div><button type="button" id="converterSwap" aria-label="Swap currencies">${svg('exchange')}</button><div><span class="converter-label">To</span>${this.picker('converterTo', this.to, 'To currency')}</div></div>
+      <div class="converter-controls"><div class="converter-pair"><div><span class="converter-label">From</span>${this.picker('converterFrom', this.from, 'From currency')}</div><button type="button" id="converterSwap" aria-label="Swap currencies">${svg('exchange')}</button><div><span class="converter-label">To</span>${this.picker('converterTo', this.to, 'To currency')}</div></div>
       <div class="converter-keypad" role="group" aria-label="Number keypad">${['7','8','9','4','5','6','1','2','3','.','0','backspace'].map(key=>`<button type="button" data-converter-key="${key}" aria-label="${key==='backspace'?'Backspace':key==='.'?'Decimal point':key}">${key==='backspace'?'⌫':key}</button>`).join('')}</div>
-      <div class="converter-presets" role="group" aria-label="Quick amounts">${['10','50','100','500','1000'].map(amount=>`<button type="button" data-converter-amount="${amount}">${Number(amount).toLocaleString('en-US')}</button>`).join('')}<button type="button" data-converter-key="clear">Clear</button></div>
-      <p id="converterError" class="converter-error" role="alert" hidden></p>
-      <p id="converterRate" class="converter-rate"></p><p id="converterFetched" class="converter-fetched"></p>
+      <div class="converter-presets" role="group" aria-label="Quick amounts">${['10','50','100','500','1000'].map(amount=>`<button type="button" data-converter-amount="${amount}">${Number(amount).toLocaleString('en-US')}</button>`).join('')}<button type="button" data-converter-key="clear">Clear</button></div></div>
+      <div class="converter-meta"><p id="converterError" class="converter-error" role="alert" hidden></p>
+      <p id="converterRate" class="converter-rate"></p><p id="converterFetched" class="converter-fetched"></p></div>
     </section>`;
   }
   isCurrent() { return this._mounted && this.el?.isConnected && this.app.router.current === this; }
@@ -116,28 +116,38 @@ class CompactConverterView extends View {
       toast(error.message);
     }
     this.fromEl.value = this.from; this.toEl.value = this.to;
-    this.update();
+    this.update({animate:this.from!==previous.from||this.to!==previous.to});
   }
-  update() {
+  update(options) {
     if (!this.isCurrent()) return;
-    this.paintValues();
+    this.paintValues(options);
   }
   // Also paints a read-only swipe preview without mounting or requesting rates.
-  paintValues() {
+  paintValues({animate=false}={}) {
     this.amountEl=this.el.querySelector('#converterAmount');
     this.fromEl=this.el.querySelector('#converterFrom');this.toEl=this.el.querySelector('#converterTo');
     for (const picker of [this.fromEl,this.toEl]) picker.closest('label').querySelector('[data-code]').textContent = picker.value;
     const value = ConverterModel.calculate(this.app, this.amountEl.value, this.from, this.to);
-    const result = this.el.querySelector('#converterResult');
-    result.textContent = value.result === null ? '—' : spendingMoney(value.result, this.to);
-    this.el.querySelector('#converterEquation').textContent=value.value===null?'':spendingMoney(value.value,this.from)+' =';
-    const fetched=this.el.querySelector('#converterFetched');fetched.textContent=this.from===this.to?'':ConverterModel.fetchedAt(this.app,this.from,this.to);fetched.hidden=!fetched.textContent;
-    const error = this.el.querySelector('#converterError');
-    error.hidden = value.valid;
-    error.textContent = value.valid ? '' : 'Enter a valid amount.';
-    this.amountEl.setAttribute('aria-invalid', value.valid ? 'false' : 'true');
-    this.el.querySelector('#converterRate').textContent = ConverterModel.rate(this.app, this.from, this.to, navigator.onLine);
+    const paint=(selector,commit)=>{
+      const region=this.el.querySelector(selector);
+      // Currency changes fade the result in place. Typing, keypad input and
+      // refreshes remain immediate, including while a prior fade is active.
+      if(animate&&typeof AppMotion!=='undefined'&&AppMotion.fadeContent&&region)return AppMotion.fadeContent(region,commit);
+      if(typeof AppMotion!=='undefined'&&region)AppMotion.cancelFade?.(region);
+      commit();
+    };
+    paint('.converter-display',()=>{
+      this.el.querySelector('#converterResult').textContent=value.result===null?'—':spendingMoney(value.result,this.to);
+      this.el.querySelector('#converterEquation').textContent=value.value===null?'':spendingMoney(value.value,this.from)+' =';
+    });
+    paint('.converter-meta',()=>{
+      const fetched=this.el.querySelector('#converterFetched');fetched.textContent=this.from===this.to?'':ConverterModel.fetchedAt(this.app,this.from,this.to);fetched.hidden=!fetched.textContent;
+      const error=this.el.querySelector('#converterError');error.hidden=value.valid;error.textContent=value.valid?'':'Enter a valid amount.';
+      this.el.querySelector('#converterRate').textContent=ConverterModel.rate(this.app,this.from,this.to,navigator.onLine);
+    });
+    this.amountEl.setAttribute('aria-invalid',value.valid?'false':'true');
   }
+
   refreshRates() {
     if (!this.isCurrent() || navigator.onLine === false || this._refreshing) return;
     this._refreshing = true;

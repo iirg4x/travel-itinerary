@@ -445,6 +445,7 @@ class Router {
       if(this._renderPath===path&&AppMotion.isFading(outlet)&&!opts?.instant)return AppMotion.whenFadeEnds(outlet);
       if(opts?.tabGesture&&typeof TabMotion!=='undefined')return TabMotion.commit(opts.tabGesture,outlet,commit);
       if(this.current&&!opts?.instant&&(tabDirection||opts?.tabReselect)&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,tabDirection||-1);
+      if(this.current&&this._renderPath!==path&&!opts?.instant&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,TabNavigation.windowDirection(this.current,view));
       if(this.current&&this._renderPath!==path&&!opts?.instant)return AppMotion.fadeSwap(outlet,commit);
       AppMotion.cancelFade(outlet);commit();
     };
@@ -1216,11 +1217,12 @@ class App {
     const bar=$('#tabbar');
     if(view.tab){
       const id = view.params.id || this.store.activeId();
-      bar.classList.add('show');
       bar.innerHTML = this._tabs(id, view.tab, view);
+      if(typeof TabMotion!=='undefined')TabMotion.setBarVisible(true,{immediate:!this.router._chromeMounted});else bar.classList.add('show');
     } else {
-      bar.classList.remove('show'); bar.innerHTML='';
+      if(typeof TabMotion!=='undefined')TabMotion.setBarVisible(false,{immediate:!this.router._chromeMounted});else {bar.classList.remove('show');bar.innerHTML='';}
     }
+    this.router._chromeMounted=true;
     this._syncThemeIcon();
   }
   _tabs(id, active, view){
@@ -1397,9 +1399,9 @@ class App {
     // Options may have called close() in this same handler. Keep its painted
     // surface still until the full-screen report has slid over it.
     const previous=this._activeSheet;
-    let retained=previous?.retainForReplacement?.() || [];
+    let retained=previous?.retainForReplacement?.({keepBackdrop:true}) || [];
     if(this._activeSheet===previous)this._activeSheet=null;
-    const backdrop=retained.length?h('<div class="sheet-backdrop"></div>'):null;
+    const backdrop=retained.length?(previous?.handoffBackdrop?.()||h('<div class="sheet-backdrop"></div>')):null;
     if(backdrop)document.body.appendChild(backdrop);
     document.body.appendChild(overlay);
     document.body.classList.add('no-scroll');

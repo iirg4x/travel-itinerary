@@ -7,19 +7,21 @@ function style(initial={}){
  const target={getPropertyValue:k=>values.get(k)?.[0]||'',getPropertyPriority:k=>values.get(k)?.[1]||'',setProperty:(k,v,p='')=>values.set(k,[String(v),p]),removeProperty:k=>values.delete(k)};
  return new Proxy(target,{get:(o,k)=>k in o?o[k]:target.getPropertyValue(k.replace(/[A-Z]/g,m=>'-'+m.toLowerCase())),set:(o,k,v)=>{target.setProperty(k.replace(/[A-Z]/g,m=>'-'+m.toLowerCase()),v);return true;}});
 }
-function fixture(){
+function fixture(withBarMotion=false){
  const events={},classes=new Set(),elements=[],restores=[];let mutate;
  const node=(parent=null,computed={})=>({nodeType:1,parentElement:parent,isConnected:true,inert:false,style:style(),_computed:computed,scrollTop:0,scrollLeft:0,scrollHeight:0,clientHeight:0,scrollWidth:0,clientWidth:0,contains(other){for(let n=other;n;n=n.parentElement)if(n===this)return true;return false;}});
  const root=node();root.dataset={};root.clientWidth=390;
  const body=node(root);body.classList={add:k=>classes.add(k),remove:k=>classes.delete(k)};
  const bar=node(body);const document={documentElement:root,body,getElementById:id=>id==='tabbar'?bar:null,addEventListener:(key,fn)=>events[key]=fn,getSelection:()=>null,querySelector:()=>elements.find(e=>e.isConnected)||null,querySelectorAll:()=>elements.filter(e=>e.pdf&&e.isConnected)};
  const window={scrollX:3,scrollY:480,innerWidth:390,scrollTo(p){restores.push(p);this.scrollX=p.left;this.scrollY=p.top;}};
+ const barCalls=[];
  const ctx={document,window,Map,Math,Object,parseFloat,getComputedStyle:n=>({overflowX:'visible',overflowY:'visible',paddingRight:'0',...n._computed}),MutationObserver:class{constructor(fn){mutate=fn;}observe(){}}};
+ if(withBarMotion)ctx.TabMotion={setBarVisible(visible,options){barCalls.push({visible,modal:options.modal,overlay:root.dataset.overlayOpen,inertBefore:bar.inert});bar.inert=true;}};
  vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/overlay-scroll.js'),'utf8'),ctx);const api=vm.runInContext('OverlayScroll',ctx);
  const sheet=()=>{const n=node(body);elements.push(n);return n;};
  const event=(target,extra={})=>({target,cancelable:true,prevented:false,preventDefault(){this.prevented=true;},...extra});
  const drag=(target,startY,nextY)=>{events.touchstart(event(target,{touches:[{identifier:1,clientX:5,clientY:startY}]}));const e=event(target,{touches:[{identifier:1,clientX:5,clientY:nextY}]});events.touchmove(e);return e;};
- return{api,root,body,bar,window,events,elements,restores,node,sheet,event,drag,mutate:()=>mutate(),classes,document};
+ return{api,root,body,bar,window,events,elements,restores,node,sheet,event,drag,mutate:()=>mutate(),classes,document,barCalls};
 }
 function test(name,fn){fn();passed++;console.log('PASS '+name);}
 test('first overlay preserves the logical document position and disables the tab bar',()=>{const f=fixture(),s=f.sheet();f.api.acquire(s);f.window.scrollY=0;assert.deepEqual({...f.api.position()},{x:3,y:480});assert.equal(f.body.style.position,'fixed');assert.equal(f.body.style.top,'-480px');assert.equal(f.root.dataset.overlayOpen,'true');assert.equal(f.bar.inert,true);});
@@ -37,4 +39,7 @@ test('text selection inside the modal is not canceled',()=>{const f=fixture(),s=
 test('report handoff acquires before releasing removed sheet ownership',()=>{const f=fixture(),s=f.sheet(),report=f.sheet();f.api.acquire(s);s.isConnected=false;report.pdf=true;f.mutate();assert.equal(f.api.isLocked(),true);assert.equal(f.restores.length,0);report.isConnected=false;f.mutate();assert.equal(f.api.isLocked(),false);assert.equal(f.window.scrollY,480);});
 test('unexpected DOM removal cannot leave a stale global lock',()=>{const f=fixture(),s=f.sheet();f.api.acquire(s);s.isConnected=false;f.mutate();assert.equal(f.api.isLocked(),false);assert.equal(f.bar.inert,false);});
 test('preexisting inert state is retained and a later modal starts from its new position',()=>{const f=fixture(),a=f.sheet();f.bar.inert=true;f.api.acquire(a);a.isConnected=false;f.api.release(a);assert.equal(f.bar.inert,true);f.window.scrollY=91;const b=f.sheet();f.api.acquire(b);assert.equal(f.api.position().y,91);b.isConnected=false;f.api.release(b);assert.equal(f.window.scrollY,91);});
+test('modal chrome animation receives one hide and one return for a replacement chain',()=>{const f=fixture(true),a=f.sheet(),b=f.sheet();f.api.acquire(a);f.api.acquire(b);a.isConnected=false;f.api.release(a);assert.equal(f.barCalls.length,1);assert.deepEqual(f.barCalls[0],{visible:false,modal:true,overlay:'true',inertBefore:false});b.isConnected=false;f.api.release(b);assert.equal(f.barCalls.length,2);assert.deepEqual(f.barCalls[1],{visible:true,modal:true,overlay:undefined,inertBefore:true});});
+test('final release does not prematurely reactivate the returning tab bar',()=>{const f=fixture(true),s=f.sheet();f.api.acquire(s);s.isConnected=false;f.api.release(s);assert.equal(f.api.isLocked(),false);assert.equal(f.bar.inert,true);assert.equal(f.window.scrollY,480);});
+test('reopening during the bar return reasserts its modal blocker',()=>{const f=fixture(true),a=f.sheet();f.api.acquire(a);a.isConnected=false;f.api.release(a);const b=f.sheet();f.api.acquire(b);assert.deepEqual(f.barCalls.map(c=>c.visible),[false,true,false]);assert.equal(f.bar.inert,true);assert.equal(f.root.dataset.overlayOpen,'true');});
 console.log(`${passed} overlay scroll checks passed.`);
