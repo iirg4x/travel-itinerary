@@ -6,6 +6,7 @@ import { AppMotion } from './motion.js';
 import { View } from './router.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
+import { timelineProgress } from './timeline-progress.js';
 import { mountTripEditing, refreshTripEditor } from './trip-editor.js';
 import { cIcon, companionDayIndex, tripHeading, tripDaySelector, centerTripDay, companionURL, companionVisits, tripPath } from './trip-presenters.js';
 import { esc, svg, toast, uid } from './ui-primitives.js';
@@ -99,12 +100,13 @@ class CompanionTripView extends View {
   }
   const rails=[...this.el.querySelectorAll('.itinerary-area')].map(area=>{
    const rect=area.getBoundingClientRect(),rows=[...area.querySelectorAll('.companion-stop')];
-   const markers=rows.map(row=>{const position=row.getBoundingClientRect(),dot=row.querySelector('.rail-dot');return {dot,y:position.top-rect.top+(dot?dot.offsetTop+dot.offsetHeight/2:0),x:dot?rect.left+7.5-position.left-dot.offsetLeft-dot.offsetWidth/2:0};});
+   const markers=rows.map(row=>{const position=row.getBoundingClientRect(),dot=row.querySelector('.rail-dot');return {dot,visited:row.classList.contains('visited'),y:position.top-rect.top+(dot?dot.offsetTop+dot.offsetHeight/2:0),x:dot?rect.left+7.5-position.left-dot.offsetLeft-dot.offsetWidth/2:0};});
    const points=markers.map(marker=>marker.y),start=points.length?Math.min(...points):0,end=points.length?Math.max(...points):0;
-   return {area,start,length:end-start,markers};
+   return {area,start,length:end-start,markers,progress:timelineProgress(markers,area.nextElementSibling?20:0)};
   });
-  rails.forEach(({area,start,length,markers})=>{
+  rails.forEach(({area,start,length,markers,progress})=>{
    area.style.setProperty('--rail-start',start+'px');area.style.setProperty('--rail-length',length+'px');area.style.setProperty('--rail-visible',markers.length?'1':'0');
+   area.style.setProperty('--rail-progress',progress.map(({start,length,fade})=>'linear-gradient(to bottom,var(--rail-accent),'+(fade?'transparent':'var(--rail-accent)')+') 0 '+start+'px / 1px '+length+'px no-repeat').join(',')||'none');
    // Subarea indentation moves the text horizontally; markers stay on the rail.
    markers.forEach(({dot,x})=>{if(dot)dot.style.transform=Math.abs(x)>.01?'translateX('+x+'px)':'';});
   });
