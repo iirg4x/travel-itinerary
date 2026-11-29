@@ -12,8 +12,6 @@
     const date = new Date(value + 'T12:00:00Z');
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
   };
-  const month = value => isDate(value) ? value.slice(0, 7) : '';
-  const isMonth = value => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
   function fractionDigits(code) {
     code = currency(code);
     if (!digitsCache.has(code)) {
@@ -69,27 +67,49 @@
     const value = convertedMinor(record, homeCurrency, convert);
     return value === null ? null : fromMinor(value, homeCurrency);
   }
-  function periods(trip, records) {
-    const values = new Set();
-    const start = month(trip && trip.startDate), end = month(trip && trip.endDate);
-    if (start && end && start <= end) {
-      let year = Number(start.slice(0, 4)), mon = Number(start.slice(5));
-      const last = Number(end.slice(0, 4)) * 12 + Number(end.slice(5));
-      for (; year * 12 + mon <= last; mon++) {
-        if (mon > 12) { mon = 1; year++; }
-        if (year * 12 + mon > last) break;
-        values.add(String(year).padStart(4, '0') + '-' + String(mon).padStart(2, '0'));
-      }
-    } else { if (start) values.add(start); if (end) values.add(end); }
-    ownRecords(records).forEach(record => { const value = month(record.date); if (value) values.add(value); });
-    const names = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-    return [{ value:'all', label:'Whole trip' }, ...[...values].sort().reverse().map(value => ({ value, label:names[Number(value.slice(5)) - 1] + ' ' + value.slice(0, 4) }))];
+  // Periods come from the itinerary, never expense months. Explicit day dates
+  // win; implicit dates use calendar-day arithmetic rather than UTC conversion
+  // of the device's local midnight. Repeated dates retain separate day identity.
+  function periods(trip) {
+    const days = Array.isArray(trip && trip.days) ? trip.days : [];
+    const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const start = isDate(trip && trip.startDate) ? new Date(trip.startDate + 'T12:00:00Z') : null;
+    const choices = days.flatMap((day, index) => {
+      let date = isDate(day && day.date) ? day.date : '';
+      if (!date && start) { const implicit = new Date(start); implicit.setUTCDate(implicit.getUTCDate() + index); date = implicit.toISOString().slice(0,10); }
+      if (!date) return [];
+      const dateLabel = Number(date.slice(8)) + ' ' + names[Number(date.slice(5,7)) - 1] + ' ' + date.slice(0,4);
+      return [{ value:'day:' + index + ':' + date, label:'Day ' + (index + 1) + ' · ' + dateLabel, shortLabel:'Day ' + (index + 1), date, dateLabel, dayIndex:index }];
+    });
+    return [...choices, { value:'all', label:'Whole trip', shortLabel:'Whole trip' }];
+  }
+  function localDate(now, zone) {
+    if (!(now instanceof Date) || !Number.isFinite(now.getTime())) return '';
+    if (zone) try {
+      const parts = new Intl.DateTimeFormat('en-CA-u-ca-gregory-nu-latn', {timeZone:zone, year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(now);
+      const get = type => parts.find(part => part.type === type).value;
+      return get('year') + '-' + get('month') + '-' + get('day');
+    } catch (_) { /* Unknown source zone falls back to the device's local date. */ }
+    return String(now.getFullYear()).padStart(4,'0') + '-' + String(now.getMonth() + 1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+  }
+  function defaultPeriod(trip, selectedDay, now = new Date()) {
+    const choices = periods(trip);
+    const selected = Number.isInteger(selectedDay) && choices.find(choice => choice.dayIndex === selectedDay);
+    if (selected) return selected.value;
+    const current = choices.find(choice => choice.date && choice.date === localDate(now, trip.days[choice.dayIndex]?.timeZone || trip.timeZone));
+    return (current || choices[0]).value;
+  }
+  function adjacentPeriod(trip, period, offset) {
+    const choices = periods(trip).filter(choice => choice.value !== 'all');
+    const index = choices.findIndex(choice => choice.value === period);
+    return index >= 0 && (offset === -1 || offset === 1) ? choices[index + offset]?.value || null : null;
   }
   function inPeriod(records, period = 'all') {
     const source = ownRecords(records);
     if (period === 'all') return source;
-    if (!isMonth(period)) return [];
-    return source.filter(record => month(record.date) === period);
+    const match = typeof period === 'string' && /^day:(\d+):(\d{4}-\d{2}-\d{2})$/.exec(period);
+    if (!match || !Number.isSafeInteger(Number(match[1])) || !isDate(match[2])) return [];
+    return source.filter(record => record.date === match[2]);
   }
   const percentage = (amount, total) => {
     if (amount === total) return '100%';
@@ -175,7 +195,7 @@
     });
     return [...groups].map(([date, records]) => ({ date, records }));
   }
-  const model = Object.freeze({ periods, inPeriod, summarize, convertedAmount, fractionDigits, category, filter, chronological, groupByDay });
+  const model = Object.freeze({ periods, defaultPeriod, adjacentPeriod, inPeriod, summarize, convertedAmount, fractionDigits, category, filter, chronological, groupByDay });
   scope.SpendingModel = model;
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

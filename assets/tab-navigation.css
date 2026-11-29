@@ -1,17 +1,16 @@
 /* Clip translated views at the root without changing vertical scroll or zoom. */
 html {overflow-x:clip;}
 /* The bar owns horizontal navigation; content and map keep their own gestures. */
-.tabbar {grid-template-columns:repeat(4,minmax(0,1fr));touch-action:pan-y pinch-zoom;}
+.tabbar {grid-template-columns:repeat(5,minmax(0,1fr));width:min(420px,calc(100% - var(--app-safe-left) - var(--app-safe-right) - 16px));padding:6px 4px;touch-action:pan-y pinch-zoom;}
 .tabbar .tab,.tabbar .tab-selection {touch-action:pan-y pinch-zoom;}
 .tabbar .tab.active .tab-selection {background:transparent;outline:0;}
 .tabbar .tab.active {color:var(--accent-dark);}
 .tabbar .tab:focus-visible {outline:2px solid var(--accent-dark);outline-offset:-3px;}
 .tab-motion-stage {position:fixed;inset:0;z-index:40;overflow:hidden;pointer-events:none;contain:strict;}
-body:has(.sheet-with-tabs) #tabbar {z-index:92;}
-.sheet-with-tabs .sheet-scroll {padding-bottom:var(--tabbar-clearance);scroll-padding-bottom:var(--tabbar-clearance);}
-html[data-keyboard-open="true"] .sheet-with-tabs .sheet-scroll {padding-bottom:calc(var(--sheet-pad-bottom,16px) + var(--sheet-accessory-clearance,44px));}
 html[data-keyboard-open="true"] #tabbar {visibility:hidden;pointer-events:none;}
 @media(min-width:760px){.map-route.companion-view .map-panel {top:calc(var(--screen-top) + 12px);}}
 @media(forced-colors:active){.tabbar .tab.active {color:Highlight;}.tabbar .tab.active .tab-selection {background:transparent;outline:0;}}
 
 .tabbar .tab::before,.tabbar .tab::after {animation:none;}
+
+.tabbar .tab-selection {padding-inline:2px;}

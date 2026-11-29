@@ -1,10 +1,12 @@
 'use strict';
 
 /* Expense editing uses the existing record format, validation and save lifecycle. */
-App.prototype.openExpenseSheet = function(trip, onDone, existing) {
+App.prototype.openExpenseSheet = function(trip, onDone, existing, options = {}) {
   const editing = !!existing;
   const initialCurrency = editing ? existing.cur : trip.baseCurrency;
-  const date = editing && existing.date ? existing.date : this.defaultExpenseDate(trip);
+  const suggested=options.date,parsedSuggestion=new Date(String(suggested)+'T12:00:00');
+  const validSuggestion=/^\d{4}-\d{2}-\d{2}$/.test(suggested||'')&&Number.isFinite(parsedSuggestion.getTime())&&isoLocal(parsedSuggestion)===suggested;
+  const date = editing && existing.date ? existing.date : !editing&&validSuggestion ? suggested : this.defaultExpenseDate(trip);
   const category = editing ? existing.cat || 'other' : 'other';
   const categoryOptions = (!CATS[category] ? `<option value="${esc(category)}">${esc(category)}</option>` : '') + Object.entries(CATS).map(([key, value]) => `<option value="${esc(key)}"${key === category ? ' selected' : ''}>${esc(value.label)}</option>`).join('');
   const originalAmount = editing ? String(existing.amt) : '';

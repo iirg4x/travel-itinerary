@@ -48,7 +48,7 @@ class CompanionTripView extends View {
   const selector=days.map((day,i)=>{
    const date=t.dayDate(i);return '<button class="day-choice'+(i===this.idx?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+'" aria-current="'+(i===this.idx?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong><small>'+date.toLocaleDateString('en',{month:'short'})+'</small></button>';
   }).join('');
-  return '<header class="trip-header"><button class="trip-switch" id="tripSwitch" aria-label="Switch trip"><strong>'+esc(t.name)+cIcon('down')+'</strong><span>'+esc(companionRange(t))+'</span></button><button class="essentials-btn" id="essentialsBtn">'+cIcon('document')+'Essentials</button></header>'+
+  return '<header class="trip-header"><button class="trip-switch" id="tripSwitch" aria-label="Switch trip"><strong>'+esc(t.name)+cIcon('down')+'</strong><span>'+esc(companionRange(t))+'</span></button></header>'+
    (days.length?'<div class="day-selector" aria-label="Choose day">'+selector+'</div><div class="day-caption"><div><h2>'+esc(t.dayDate(this.idx).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+'</h2><span>Day '+(this.idx+1)+' of '+days.length+'</span></div><div class="day-view-controls"><a class="day-map-link" href="#'+esc(tripPath(t.id,'map/'+(this.idx+1)))+'">'+svg('map')+'<span>Map</span></a></div></div>':'')+
    '<div class="companion-timeline itinerary-groups">'+groups.map((group,gi)=>{
     const areaTitle=ItineraryModel.heading(group.area,group.entries);
@@ -141,7 +141,6 @@ class CompanionTripView extends View {
   if(typeof ResizeObserver==='function'){this._railObserver=new ResizeObserver(()=>this.layoutTimeline());this.el.querySelectorAll('.itinerary-area').forEach(area=>this._railObserver.observe(area));}
   else{this._railResize=()=>this.layoutTimeline();window.addEventListener('resize',this._railResize);}
   this.el.querySelector('#tripSwitch').onclick=()=>this.app.openTripSwitcher();
-  this.el.querySelector('#essentialsBtn').onclick=()=>this.app.openEssentials(this.trip,this.idx);
   this.el.querySelector('#dayTools').onclick=()=>this.app.openDayInformation(this.trip,this.idx);
   this.el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>this.app.router.go(tripPath(this.trip.id,'day/'+(+b.dataset.day+1)),{resetScroll:true}));
   this.el.querySelectorAll('[data-details]').forEach(b=>b.onclick=()=>this.app.openStopDetails(this.trip,this.idx,+b.dataset.details));
@@ -197,7 +196,8 @@ App.prototype._routes=function(){
  .add('/trip/:id/map',p=>new MapView(this,p),1).add('/trip/:id/map/:n',p=>new MapView(this,p),1)
  .add('/trip/:id/currency',p=>new CompactConverterView(this,p),1)
  .add('/trip/:id/spend',p=>new CompanionSpendingView(this,p),1)
- .add('/trip/:id/prep',p=>new PrepView(this,p),2);
+ .add('/trip/:id/essentials',p=>new CompanionEssentialsView(this,p),1)
+ .add('/trip/:id/prep',p=>new CompanionEssentialsView(this,{...p,section:'prep'}),1);
 };
 const originalChrome=App.prototype.applyChrome;
 App.prototype.applyChrome=function(view){
@@ -219,7 +219,8 @@ App.prototype.tabItems=function(id){
   {key:'trip',icon:'list',label:'Trip',path:tripPath(id,'day/'+(day+1))},
   {key:'map',icon:'map',label:'Map',path:tripPath(id,count?'map/'+(day+1):'map')},
   {key:'spend',icon:'wallet',label:'Spending',path:tripPath(id,'spend')},
-  {key:'convert',icon:'exchange',label:'Converter',path:tripPath(id,'currency')}
+  {key:'convert',icon:'exchange',label:'Converter',path:tripPath(id,'currency')},
+  {key:'essentials',icon:'document',label:'Essentials',path:tripPath(id,'essentials')}
  ];
 };
 App.prototype._tabs=function(id,active){
@@ -248,20 +249,8 @@ App.prototype.openTripSwitcher=function(){
  ui.$('#switchRestore').onclick=()=>{ui.close();this.openRestore();};
  ui.$('#switchTheme').onclick=()=>this.toggleTheme();
 };
-App.prototype.openEssentials=function(t,day){
- const safeLink=(url,label)=>{url=companionURL(url);return url?'<a class="essential-link" href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(label)+' '+cIcon('arrow')+'</a>':'';};
- const hotels=(t.hotels||[]).map(x=>'<div class="essential-item"><strong>'+esc(x.name)+'</strong><p>'+esc([x.nights,x.loc].filter(Boolean).join(' · '))+'</p>'+safeLink(x.url,'Booking details')+'</div>').join('');
- const bookings=(t.bookings||[]).map(x=>safeLink(x.url,x.label||'Booking')).join('');
- const ui=this.sheet('<div class="sheet-title-row"><h3>Essentials</h3><button class="icon-btn" id="closeEssentials" aria-label="Close">'+cIcon('close')+'</button></div>'+
-  (hotels?'<h4>Where you’re staying</h4>'+hotels:'')+(bookings?'<h4>Bookings</h4>'+bookings:'')+
-  (typeof t.notes==='string'?'<p>'+esc(t.notes)+'</p>':'')+
-  (!hotels&&!bookings&&!t.notes?'<p class="muted">No trip-wide bookings or accommodation were included in this itinerary.</p>':'')+
-  '<div class="menu-list essential-tools"><button id="essentialDay">'+cIcon('list')+'Day information & checklist</button><button id="essentialPrep">'+cIcon('document')+'Pre-departure checklist</button><button id="essentialTools">'+cIcon('dots')+'Trip tools</button><button id="essentialTheme">'+svg('moon')+'Switch appearance</button></div>');
- ui.$('#closeEssentials').onclick=ui.close;
- ui.$('#essentialDay').onclick=()=>{ui.close();this.openDayInformation(t,day);};
- ui.$('#essentialPrep').onclick=()=>{ui.close();this.router.go(tripPath(t.id,'prep'));};
- ui.$('#essentialTools').onclick=()=>{ui.close();this.openCompanionTools(t,day);};
- ui.$('#essentialTheme').onclick=()=>this.toggleTheme();
+App.prototype.openEssentials=function(t){
+ if(t?.id)this.router.go(tripPath(t.id,'essentials'));
 };
 App.prototype.openDayInformation=function(t,i){
  const d=t.days[i]||{},checks=Array.isArray(d.checklist)?d.checklist:[],saved=Storage.getJSON('chk_'+t.id+'_'+i,[]);
@@ -275,6 +264,7 @@ App.prototype.openDayInformation=function(t,i){
  ui.sheet.querySelectorAll('[data-check]').forEach(c=>c.onchange=()=>{const values=[...ui.sheet.querySelectorAll('[data-check]:checked')].map(x=>+x.dataset.check);try{Storage.setJSON('chk_'+t.id+'_'+i,values);}catch(e){c.checked=!c.checked;toast(e.message);}});
  ui.$('#editDayJSON').onclick=()=>{ui.close();this.openDayJsonEditor(t,i,()=>this.router.resolve({instant:true,keepScroll:true}));};
  ui.$('#editDayPlan').onclick=()=>{ui.close();this.router.go(tripPath(t.id,'day/'+(i+1)+'/edit'));};
+ return ui;
 };
 App.prototype.openStopDetails=function(t,i,j){
  const s=t.days[i].timeline[j],p=s.stopInfo||{};

@@ -29,6 +29,7 @@ const AppMotion = (() => {
     const transform=getComputedStyle(node).transform;
     if(transform!=='none')clone.style.transform=transform;
    }
+   if(reveals.has(node))clone.style.height=getComputedStyle(node).height;
    if(node.id==='editItineraryDay')clone.style.color=getComputedStyle(node).color;
    if(node.tagName.toLowerCase()==='svg'&&['spendBack','spendPrevious'].includes(node.parentElement?.id))clone.style.transform=getComputedStyle(node).transform;
    clone.removeAttribute('id');

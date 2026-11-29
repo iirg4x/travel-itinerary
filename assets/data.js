@@ -397,7 +397,6 @@ App.prototype.sheet = function (innerHTML) {
 
   const back = h('<div class="sheet-backdrop"></div>');
   const sheet = h('<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="sheet-scroll"><div class="sheet-grip"></div>' + innerHTML + '</div></div>');
-  if(app.router?.current?.tab==='spend'){sheet.classList.add('sheet-with-tabs');sheet.setAttribute('aria-modal','false');}
   const heading = sheet.querySelector('h1,h2,h3');
   if (heading) { heading.id = heading.id || 'sheet-title-' + uid(); sheet.setAttribute('aria-labelledby', heading.id); }
   else sheet.setAttribute('aria-label', 'Trip details');
@@ -418,8 +417,7 @@ App.prototype.sheet = function (innerHTML) {
   const focus = selector => {
     if (!isCurrent()) return false;
     const target = typeof selector === 'string' ? sheet.querySelector(selector) : (selector || sheet);
-    const tabTarget=sheet.classList.contains('sheet-with-tabs')&&document.documentElement.dataset.keyboardOpen!=='true'&&target?.matches?.('#tabbar .tab');
-    if (!target || (!sheet.contains(target)&&!tabTarget) || typeof target.focus !== 'function') return false;
+    if (!target || !sheet.contains(target) || typeof target.focus !== 'function') return false;
     if(waiting){queuedFocus=target;return true;}
     target.focus({ preventScroll: true });
     return true;
@@ -448,6 +446,7 @@ App.prototype.sheet = function (innerHTML) {
     cancelMotion();
     removeListeners();
     back.remove(); sheet.remove();
+    if(typeof OverlayScroll!=='undefined')OverlayScroll.release(sheet);
     const predecessors=retained;retained=[];
     predecessors.forEach(item=>item.close({immediate:true,restoreFocus:false,keepScrollLock:true}));
     if (app._activeSheet === ui) {
@@ -532,13 +531,8 @@ App.prototype.sheet = function (innerHTML) {
     if (!isCurrent()) return;
     if (event.key === 'Escape') { event.preventDefault(); requestClose(); }
     if (event.key === 'Tab') {
-      const focusable = [...sheet.querySelectorAll('button:not([disabled]),a[href],input:not([hidden]),textarea,select,summary,[tabindex="0"]'),...(sheet.classList.contains('sheet-with-tabs')&&document.documentElement.dataset.keyboardOpen!=='true'?[...document.querySelectorAll('#tabbar .tab')]:[])].filter(el => !el.hidden && el.getClientRects().length);
+      const focusable = [...sheet.querySelectorAll('button:not([disabled]),a[href],input:not([hidden]),textarea,select,summary,[tabindex="0"]')].filter(el => !el.hidden && el.getClientRects().length);
       if (!focusable.length) { event.preventDefault(); focus(); return; }
-      if(sheet.classList.contains('sheet-with-tabs')){
-        const index=focusable.indexOf(document.activeElement),step=event.shiftKey?-1:1;
-        const next=index<0?(event.shiftKey?focusable.length-1:0):(index+step+focusable.length)%focusable.length;
-        event.preventDefault();focus(focusable[next]);return;
-      }
       const first = focusable[0], last = focusable[focusable.length - 1];
       if (event.shiftKey && (document.activeElement === first || document.activeElement === sheet)) { event.preventDefault(); focus(last); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); focus(first); }
@@ -552,6 +546,7 @@ App.prototype.sheet = function (innerHTML) {
   document.addEventListener('keydown', keydown);
   window.addEventListener('popstate', pop);
   sheet.style.visibility='hidden';sheet.inert=true;document.body.append(sheet);
+  if(typeof OverlayScroll!=='undefined')OverlayScroll.acquire(sheet);
   // A replacement keeps exactly one backdrop throughout its slide.
   if(retained.length)sheet.before(back);
   document.body.classList.add('no-scroll');

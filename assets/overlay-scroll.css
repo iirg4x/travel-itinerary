@@ -1,0 +1,10 @@
+/* The opaque sheet stays anchored to the layout viewport while its interior
+   uses the visible viewport above the keyboard. Never translate the shell. */
+html[data-overlay-open="true"] {overscroll-behavior:none;}
+html[data-overlay-open="true"] #tabbar {visibility:hidden;pointer-events:none;}
+.sheet-backdrop {touch-action:pinch-zoom;overscroll-behavior:none;}
+.sheet-scroll,.pdf-scroll {overscroll-behavior:contain;}
+@media print {
+ html[data-overlay-open="true"] {overflow:visible!important;}
+ html[data-overlay-open="true"] body {position:static!important;overflow:visible!important;width:auto!important;}
+}
