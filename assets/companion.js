@@ -82,7 +82,6 @@ class CompanionTripView extends View {
  /* Mutation refresh has no entrance animation. Keyed row elements survive a
     regroup/reorder so the editor can apply one transform-only FLIP sequence. */
  refresh({preserveScroll=true}={}){
-  this._dayReveal?.finish();
   const y=window.scrollY,stripX=this.el.querySelector('.day-selector')?.scrollLeft||0;
   const active=document.activeElement,focusId=active&&active.id;
   const focusVisit=active&&active.getAttribute('data-visit');
@@ -134,14 +133,7 @@ class CompanionTripView extends View {
   });
   this._railFrame=this._editorMotionDriver||this._editorMotion?.some(motion=>motion.playState==='running'||motion.pending)?requestAnimationFrame(()=>this.layoutTimeline()):0;
  }
- unmount(){this._disposeTripSwipe?.();this._disposeDayAnchor?.();this._dayReveal?.finish();this._editorMotionDriver=null;this._editorMotion?.forEach(motion=>motion.cancel());this._railObserver?.disconnect();if(this._railFrame)cancelAnimationFrame(this._railFrame);if(this._railResize)window.removeEventListener('resize',this._railResize);}
-
- revealDay(){
-  const timeline=this.el.querySelector('.companion-timeline:not(:empty),.companion-empty-day');
-  this._dayReveal=AppMotion.curtain(timeline,
-   '.itinerary-area-title,.itinerary-subarea-title,.itinerary-leg,.companion-stop');
-  return this._dayReveal?.done;
- }
+ unmount(){this._disposeTripSwipe?.();this._disposeDayAnchor?.();this._editorMotionDriver=null;this._editorMotion?.forEach(motion=>motion.cancel());this._railObserver?.disconnect();if(this._railFrame)cancelAnimationFrame(this._railFrame);if(this._railResize)window.removeEventListener('resize',this._railResize);}
 
  mount(){
   if(!this.trip)return;
@@ -156,14 +148,14 @@ class CompanionTripView extends View {
   if(this.params.section==='prep')queueMicrotask(()=>{if(this.app.router.current===this)openTripPreparation(this.app,this.trip);});
   const dayTools=this.el.querySelector('#dayTools');if(dayTools)dayTools.onclick=()=>this.app.openDayInformation(this.trip,this.idx);
   const selectDay=index=>{
-   if(index===this.idx){centerTripDay(this.el,{smooth:!AppMotion.reduced()});return;}
+   if(index===this.idx&&this.dayTarget==null){centerTripDay(this.el,{smooth:!AppMotion.reduced()});return;}
    if(index>=0&&index<this.trip.days.length)this.app.router.go(tripPath(this.trip.id,'day/'+(index+1)),{resetScroll:true,dayPicker:true});
   };
   this.el.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>selectDay(Number(button.dataset.day)));
   this._disposeTripSwipe?.();
   this._disposeTripSwipe=attachTripDaySwipe(this.el,{
    canStart:()=>this.el.isConnected&&!this.app._activeSheet&&!this.app._closingSheet,
-   step:direction=>selectDay(this.idx+direction)
+   step:direction=>selectDay((this.dayTarget??this.idx)+direction)
   });
   this.el.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>AppData.write(()=>{
    try{

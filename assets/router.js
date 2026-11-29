@@ -108,8 +108,8 @@ class Router {
   _render(view, dir, opts){
     const prevY=typeof OverlayScroll!=='undefined'?OverlayScroll.position().y:window.scrollY,path=location.hash.slice(1);
     const tabDirection=direction(this.current,view);
-    const dayCurtain=!opts?.instant&&this.current?.tab==='trip'&&view.tab==='trip'&&this.current.trip?.id===view.trip?.id
-      &&this.current.idx!==view.idx&&view.revealDay;
+    const tripDay=!opts?.instant&&this.current?.tab==='trip'&&view.tab==='trip'&&this.current.trip?.id===view.trip?.id
+      &&this.current.idx!==view.idx;
     const focusDay=opts?.resetScroll&&document.activeElement?.dataset?.day;
     const key=view.companion&&view.tab==='trip'&&view.trip
       ? 'trip:'+view.trip.id+':day:'+view.idx:path;
@@ -117,16 +117,18 @@ class Router {
     const target=opts?.resetScroll?0:opts?.keepScroll?prevY:(this._scrollPositions.get(key)||0);
     const outlet=document.getElementById('outlet');
     const revision=this._navigationRevision=(this._navigationRevision||0)+1;
-    const mapDay=opts?.mapDay&&!opts?.instant&&this.current?.tab==='map'&&view.tab==='map'&&this.current.trip?.id===view.trip?.id;
+    const mapDay=opts?.mapDay&&!opts?.instant&&this.current?.tab==='map'&&view.tab==='map'&&this.current.trip?.id===view.trip?.id&&this.current.focus!==view.focus;
     const dayPaint=new Map(),oldView=this.current?.el;
-    if(dayCurtain||mapDay){
+    if(tripDay||mapDay){
       const strip=oldView?.querySelector('.day-selector');
       view.dayStripStart=strip?.scrollLeft;
       if(!AppMotion.reduced())strip?.querySelectorAll('.selected,[data-day-painting],[data-day="'+(mapDay?view.focus:view.idx)+'"]').forEach(tile=>{
         const {backgroundColor,color}=getComputedStyle(tile);dayPaint.set(tile.dataset.day,{backgroundColor,color});
       });
     }
-    this._selectionFeedback(view,path,!!(dayCurtain||mapDay));
+    if(tripDay||mapDay)this.current.dayTarget=mapDay?view.focus:view.idx;
+    else AppMotion.cancelDayScale?.(outlet);
+    this._selectionFeedback(view,path,!!(tripDay||mapDay));
     const commit=()=>{
       if(revision!==this._navigationRevision)return;
       if(this.current?.unmount)try{this.current.unmount();}catch(e){}
@@ -148,18 +150,11 @@ class Router {
     const change=()=>{
       if(revision!==this._navigationRevision)return;
       if(this._renderPath===path&&AppMotion.isFading(outlet)&&!opts?.instant)return AppMotion.whenFadeEnds(outlet);
-      if(dayCurtain){
+      if(tripDay||mapDay){
         TabMotion.finish();
-        let curtain;
-        const oldTimeline=oldView?.querySelector('.companion-timeline:not(:empty),.companion-empty-day');
-        const top=oldTimeline?.getBoundingClientRect().top??window.innerHeight;
-        const paint=AppMotion.fadeDay(outlet,oldView,top,()=>{commit();curtain=view.revealDay();});
-        return Promise.all([paint,curtain]);
-      }
-      if(mapDay){
-        TabMotion.finish();
-        const top=oldView?.querySelector('.map-stage')?.getBoundingClientRect().top??window.innerHeight;
-        return AppMotion.fadeDay(outlet,oldView,top,commit);
+        AppMotion.cancelFade(outlet);
+        const region=mapDay?'.map-stage':'.companion-timeline:not(:empty),.companion-empty-day';
+        return AppMotion.scaleDay(outlet,oldView?.querySelector(region),commit,()=>view.el?.querySelector(region));
       }
       if(opts?.tabGesture&&typeof TabMotion!=='undefined')return TabMotion.commit(opts.tabGesture,outlet,commit);
       if(this.current&&!opts?.instant&&(tabDirection||opts?.tabReselect)&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,tabDirection||-1);

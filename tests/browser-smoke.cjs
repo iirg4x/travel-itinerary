@@ -155,78 +155,64 @@ async function run(engine, base) {
       const strip=document.querySelector('#outlet .day-selector');
       const tile=strip?.querySelector('.day-choice.selected');
       if(!tile)return false;
+      const route=location.hash.match(/\/(?:day|map)\/(\d+)$/);
+      if(route&&Number(tile.dataset.day)!==Number(route[1])-1)return false;
       const a=strip.getBoundingClientRect(),b=tile.getBoundingClientRect();
       return Math.abs((a.left+a.width/2)-(b.left+b.width/2))<=1.2;
     });
     await selectedDayIsCentered();
-    // Day taps reveal the timeline, not the surrounding Trip chrome. Sample
-    // all animations in the click task so the assertion cannot miss a frame.
-    const sampleDay = day => page.evaluate(day => {
-      const choice = document.querySelector('[data-day="' + day + '"]');
+    // Sample the two scale phases and confirm the timeline never changes opacity.
+    const sampleDay=day=>page.evaluate(async day=>{
+      const outlet=document.querySelector('#outlet');
+      const choice=outlet.querySelector('[data-day="'+day+'"]');
       choice.focus();
-      const header = document.querySelector('.trip-header').getBoundingClientRect();
+      const before=outlet.querySelector('.trip-header').getBoundingClientRect();
+      const oldTimeline=outlet.querySelector('.companion-timeline');
       choice.click();
-      const viewport = document.querySelector('#outlet');
-      const timeline = viewport.querySelector('.companion-timeline');
-      const clip = timeline.getAnimations()[0];
-      const rows = Array.from(timeline.querySelectorAll('.companion-stop'));
-      const motions = rows.flatMap(row => row.getAnimations());
-      const delays = motions.map(motion => motion.effect.getTiming().delay);
-      let intermediate = null;
-      if (clip && motions.length > 1) {
-        const t = (delays[0] + delays[1]) / 2;
-        for (const motion of [clip, ...motions]) {
-          motion.pause();
-          motion.currentTime = t;
-        }
-        intermediate = rows.slice(0, 2).map(row => {
-          const style = getComputedStyle(row);
-          return { opacity: Number(style.opacity), scale: Number(style.scale) };
-        });
-        for (const motion of [clip, ...motions]) motion.play();
+      const out=oldTimeline.getAnimations()[0];
+      const sample=animation=>{
+        if(!animation)return null;
+        const frames=animation.effect.getKeyframes();
+        animation.pause();animation.currentTime=animation.effect.getTiming().duration/2;
+        const target=animation.effect.target,style=getComputedStyle(target);
+        animation.play();
+        return {scale:Number(style.scale),opacity:Number(style.opacity),from:frames[0].scale,to:frames.at(-1).scale,
+          scaleOnly:frames.every(frame=>!('opacity' in frame)&&!('clipPath' in frame))};
+      };
+      const exit=sample(out);
+      if(out){out.finish();await out.finished.catch(()=>{});await Promise.resolve();await Promise.resolve();}
+      const entrance=sample(outlet.querySelector('.companion-timeline').getAnimations()[0]);
+      const date=outlet.querySelector('.day-choice.selected').getAnimations()[0];
+      let colorFades=false;
+      if(date){
+        const colors=date.effect.getKeyframes();
+        date.pause();date.currentTime=date.effect.getTiming().duration/2;
+        const mid=getComputedStyle(date.effect.target).backgroundColor;
+        colorFades=mid!==colors[0].backgroundColor&&mid!==colors[1].backgroundColor;
+        date.play();
       }
-      const nextHeader = viewport.querySelector('.trip-header').getBoundingClientRect();
-      const tile=viewport.querySelector('.day-choice.selected'),colorMotion=tile.getAnimations()[0];
-      let colorFades=false,outgoingVisible=false;
-      if(colorMotion){
-        const colors=colorMotion.effect.getKeyframes(),d=colorMotion.effect.getTiming().duration;
-        colorMotion.pause();colorMotion.currentTime=d/2;
-        const mid=getComputedStyle(tile).backgroundColor;
-        colorFades=colors[0].backgroundColor!==colors[1].backgroundColor&&mid!==colors[0].backgroundColor&&mid!==colors[1].backgroundColor;
-        colorMotion.play();
-      }
-      const outgoing=document.querySelector('[data-day-outgoing]');
-      const fade=outgoing?.getAnimations()[0];
-      if(fade){
-        fade.pause();fade.currentTime=fade.effect.getTiming().duration/2;
-        const alpha=Number(getComputedStyle(outgoing).opacity);
-        outgoingVisible=alpha>0&&alpha<1&&outgoing.firstElementChild.style.clipPath.startsWith('inset(');
-        fade.play();
-      }
-
-      return { clip: !!clip?.effect.getKeyframes()[0].clipPath, delays, intermediate, colorFades,outgoingVisible,
-        headerMoved: nextHeader.x !== header.x || nextHeader.y !== header.y,
-        slides: viewport.getAnimations().length + document.querySelectorAll('.tab-motion-stage').length,
-        focused: document.activeElement?.dataset.day === String(day) };
-    }, day);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    const curtain = await sampleDay(0);
+      const after=outlet.querySelector('.trip-header').getBoundingClientRect();
+      return {exit,entrance,colorFades,headerMoved:before.x!==after.x||before.y!==after.y,
+        slides:outlet.getAnimations().length+document.querySelectorAll('.tab-motion-stage,.motion-snapshot').length,
+        focused:document.activeElement?.dataset.day===String(day)};
+    },day);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const scaling=await sampleDay(0);
     await page.waitForURL('**/#/trip/bellora/day/1');
-    assert.equal(curtain.clip, true);
-    assert.equal(curtain.colorFades,true,'the selected tile has a real color midpoint');
-    assert.equal(curtain.outgoingVisible,true,'previous itinerary remains visible as it fades');
-    assert.ok(curtain.delays.length >= 2 && curtain.delays[1] > curtain.delays[0]);
-    assert.ok(curtain.intermediate[0].opacity > 0 && curtain.intermediate[0].opacity < 1);
-    assert.ok(curtain.intermediate[0].scale > .975 && curtain.intermediate[0].scale < 1);
-    assert.equal(curtain.intermediate[1].opacity, 0);
-    assert.equal(curtain.headerMoved, false);
-    assert.equal(curtain.slides, 0);
-    assert.equal(curtain.focused, true);
+    for(const phase of [scaling.exit,scaling.entrance]){
+      assert.ok(phase?.scaleOnly&&phase.scale>.948&&phase.scale<1);
+      assert.equal(phase.opacity,1);
+    }
+    assert.equal(Number(scaling.exit.to),Number(scaling.entrance.from));
+    assert.equal(scaling.colorFades,true);
+    assert.equal(scaling.headerMoved,false);
+    assert.equal(scaling.slides,0);
+    assert.equal(scaling.focused,true);
     await selectedDayIsCentered();
-    assert.equal((await sampleDay(1)).clip, true, 'a second choice can interrupt the reveal');
+    assert.ok((await sampleDay(1)).entrance,'a second choice can interrupt the scale');
     await page.waitForURL('**/#/trip/bellora/day/2');
-    await page.waitForFunction(() => !document.querySelector('.companion-timeline').getAnimations({subtree:true}).length);
-    assert.equal((await sampleDay(1)).clip, false, 'tapping the selected day does not replay the reveal');
+    await page.waitForFunction(()=>!document.querySelector('.companion-timeline').getAnimations({subtree:true}).length);
+    assert.equal((await sampleDay(1)).entrance,null,'tapping the selected day does not replay the scale');
     const tabSlide = await page.evaluate(() => {
       document.querySelector('#tabbar [data-tab="convert"]').click();
       return document.querySelectorAll('.tab-motion-stage').length;
@@ -239,10 +225,9 @@ async function run(engine, base) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const reducedDay = await sampleDay(2);
     await page.waitForURL('**/#/trip/bellora/day/3');
-    assert.equal(reducedDay.clip, false);
+    assert.equal(reducedDay.exit,null);
+    assert.equal(reducedDay.entrance,null);
     assert.equal(reducedDay.colorFades,false);
-    assert.equal(reducedDay.outgoingVisible,false);
-    assert.equal(reducedDay.delays.length, 0);
 
     await selectedDayIsCentered();
     const savedViewport=page.viewportSize();
@@ -697,7 +682,7 @@ async function run(engine, base) {
       await page.locator('.online-map-canvas[data-coverage="atlas"] .atlas-land').first().waitFor();
     }
     assert.deepEqual(errors, [], engine + ' unexpected page errors');
-    console.log(engine + ': landing, saved day, day curtain, grouped map controls, four tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
+    console.log(engine + ': landing, saved day, day scale, grouped map controls, four tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
   } catch (error) {
     await screenshotError(page, engine);
     throw error;
