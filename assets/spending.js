@@ -205,7 +205,7 @@ class CompanionSpendingView extends View {
       if(options.motion==='move'&&!AppMotion.reduced())this.el.querySelectorAll('[data-expense-id]').forEach(node=>{const old=before.get(node.dataset.expenseId);if(!old)return;const next=node.getBoundingClientRect(),x=old.left-next.left,y=old.top-next.top;if((Math.abs(x)>.5||Math.abs(y)>.5)&&node.animate)this._rowMotion.push(node.animate([{transform:'translate('+x+'px,'+y+'px)'},{transform:'translate(0,0)'}],{duration:AppMotion.duration,easing:AppMotion.easing}));});
     };
     if(options.motion==='day'){
-      const pending=AppMotion.curtainDay(this.el,this.el.querySelector('.spend-day-content'),render,()=>this.el.querySelector('.spend-day-content'));
+      const pending=AppMotion.curtainDay(this.el,render,()=>this.el.querySelector('.spend-day-content'));
       this._dayMotion=pending;
       pending.finally(()=>{if(this._dayMotion===pending)this._dayMotion=null;});
       return pending;
