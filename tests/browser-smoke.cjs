@@ -53,7 +53,7 @@ async function run(engine, base) {
     serviceWorkers: webKit ? 'block' : 'allow' });
   const page = await context.newPage();
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => errors.push(error.stack||error.message));
   await context.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
   let mapTilesWorking=false;
   await context.route('https://tile.openstreetmap.org/**', route => mapTilesWorking?route.fulfill({contentType:'image/png',body:testTile}):route.abort());
@@ -151,6 +151,38 @@ async function run(engine, base) {
       await page.waitForURL('**/#/trip/bellora/' + route);
       await page.waitForFunction(tab => document.querySelector('#tabbar [aria-current="page"]')?.dataset.tab === tab, key);
     }
+    await page.locator('#tabbar [data-tab="convert"]').tap();
+    await page.waitForURL('**/#/trip/bellora/currency');
+    const amount=page.getByRole('textbox',{name:'Amount to convert'});
+    const from=page.getByLabel('From currency'),to=page.getByLabel('To currency');
+    await from.selectOption('CHF');
+    await to.selectOption('AED');
+    await page.getByRole('button',{name:'Clear',exact:true}).tap();
+    assert.equal(await amount.inputValue(),'');
+    const keypad=page.getByRole('group',{name:'Number keypad'});
+    for(const digit of ['1','2','Decimal point','5'])await keypad.getByRole('button',{name:digit,exact:true}).tap();
+    assert.equal(await amount.inputValue(),'12.5');
+    const result=page.locator('#converterResult');
+    const expected=await page.evaluate(()=>__app.fx.convert(12.5,'CHF','AED').toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}));
+    assert.equal(await result.textContent(),expected);
+    await keypad.getByRole('button',{name:'Backspace'}).tap();
+    assert.equal(await amount.inputValue(),'12.');
+    await page.getByRole('button',{name:'Swap currencies'}).tap();
+    assert.equal(await from.inputValue(),'AED');
+    assert.equal(await to.inputValue(),'CHF');
+    assert.equal(await amount.inputValue(),'12.');
+    assert.equal(await page.locator('#tabbar [data-tab="convert"]').getAttribute('aria-current'),'page');
+    const originalViewport=page.viewportSize();
+    await page.setViewportSize({width:320,height:568});
+    const keypadFrame=await keypad.boundingBox(),converterBar=await page.locator('#tabbar').boundingBox();
+    assert.ok(keypadFrame.y+keypadFrame.height<converterBar.y,'phone keypad is visible above the original tab bar');
+    const rateFrame=await page.locator('#converterRate').boundingBox();
+    assert.ok(rateFrame.y+rateFrame.height<converterBar.y,'rate provenance also remains visible');
+    const key=keypad.getByRole('button',{name:'1',exact:true});
+    assert.equal(await key.evaluate(button=>getComputedStyle(button).borderTopWidth),'0px');
+    await page.setViewportSize(originalViewport);
+    await page.evaluate(() => __app.router.go('/trip/bellora/day/3',{instant:true}));
+
     // An older itinerary with only names opens a real map. Unknown stops
     // remain unpinned until the person explicitly supplies a coordinate.
     await page.evaluate(() => __app.router.go('/trip/release-map-names/map/1',{instant:true}));

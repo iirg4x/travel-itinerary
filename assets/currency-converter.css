@@ -1,40 +1,81 @@
-/* Full first-party calculator, within the shared app scale and tab footprint. */
+/* Two quiet surfaces, with all keypad actions down by the thumb. */
 .converter-view {max-width:520px;}
-.converter-view .currency-converter {display:flex;flex-direction:column;min-width:0;min-height:calc(100dvh - var(--screen-top) - var(--tabbar-clearance));}
-.converter-controls {margin-top:auto;padding-top:12px;}
-.converter-meta {min-height:4.5em;font-size:var(--type-caption);}
+.converter-view .currency-converter {
+ display:flex;flex-direction:column;min-width:0;
+ min-height:calc(100dvh - var(--screen-top) - var(--tabbar-clearance));
+ padding-top:clamp(0px,calc((100dvh - 568px) * .21),64px);
+}
 .converter-view .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
-.converter-display {padding:12px 0 20px;text-align:center;}
-.converter-view .converter-result {display:block;margin:0;color:var(--text);font-size:var(--type-amount);font-weight:var(--weight-medium);line-height:1.25;letter-spacing:-.4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
-.converter-equation {min-height:1.4em;margin:6px 0 0;color:var(--text-muted);font-size:var(--text-small);line-height:1.4;overflow-wrap:anywhere;}
-.converter-amount-row {display:flex;align-items:center;gap:16px;min-width:0;border-bottom:1px solid var(--border);color:var(--text-muted);font-size:var(--text-small);}
-.converter-view .converter-amount {flex:1;min-width:0;width:100%;min-height:48px;margin:0;border:0;border-radius:0;padding:8px 0;background:transparent;box-shadow:none;text-align:right;color:var(--text);font:var(--weight-medium) max(var(--text-heading),16px)/1.3 var(--font-ui);font-variant-numeric:tabular-nums;}
-.converter-view .converter-amount:focus {outline:0;box-shadow:none;}
-.converter-pair {display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:12px;align-items:center;margin:16px 0;}
-.converter-pair>div {min-width:0;text-align:center;}
-.converter-label {display:block;color:var(--text-muted);font-size:var(--type-caption);line-height:1.4;}
-.converter-currency {position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;min-width:0;border-radius:6px;}
-.converter-currency-value {display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;padding:8px 4px;font-size:var(--type-control);line-height:1.3;font-weight:var(--weight-medium);pointer-events:none;}
-.converter-currency-value [data-code] {overflow-wrap:anywhere;}
-.converter-currency-value .ic {width:16px;height:16px;flex:none;}
-.converter-view .converter-currency select {position:absolute;inset:0;width:100%;min-width:0;height:100%;min-height:44px;opacity:0;margin:0;padding:0;border:0;cursor:pointer;font-size:max(var(--type-control),16px);}
+.converter-card {
+ display:grid;grid-template-columns:minmax(0,.76fr) minmax(0,1fr);
+ gap:0 10px;align-items:center;padding:12px 15px;
+ min-height:clamp(84px,13.6dvh,115px);border-radius:17px;
+ background:color-mix(in srgb,var(--bg) 92%,var(--text));
+}
+.converter-card-input {position:relative;padding-top:40px;min-height:clamp(99px,15dvh,130px);}
+.converter-card-output {background:color-mix(in srgb,var(--bg) 88%,var(--accent));}
+.converter-clear {
+ position:absolute;inset:1px 7px auto auto;min-width:52px;min-height:44px;
+ padding:3px 8px;color:var(--accent);font-size:.875rem;font-weight:650;border-radius:8px;
+}
+.converter-swap {
+ display:grid;place-items:center;width:44px;height:44px;margin:2px auto;padding:8px;
+ border:0;border-radius:50%;background:color-mix(in srgb,var(--bg) 88%,var(--accent));color:var(--accent);
+}
+.converter-swap .ic {width:23px;height:23px;transform:rotate(90deg);}
+.converter-currency {
+ position:relative;display:flex;align-items:center;min-height:44px;min-width:0;
+ border-radius:7px;text-align:left;
+}
+.converter-currency-value {display:grid;gap:3px;max-width:100%;pointer-events:none;}
+.converter-code {display:flex;align-items:center;gap:7px;min-width:0;font-size:1.45rem;font-weight:740;line-height:1.14;}
+.converter-code [data-code] {overflow-wrap:anywhere;}
+.converter-code .ic {height:15px;width:15px;flex:none;}
+[data-currency-name] {font-size:.8125rem;color:var(--text-muted);line-height:1.22;overflow-wrap:anywhere;}
+[data-currency-name]:empty {display:none;}
+.converter-view .converter-currency select {
+ position:absolute;inset:0;width:100%;min-width:0;height:100%;min-height:44px;
+ opacity:0;margin:0;padding:0;border:0;cursor:pointer;font-size:max(var(--type-control),16px);
+}
 .converter-view option {background:var(--card);color:var(--text);}
-.converter-pair>button {display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:10px;border:0;border-radius:8px;background:transparent;color:var(--accent);}
-.converter-pair>button .ic {width:22px;height:22px;}
-.converter-keypad {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
-.converter-keypad button {min-height:48px;padding:8px;border:0;border-radius:12px;background:var(--card);color:var(--text);font:var(--weight-medium) var(--text-heading)/1.3 var(--font-ui);}
-.converter-keypad button:active {background:var(--border);}
-.converter-presets {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;margin-top:8px;}
-.converter-presets button {min-height:44px;padding:8px 2px;border:0;border-radius:8px;background:transparent;color:var(--text-muted);font:var(--weight-medium) var(--text-small)/1.4 var(--font-ui);}
-.converter-presets [data-converter-key="clear"] {color:var(--error-text);}
-.converter-view .converter-rate,.converter-view .converter-error,.converter-view .converter-fetched {margin:12px 0 0;font-size:var(--type-caption);line-height:1.5;color:var(--text-muted);overflow-wrap:anywhere;text-align:center;}
-.converter-view .converter-fetched {margin-top:2px;}
-.converter-view .converter-error {color:var(--error-text);}
-.converter-error[hidden],.converter-fetched[hidden] {display:none;}
+.converter-quantity {min-width:0;container-type:inline-size;text-align:right;}
+.converter-view .converter-amount,.converter-view .converter-result {
+ display:block;width:100%;min-width:0;min-height:44px;margin:0;padding:3px 0;border:0;
+ border-radius:5px;background:transparent;box-shadow:none;text-align:right;
+ color:var(--text);font:720 clamp(1.2rem,8vw,2.7rem)/1.12 var(--font-ui);
+ font-size:clamp(1.125rem,calc((100cqi / var(--value-length,5)) * 1.54),2.75rem);
+ letter-spacing:-.028em;font-variant-numeric:tabular-nums;
+}
+.converter-view .converter-amount {caret-color:var(--accent);}
+.converter-view .converter-amount::placeholder {color:var(--text-muted);}
+.converter-view .converter-result {color:var(--accent);overflow-wrap:anywhere;align-content:center;}
+.converter-controls {margin-top:auto;padding-top:clamp(10px,2.8dvh,24px);}
+.converter-keypad {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 5px;}
+.converter-keypad button {
+ display:grid;place-items:center;min-height:clamp(44px,7.7dvh,66px);padding:5px;
+ border:0;border-radius:14px;background:transparent;color:var(--text);
+ font:500 clamp(1.45rem,3.7dvh,1.95rem)/1.1 var(--font-ui);font-variant-numeric:tabular-nums;
+}
+.converter-keypad button:active {background:color-mix(in srgb,var(--bg) 88%,var(--text));}
+.converter-keypad .ic {width:26px;height:24px;}
+.converter-meta {padding:7px 0 0;color:var(--text-muted);text-align:center;font-size:.6875rem;line-height:1.32;}
+.converter-rate,.converter-error {margin:0;overflow-wrap:anywhere;}
+.converter-error {color:var(--error-text);}
+.converter-source {display:flex;flex-wrap:wrap;justify-content:center;column-gap:8px;margin-top:2px;}
+.converter-source a {color:inherit;text-decoration:underline;}
+.converter-meta [hidden] {display:none;}
 html[data-input-modality="keyboard"] .converter-view .converter-amount:focus,
-html[data-input-modality="keyboard"] .converter-currency:has(select:focus) {outline:2px solid var(--accent);outline-offset:3px;border-radius:4px;}
-html[data-keyboard-open="true"] .converter-keypad,html[data-keyboard-open="true"] .converter-presets {display:none;}
-
-/* Native keyboard and short viewports use the document scroll, never a fixed keypad. */
-html[data-keyboard-open="true"] .converter-view .currency-converter {min-height:0;}
+html[data-input-modality="keyboard"] .converter-currency:has(select:focus) {
+ outline:2px solid var(--accent);outline-offset:3px;
+}
+html[data-keyboard-open="true"] .converter-keypad {display:none;}
+html[data-keyboard-open="true"] .converter-view .currency-converter {min-height:0;padding-top:0;}
 html[data-keyboard-open="true"] .converter-controls {margin-top:0;}
+@media(max-height:600px) {
+ .converter-card {min-height:76px;padding:8px 14px;}
+ .converter-card-input {min-height:94px;padding-top:35px;}
+ .converter-clear {inset:0 4px auto auto;}
+ .converter-swap {margin-block:0;}
+ .converter-controls {padding-top:7px;}
+ .converter-meta {padding-top:4px;}
+}

@@ -11,7 +11,7 @@ function harness({fails=false}={}){
   const connect=runInNewContext(moduleBody('map-basemap.js')+'\nconnectBasemap',{
     setTimeout,clearTimeout,queueMicrotask,
     loadAtlas:()=>fails?Promise.reject(new Error('no atlas')):Promise.resolve({land:[]}),
-    mountAtlas:(_L,_map,data)=>mounted.push(data)
+    mountAtlas:(_L,_map,data)=>{mounted.push(data);return ()=>mounted.splice(0);}
   });
   const L={tileLayer(){
     const events={};
@@ -54,6 +54,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
   assert.equal(h.last().local,true);
   assert.equal(h.last().live,false);
   h.link.dispose();
+  assert.equal(h.mounted.length,0,'atlas listeners disconnect before Leaflet removal');
   const changes=h.changes.length;
   tile.emit('tileload');assert.equal(h.changes.length,changes,'stale callbacks do not reach a disposed map');
 

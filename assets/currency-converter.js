@@ -53,6 +53,18 @@ const ConverterModel = Object.freeze({
   }
 });
 
+let currencyNames;
+function converterCurrencyName(code) {
+  if (code==='AED') return 'UAE dirham';
+  if (code==='CHF') return 'Swiss franc';
+  if (!/^[A-Z]{3}$/.test(code)) return '';
+  if (typeof Intl.DisplayNames!=='function') return '';
+  currencyNames ||= new Intl.DisplayNames(['en'],{type:'currency',fallback:'none'});
+  const name=currencyNames.of(code);
+  return name || '';
+}
+const converterBackspace='<svg class="ic" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 12 7-8h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H9Z"/><path d="m14 9 6 6m0-6-6 6"/></svg>';
+
 class CompactConverterView extends View {
   constructor(app, params) {
     super(app, params);
@@ -78,19 +90,30 @@ class CompactConverterView extends View {
     return this.codes.filter(code => !CURRENCIES.includes(code)).map(code => `<option value="${esc(code)}"${code === selected ? ' selected' : ''}>${esc(code)}</option>`).join('') + this.app.currencyOptions(selected);
   }
   picker(id, code, label) {
-    return `<label class="converter-currency"><span class="converter-currency-value" aria-hidden="true"><span data-code>${esc(code)}</span>${cIcon('down')}</span><select id="${id}" aria-label="${label}">${this.options(code)}</select></label>`;
+    return `<label class="converter-currency"><span class="converter-currency-value" aria-hidden="true"><span class="converter-code"><span data-code>${esc(code)}</span>${cIcon('down')}</span><span data-currency-name>${esc(converterCurrencyName(code))}</span></span><select id="${id}" aria-label="${label}">${this.options(code)}</select></label>`;
   }
   render() {
     if (!this.trip) return this.app.notFound();
     return `<section class="currency-converter" aria-labelledby="converterTitle">
       <h1 id="converterTitle" class="sr-only">Converter</h1>
-      <div class="converter-display"><output id="converterResult" class="converter-result" aria-label="Converted amount" aria-live="polite"></output><p id="converterEquation" class="converter-equation"></p></div>
-      <label class="converter-amount-row" for="converterAmount"><span>Amount</span><input id="converterAmount" class="converter-amount" type="text" inputmode="decimal" autocomplete="off" value="${esc(this.state.amount)}" aria-label="Amount to convert" aria-describedby="converterRate converterError"></label>
-      <div class="converter-controls"><div class="converter-pair"><div><span class="converter-label">From</span>${this.picker('converterFrom', this.from, 'From currency')}</div><button type="button" id="converterSwap" aria-label="Swap currencies">${svg('exchange')}</button><div><span class="converter-label">To</span>${this.picker('converterTo', this.to, 'To currency')}</div></div>
-      <div class="converter-keypad" role="group" aria-label="Number keypad">${['7','8','9','4','5','6','1','2','3','.','0','backspace'].map(key=>`<button type="button" data-converter-key="${key}" aria-label="${key==='backspace'?'Backspace':key==='.'?'Decimal point':key}">${key==='backspace'?'⌫':key}</button>`).join('')}</div>
-      <div class="converter-presets" role="group" aria-label="Quick amounts">${['10','50','100','500','1000'].map(amount=>`<button type="button" data-converter-amount="${amount}">${Number(amount).toLocaleString('en-US')}</button>`).join('')}<button type="button" data-converter-key="clear">Clear</button></div></div>
-      <div class="converter-meta"><p id="converterError" class="converter-error" role="alert" hidden></p>
-      <p id="converterRate" class="converter-rate"></p><p id="converterFetched" class="converter-fetched"></p><a class="converter-fetched" href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates by Exchange Rate API</a></div>
+      <div class="converter-cards">
+        <div class="converter-card converter-card-input">
+          <button type="button" class="converter-clear" data-converter-key="clear">Clear</button>
+          ${this.picker('converterFrom', this.from, 'From currency')}
+          <div class="converter-quantity"><input id="converterAmount" class="converter-amount" type="text" inputmode="none" autocomplete="off" spellcheck="false" value="${esc(this.state.amount)}" placeholder="0" aria-label="Amount to convert" aria-describedby="converterRate converterError"></div>
+        </div>
+        <button type="button" id="converterSwap" class="converter-swap" aria-label="Swap currencies">${svg('exchange')}</button>
+        <div class="converter-card converter-card-output">
+          ${this.picker('converterTo', this.to, 'To currency')}
+          <div class="converter-quantity converter-display"><output id="converterResult" class="converter-result" aria-label="Converted amount" aria-live="polite"></output></div>
+        </div>
+      </div>
+      <div class="converter-controls">
+        <div class="converter-keypad" role="group" aria-label="Number keypad">${['1','2','3','4','5','6','7','8','9','.','0','backspace'].map(key=>`<button type="button" data-converter-key="${key}" aria-label="${key==='backspace'?'Backspace':key==='.'?'Decimal point':key}">${key==='backspace'?converterBackspace:key}</button>`).join('')}</div>
+        <div class="converter-meta"><p id="converterError" class="converter-error" role="alert" hidden></p>
+          <p id="converterRate" class="converter-rate"></p><div class="converter-source"><span id="converterFetched" class="converter-fetched"></span><a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates by Exchange Rate API</a></div>
+        </div>
+      </div>
     </section>`;
   }
   isCurrent() { return this._mounted && this.el?.isConnected && this.app.router.current === this; }
@@ -105,7 +128,6 @@ class CompactConverterView extends View {
     this.toEl.addEventListener('change', () => this.choose(this.from, this.toEl.value));
     this.el.querySelector('#converterSwap').addEventListener('click', () => this.choose(this.to, this.from));
     this.el.querySelectorAll('[data-converter-key]').forEach(button=>button.addEventListener('click',()=>this.enter(ConverterModel.key(this.state.amount,button.dataset.converterKey))));
-    this.el.querySelectorAll('[data-converter-amount]').forEach(button=>button.addEventListener('click',()=>this.enter(button.dataset.converterAmount)));
 
     this._online = () => { this.update(); this.refreshRates(); };
     this._offline = () => this.update();
@@ -141,7 +163,12 @@ class CompactConverterView extends View {
   paintValues({animate=false}={}) {
     this.amountEl=this.el.querySelector('#converterAmount');
     this.fromEl=this.el.querySelector('#converterFrom');this.toEl=this.el.querySelector('#converterTo');
-    for (const picker of [this.fromEl,this.toEl]) picker.closest('label').querySelector('[data-code]').textContent = picker.value;
+    for (const picker of [this.fromEl,this.toEl]) {
+      const label=picker.closest('label');
+      label.querySelector('[data-code]').textContent=picker.value;
+      label.querySelector('[data-currency-name]').textContent=converterCurrencyName(picker.value);
+    }
+    this.amountEl.style.setProperty('--value-length',String(Math.max(5,this.amountEl.value.length)));
     const value = ConverterModel.calculate(this.app, this.amountEl.value, this.from, this.to);
     const paint=(selector,commit)=>{
       const region=this.el.querySelector(selector);
@@ -152,8 +179,12 @@ class CompactConverterView extends View {
       commit();
     };
     paint('.converter-display',()=>{
-      this.el.querySelector('#converterResult').textContent=value.result===null?'—':spendingMoney(value.result,this.to);
-      this.el.querySelector('#converterEquation').textContent=value.value===null?'':spendingMoney(value.value,this.from)+' =';
+      const output=this.el.querySelector('#converterResult');
+      const formatted=spendingMoney(value.result,this.to);
+      const number=formatted==='—'?formatted:formatted.slice(this.to.length+1);
+      output.textContent=number;
+      output.style.setProperty('--value-length',String(Math.max(5,number.length)));
+      output.setAttribute('aria-label',number==='—'?'Converted amount unavailable':number+' '+this.to);
     });
     paint('.converter-meta',()=>{
       const fetched=this.el.querySelector('#converterFetched');fetched.textContent=this.from===this.to?'':ConverterModel.fetchedAt(this.app,this.from,this.to);fetched.hidden=!fetched.textContent;
