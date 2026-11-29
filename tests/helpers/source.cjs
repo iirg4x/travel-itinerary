@@ -6,12 +6,13 @@ const root = path.resolve(__dirname, '../../assets');
 function moduleBody(name) {
   return fs.readFileSync(path.join(root,name),'utf8')
     .replace(/^import .* from '.+';\n/gm,'')
+    .replace(/^export const /gm,'const ')
     .replace(/^export (?:\{.*\}|default \w+);\n/gm,'');
 }
 function fixtureSource(name) {
   if (name==='legacy.js') {
     return ['ui-primitives.js','storage.js','exchange-rates.js','trip-store.js','navigation-policy.js','router.js',
-      'trip-secondary-views.js','map-view.js','theme.js','spending-report.js','trip-dialogs.js','app.js']
+      'trip-secondary-views.js','swiss-places-data.js','swiss-places.js','map-locations.js','map-view.js','theme.js','spending-report.js','trip-dialogs.js','app.js']
       .map(moduleBody).join('\n')+'\n';
   }
   let body=moduleBody(name);

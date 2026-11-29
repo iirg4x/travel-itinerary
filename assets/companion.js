@@ -208,7 +208,7 @@ function app_openStopDetails(t,i,j){
   (book?'<a class="essential-link" href="'+esc(book)+'" target="_blank" rel="noopener">'+esc(s.bookLink.label||'Booking')+' '+cIcon('arrow')+'</a>':'')+
   '<div class="sheet-actions">'+(url?'<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">'+cIcon('arrow')+'Directions</a>':'')+'<button class="btn ghost" id="editStopInfo">Edit stop</button></div>');
  ui.$('#closeStop').onclick=ui.close;
- ui.$('#editStopInfo').onclick=()=>{ui.close();this.openStopForm(t,i,j,()=>this.router.resolve({instant:true,keepScroll:true}));};
+ ui.$('#editStopInfo').onclick=()=>{ui.close();this.openStopForm(t,i,j,()=>this.router.resolve({instant:true,keepScroll:true}),{showPlace:this.router.current?.tab==='map'});};
  this.attachTicketDetails?.(ui,t,i,j);
  return ui;
 };
