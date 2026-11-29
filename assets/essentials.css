@@ -1,11 +1,13 @@
 /* A practical, document-first trip-day hub. Global settings live elsewhere. */
 .essentials-view {
- max-width:var(--page-width);
+ max-width:var(--page-width);padding-bottom:max(24px,var(--app-safe-bottom));
  --hub-surface:color-mix(in srgb,var(--bg) 91%,var(--text));
  --hub-accent-surface:color-mix(in srgb,var(--bg) 87%,var(--accent));
 }
 .essentials-view .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 .hub-top {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin:0 3px 13px;color:var(--text-muted);font-size:var(--text-small);}
+.hub-back {display:inline-flex;align-items:center;min-height:44px;gap:5px;color:var(--accent);text-decoration:none;}
+.hub-back .ic {width:15px;height:15px;transform:rotate(180deg);}
 #hubAdd {display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 13px;border:0;border-radius:12px;background:var(--hub-accent-surface);color:var(--accent);font-weight:650;}
 #hubAdd .ic {width:19px;height:19px;}
 .hub-surface {background:var(--hub-surface);border:0;border-radius:16px;}

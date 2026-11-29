@@ -1,4 +1,4 @@
-/* The library reuses the fixed shell bar; trips keep their own five tabs. */
+/* The library reuses the fixed shell bar; trips keep their own four tabs. */
 .trip-library-view {
  max-width:760px;padding-bottom:var(--tabbar-clearance);
  padding-top:calc(var(--screen-top) + clamp(12px,(100dvh - 570px) * .19,48px));
@@ -31,4 +31,4 @@
 @media(max-width:359px){.library-trip-copy{padding-inline-start:11px;}.library-trip{grid-template-columns:39% minmax(0,1fr) 24px;}.library-cover{width:39%;}}
 .trip-library-header {display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .library-settings {display:grid;place-items:center;width:44px;height:44px;flex:none;color:var(--text-muted);border:0;border-radius:11px;}
-.library-settings .ic {width:20px;height:20px;}
+.library-settings .ic {width:22px;height:22px;}
