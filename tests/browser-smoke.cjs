@@ -121,13 +121,21 @@ async function run(engine, base) {
     const progress=async()=>page.evaluate(()=>{
       const area=document.querySelector('.itinerary-area');
       const rows=[...area.querySelectorAll('.companion-stop')];
-      return {rail:getComputedStyle(area,'::after').backgroundImage,dots:rows.map(row=>getComputedStyle(row.querySelector('.rail-dot')).backgroundColor)};
+      return {rail:getComputedStyle(area,'::after').backgroundImage,dots:rows.map(row=>getComputedStyle(row.querySelector('.rail-dot'),'::before').backgroundColor)};
     });
     const neutral=await progress();
     assert.equal(neutral.rail,'none');
     assert.equal(new Set(neutral.dots).size,1,'next and future markers start neutral');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const anchors=()=>page.evaluate(()=>[...document.querySelectorAll('.rail-dot')].map(dot=>{const r=dot.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];}));
+    const before=await anchors();
+    await page.evaluate(()=>{window._dotBefore=document.querySelector('.rail-dot');});
     await page.locator('[data-visit="0"]').tap();
     await page.waitForFunction(()=>document.querySelector('[data-visit="0"]').getAttribute('aria-pressed')==='true');
+    assert.equal(await page.evaluate(()=>window._dotBefore===document.querySelector('.rail-dot')),true,'completion keeps the same marker element');
+    assert.deepEqual(await anchors(),before,'upcoming/completed states do not move the marker centers');
+    await page.waitForFunction(()=>document.querySelector('.visited .rail-dot').getAnimations({subtree:true}).some(a=>a.transitionProperty==='transform'));
+    await page.waitForFunction(()=>!document.querySelector('.visited .rail-dot').getAnimations({subtree:true}).length);
     const completed=await progress();
     assert.notEqual(completed.dots[0],neutral.dots[0]);
     assert.deepEqual(completed.dots.slice(1),neutral.dots.slice(1));
@@ -136,6 +144,7 @@ async function run(engine, base) {
     await page.locator('[data-visit="0"]').tap();
     await page.waitForFunction(()=>document.querySelector('[data-visit="0"]').getAttribute('aria-pressed')==='false');
     assert.equal((await progress()).rail,'none');
+    assert.deepEqual(await anchors(),before,'undo stays anchored too');
     await page.getByRole('button', { name: 'Edit itinerary' }).waitFor();
     await page.getByRole('button', { name: /^Day information:/ }).tap();
     await page.getByRole('button', { name: 'Share this day' }).waitFor();
@@ -306,12 +315,19 @@ async function run(engine, base) {
       return {top:r.top,attached:sheet.contains(edge),overdraw:r.bottom-innerHeight,
         theme:document.querySelector('#themeColorMeta').content,
         expectedTheme:document.documentElement.dataset.ios==='true'?getComputedStyle(sheet).backgroundColor:document.documentElement.dataset.theme==='dark'?'#09090b':'#f5f5f7',
-        locked:document.documentElement.dataset.overlayOpen==='true'&&document.querySelector('#outlet').inert};
+        locked:document.documentElement.dataset.overlayOpen==='true'&&document.querySelector('#outlet').inert,
+        frozenSurface:getComputedStyle(document.querySelector('#appSurface')).position,
+        body:getComputedStyle(document.body).position, canvas:getComputedStyle(document.documentElement).backgroundColor,
+        sheetColor:getComputedStyle(sheet).backgroundColor, lockedPane:getComputedStyle(sheet.querySelector('.sheet-scroll')).overflowY};
     });
     assert.equal(resting.attached,true);
     assert.ok(resting.overdraw>=80);
     assert.equal(resting.theme,resting.expectedTheme);
     assert.equal(resting.locked,true);
+    assert.equal(resting.frozenSurface,'fixed');
+    assert.notEqual(resting.body,'fixed');
+    assert.equal(resting.lockedPane,'hidden');
+    if(webKit)assert.equal(resting.canvas,resting.sheetColor,'iPhone system edge inherits the solid drawer color');
     const dragDrawer=(type,dy)=>grip.evaluate((handle,{type,dy})=>{
       if(type==='pointerdown')window._dragY=handle.getBoundingClientRect().top+12;
       handle.dispatchEvent(new PointerEvent(type,{pointerId:5,pointerType:'touch',isPrimary:true,button:0,bubbles:true,cancelable:true,clientX:120,clientY:window._dragY+dy}));
@@ -334,6 +350,35 @@ async function run(engine, base) {
     await appSettings.getByRole('button',{name:theme==='dark'?'Light':'Dark',exact:true}).tap();
     await appSettings.waitFor({state:'detached'});
     assert.equal(await page.locator('html').getAttribute('data-theme'),theme==='dark'?'light':'dark');
+    await page.evaluate(()=>{
+      window._tallSheet=__app.sheet('<h2>Keyboard check</h2>'+Array.from({length:65},(_,i)=>'<p>Drawer row '+i+'</p>').join('')+'<label>Last field <input id="lastField"></label>');
+    });
+    const tall=page.getByRole('dialog',{name:'Keyboard check'});
+    const tallPane=tall.locator('.sheet-scroll');
+    await page.waitForFunction(()=>document.querySelector('.sheet-scroll')?.dataset.overflow==='true');
+    assert.equal(await tallPane.evaluate(pane=>getComputedStyle(pane).overflowY),'auto');
+    await tallPane.evaluate(pane=>{pane.scrollTop=100;});
+    assert.ok(await tallPane.evaluate(pane=>pane.scrollTop)>0);
+    assert.equal(await page.evaluate(()=>window.scrollY),0);
+    const bottomBefore=(await tall.boundingBox());
+    await page.evaluate(()=>{
+      window._realVisualViewport=Object.getOwnPropertyDescriptor(window,'visualViewport');
+      Object.defineProperty(window,'visualViewport',{configurable:true,value:{height:innerHeight-240,offsetTop:16,scale:1}});
+      document.querySelector('#lastField').focus({preventScroll:true});
+      dispatchEvent(new Event('resize'));
+    });
+    await page.waitForFunction(()=>document.documentElement.dataset.keyboardOpen==='true');
+    const keyboard=await tall.evaluate(sheet=>({bottom:sheet.getBoundingClientRect().bottom,field:document.querySelector('#lastField').getBoundingClientRect().bottom,visible:visualViewport.height+visualViewport.offsetTop}));
+    assert.ok(Math.abs(keyboard.bottom-(bottomBefore.y+bottomBefore.height))<2,'keyboard does not move drawer foot');
+    await page.waitForFunction(()=>document.querySelector('#lastField').getBoundingClientRect().bottom<=visualViewport.height+visualViewport.offsetTop);
+    await page.evaluate(()=>{
+      document.querySelector('#lastField').blur();
+      if(window._realVisualViewport)Object.defineProperty(window,'visualViewport',window._realVisualViewport);
+      else delete window.visualViewport;
+      dispatchEvent(new Event('resize'));
+      window._tallSheet.close();
+    });
+    await tall.waitFor({state:'detached'});
     await page.evaluate(() => __app.router.go('/trip/bellora/day/3',{instant:true}));
 
     // An older itinerary with only names opens a real map. Unknown stops
