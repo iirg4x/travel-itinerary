@@ -97,17 +97,19 @@ class CompanionSpendingView extends View {
   build() { const el = super.build(); el.classList.add('companion-view', 'spending-view'); return el; }
   records() { return SpendingModel.chronological(this.app.expensesFor(this.trip.id)); }
   actions() {
-    return `<button type="button" id="addExpBtn" class="spend-add" aria-label="Add expense">${cIcon('plus')}</button><button type="button" class="spend-icon-button" id="spendPDF" aria-label="Export spending report">${cIcon('downloadFile')}</button>`;
+    return `<button type="button" id="addExpBtn" class="spend-add" aria-label="Add expense">${cIcon('plus')}</button><button type="button" class="spend-icon-button" id="spendPDF" aria-label="Export spending report">${cIcon('downloadFile')}${this.state.panel==='activity'?'<span aria-hidden="true">PDF</span>':''}</button>`;
   }
   header() {
-    return this.state.panel === 'activity' ? `<header class="spend-header"><button type="button" id="spendBack" class="spend-icon-button" aria-label="Back to spending">${cIcon('chevron')}</button><h1>Activity</h1>${this.actions()}</header>` : '<h1 class="sr-only">Spending</h1>';
+    return this.state.panel === 'activity' ? `<header class="spend-header expenses-header"><button type="button" id="spendBack" class="spend-icon-button" aria-label="Back to spending">${cIcon('chevron')}</button><h1>Expenses</h1>${this.actions()}</header>` : '<h1 class="sr-only">Spending</h1>';
   }
   row(expense, recent = false) {
-    const converted = SpendingModel.convertedAmount(expense, this.trip.homeCurrency, (a,f,t) => spendingConversion(this.app,a,f,t));
+    const ledger=this.state.panel==='activity',currency=ledger?(this.state.activityCurrency||this.trip.homeCurrency):this.trip.homeCurrency;
+    const converted = SpendingModel.convertedAmount(expense, currency, (a,f,t) => spendingConversion(this.app,a,f,t));
     const label = expense.note || spendingCategory(expense.cat);
     const original = spendingMoney(expense.amt, expense.cur);
-    const subtitle = [recent ? spendingDateLabel(expense.date) : expense.note ? spendingCategory(expense.cat) : '', expense.cur !== this.trip.homeCurrency ? original : ''].filter(Boolean).join(' · ');
-    return `<button type="button" class="spend-row" data-expense-id="${esc(expense.id)}" aria-label="Edit ${esc(label)}, ${esc(original)}"><span class="spend-row-icon" style="--category-color:${spendingColor(expense.cat)}">${spendingIcon(expense.cat)}</span><span class="spend-row-copy"><span class="spend-row-name">${esc(label)}</span>${subtitle ? `<span class="spend-original">${esc(subtitle)}</span>` : ''}</span><span class="spend-row-amount"><span data-converted-id="${esc(expense.id)}">${esc(converted === null ? original : spendingMoney(converted, this.trip.homeCurrency))}</span>${converted === null ? '<small>No exchange rate</small>' : ''}</span></button>`;
+    const subtitle = ledger?(expense.cur!==currency?'Recorded in '+expense.cur:expense.note?spendingCategory(expense.cat):''):[recent ? spendingDateLabel(expense.date) : expense.note ? spendingCategory(expense.cat) : '', expense.cur !== this.trip.homeCurrency ? original : ''].filter(Boolean).join(' · ');
+    const amount=converted===null?original:ledger?spendingMoney(converted,currency).slice(currency.length+1):spendingMoney(converted,currency);
+    return `<button type="button" class="spend-row" data-expense-id="${esc(expense.id)}" aria-label="Edit ${esc(label)}, ${esc(original)}"><span class="spend-row-icon" style="--category-color:${spendingColor(expense.cat)}">${spendingIcon(expense.cat)}</span><span class="spend-row-copy"><span class="spend-row-name">${esc(label)}</span>${subtitle ? `<span class="spend-original">${esc(subtitle)}</span>` : ''}</span><span class="spend-row-amount"><span data-converted-id="${esc(expense.id)}">${esc(amount)}</span>${converted === null ? '<small>No exchange rate</small>' : ''}</span></button>`;
   }
   overview(records) {
     const t = this.trip, s = this.state, periods = SpendingModel.periods(t, records);
@@ -148,11 +150,14 @@ class CompanionSpendingView extends View {
     s.activityPeriod=s.period;
     if(s.category!=='all'&&!labels.has(s.category))s.category='all';
     const filtered=SpendingModel.filter(records,{period:s.activityPeriod,category:s.category,search:s.search});
-    return {periods,categories,filtered,active:s.category!=='all'||!!s.search};
+    return {periods,categories,filtered,active:s.category!=='all'||!!s.search||s.period!==(s.activityInitialPeriod||s.period)};
   }
   activityLedger(records, filtered) {
     const limit=this._activityLimit||60;
-    const rows=SpendingModel.groupByDay(filtered.slice(0,limit)).map(group=>`<section class="spend-group"><h2 class="spend-date">${esc(spendingDateLabel(group.date))}</h2><div class="spend-grouped-list">${group.records.map(e=>this.row(e)).join('')}</div></section>`).join('') || `<div class="spend-empty"><p>${records.length?'No matching expenses':'No expenses yet'}</p></div>`;
+    const subset=filtered.slice(0,limit);
+    const rows=!subset.length?`<div class="spend-empty"><p>${records.length?'No matching expenses':'No expenses yet'}</p></div>`:
+      this.state.period==='all'?SpendingModel.groupByDay(subset).map(group=>`<section class="spend-group"><h2 class="spend-date">${esc(spendingDateLabel(group.date))}</h2><div class="spend-grouped-list">${group.records.map(e=>this.row(e)).join('')}</div></section>`).join(''):
+      `<div class="spend-grouped-list">${subset.map(e=>this.row(e)).join('')}</div>`;
     return rows+(filtered.length>limit?'<button type="button" class="spend-text-button" id="spendMore">Show more expenses</button>':'');
   }
   updateActivityList({focusIndex}={}) {
@@ -160,13 +165,20 @@ class CompanionSpendingView extends View {
     this.el.querySelector('#expList').innerHTML=this.activityLedger(records,filtered);
     if(focusIndex!=null)this.el.querySelectorAll('#expList .spend-row')[focusIndex]?.focus({preventScroll:true});
     this.el.querySelector('#spendResultCount').textContent=`${filtered.length} expense${filtered.length===1?'':'s'}`;
-    this.el.querySelector('#spendClear').hidden=!active;
+    this.el.querySelector('#spendClear').disabled=!active;
   }
   activity(records) {
     const s=this.state, {periods,categories,filtered,active}=this.activityData(records);
     const selected=periods.find(period=>period.value===s.period);
-    return `<p class="spend-trip-range">${esc(selected.value==='all'?'Whole trip':selected.label)}</p><div class="spend-search-toolbar"><label class="spend-search"><span class="sr-only">Search expenses</span><input id="spendSearch" type="search" placeholder="Search expenses" value="${esc(s.search)}" autocomplete="off"></label><button type="button" id="spendFilters" class="spend-icon-button spend-filter-button ${s.filters ? 'selected' : ''}" aria-label="Expense filters" aria-expanded="${s.filters}" aria-controls="spendFilterFields"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8m4 0h4M4 17h3m4 0h9"/><circle cx="14" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div><div id="spendFilterFields" ${s.filters ? '' : 'hidden'}><div class="spend-filters"><label>Category<select id="spendCategoryFilter"><option value="all">All categories</option>${categories.map(c => `<option value="${esc(c.key)}" ${s.category === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label><div class="spend-date-field"><span>Date</span><button type="button" id="spendDateFilter" aria-haspopup="dialog" aria-label="Expense date: ${esc(selected.label)}"><span>${esc(selected.label)}</span>${cIcon('down')}</button></div></div></div><div class="spend-activity-caption"><span id="spendResultCount" aria-live="polite">${filtered.length} expense${filtered.length === 1 ? '' : 's'}</span><button type="button" id="spendClear" class="spend-text-button" ${active ? '' : 'hidden'}>Clear filters</button></div><div id="expList">${this.activityLedger(records,filtered)}</div>`;
+    const category=categories.find(item=>item.key===s.category)?.label||'All categories';
+    const currency=s.activityCurrency||this.trip.homeCurrency;
+    const dayCaption=selected.date?selected.shortLabel+' · '+selected.dateLabel.slice(0,-5):selected.label;
+    const chip=(id,label,value,visible=value)=>`<button type="button" class="expense-filter-chip" id="${id}" aria-haspopup="dialog" aria-label="${label}: ${esc(value)}"><span>${esc(visible)}</span>${cIcon('down')}</button>`;
+    return `<div class="expenses-ledger"><label class="spend-search expenses-search">${cIcon('search')}<span class="sr-only">Search expenses</span><input id="spendSearch" type="search" placeholder="Search expenses" value="${esc(s.search)}" autocomplete="off"></label>
+      <div class="expense-filter-bar" aria-label="Expense filters">${chip('spendCategoryFilter','Expense category',category)}${chip('spendDateFilter','Expense date',selected.label,dayCaption)}<button type="button" id="spendClear" class="spend-text-button"${active?'':' disabled'}>Reset</button></div>
+      <div class="expense-currency-bar">${chip('spendDisplayCurrency','Display currency',currency)}</div><span id="spendResultCount" class="sr-only" aria-live="polite">${filtered.length} expense${filtered.length===1?'':'s'}</span><div id="expList">${this.activityLedger(records,filtered)}</div></div>`;
   }
+
   render() { if (!this.trip) return this.app.notFound(); const records = this.records(); return this.header() + (this.state.panel === 'activity' ? this.activity(records) : this.overview(records)); }
   rerender(resetScroll = false, options = {}) {
     const render = () => {
@@ -194,37 +206,33 @@ class CompanionSpendingView extends View {
   showActivity(category='all') {
     this._activityLimit=60;
     const s=this.state;s.overviewScroll=window.scrollY;s.overviewCategory=category==='all'?null:category;
-    s.panel='activity';s.activityPeriod=s.period;s.category=category;s.search='';s.filters=category!=='all';
+    s.panel='activity';s.activityInitialPeriod=s.period;s.activityPeriod=s.period;s.category=category;s.search='';s.filters=false;
     this.rerender(true,{motion:'slide',direction:1,afterCommit:()=>this.el.querySelector('#spendBack')?.focus({preventScroll:true})});
   }
   showOverview() {
     const s=this.state;s.panel='overview';
     this.rerender(false,{motion:'slide',direction:-1,afterCommit:()=>{window.scrollTo({top:s.overviewScroll||0,behavior:'instant'});const target=s.overviewCategory?[...this.el.querySelectorAll('[data-category]')].find(el=>el.dataset.category===s.overviewCategory)||this.el.querySelector('#spendSeeAll'):this.el.querySelector('#spendSeeAll');target?.focus({preventScroll:true});}});
   }
-  toggleFilters(){
-    const s=this.state;s.filters=!s.filters;const button=this.el.querySelector('#spendFilters');
-    button.setAttribute('aria-expanded',String(s.filters));button.classList.toggle('selected',s.filters);
-    const fields=this.el.querySelector('#spendFilterFields');if(!s.filters&&fields.contains(document.activeElement))button.focus({preventScroll:true});AppMotion.reveal(fields,s.filters);
-  }
-  openPeriodPicker(trigger) {
+  openSpendingChoices(trigger,title,choices,current,apply) {
     trigger.focus({preventScroll:true});
-    const periods=SpendingModel.periods(this.trip,this.records());
-    const ui=this.app.sheet(`<div class="sheet-title-row"><h3>Spending period</h3><button type="button" class="icon-btn" id="spendPeriodClose" aria-label="Close spending period">${cIcon('close')}</button></div><div class="spend-day-choices">${periods.map(({value,label})=>`<button type="button" class="spend-day-choice" data-spend-period="${esc(value)}"${value===this.state.period?' aria-current="true"':''}>${esc(label)}</button>`).join('')}</div>`);
+    const ui=this.app.sheet(`<div class="sheet-title-row"><h3>${title}</h3><button type="button" class="icon-btn" id="spendPeriodClose" aria-label="Close ${title.toLowerCase()}">${cIcon('close')}</button></div><div class="spend-day-choices">${choices.map(({value,label})=>`<button type="button" class="spend-day-choice" data-spend-choice="${esc(value)}"${value===current?' aria-current="true"':''}>${esc(label)}</button>`).join('')}</div>`);
     ui.$('#spendPeriodClose').onclick=ui.close;
     ui.$('.spend-day-choices').onclick=async event=>{
-      const choice=event.target.closest('[data-spend-period]');
+      const choice=event.target.closest('[data-spend-choice]');
       if(!choice||!ui.isCurrent())return;
-      const value=choice.dataset.spendPeriod;
-      if(!periods.some(period=>period.value===value))return;
-      const changed=this.state.period!==value;
-      this.state.period=this.state.activityPeriod=value;
-      if(changed)this._activityLimit=60;
+      const value=choice.dataset.spendChoice;
+      if(!choices.some(item=>item.value===value))return;
+      const changed=current!==value;
+      if(changed){apply(value);this._activityLimit=60;}
       await ui.close({restoreFocus:false});
       if(!this.el.isConnected||this.app.router.current!==this||this.app._activeSheet)return;
       const restore=()=>this.el.querySelector('#'+trigger.id)?.focus({preventScroll:true});
-      if(changed)this.rerender(false,{motion:'fade',afterCommit:restore});
-      else restore();
+      if(changed)this.rerender(false,{motion:'fade',afterCommit:restore});else restore();
     };
+  }
+  openPeriodPicker(trigger) {
+    this.openSpendingChoices(trigger,'Spending period',SpendingModel.periods(this.trip,this.records()),this.state.period,
+      value=>{this.state.period=this.state.activityPeriod=value;});
   }
   unmount(){AppMotion.cancelFade(this.el);this._rowMotion?.forEach(animation=>animation.cancel());if(this._searchFrame)cancelAnimationFrame(this._searchFrame);}
   mount() {
@@ -239,11 +247,19 @@ class CompanionSpendingView extends View {
       else if (button.id === 'spendSeeAll') this.showActivity();
       else if (button.id === 'spendBack') this.showOverview();
       else if (button.id === 'spendMore') { const prior=this._activityLimit||60;this._activityLimit=prior+60;this.updateActivityList({focusIndex:prior}); }
-      else if (button.id === 'spendFilters') this.toggleFilters();
-      else if (button.id === 'spendClear') { this._activityLimit=60;s.search=''; s.category='all'; s.activityPeriod=s.period; this.rerender(false,{motion:'fade'}); }
+      else if (button.id === 'spendClear') { this._activityLimit=60;s.search=''; s.category='all'; s.period=s.activityPeriod=s.activityInitialPeriod||s.period; this.rerender(false,{motion:'fade'}); }
       else if (button.id === 'spendPrevious' || button.id === 'spendNext') { const period=SpendingModel.adjacentPeriod(this.trip,s.period,button.id==='spendPrevious'?-1:1); if(period){s.period=period;s.activityPeriod=period;this.rerender(false,{motion:'fade'});} }
       else if (button.id === 'spendPDF') this.app.exportSpendPDF(this.trip,button);
       else if (button.id === 'spendPeriod' || button.id === 'spendDateFilter') this.openPeriodPicker(button);
+      else if (button.id === 'spendCategoryFilter') {
+        const {categories}=this.activityData(this.records());
+        const choices=[{value:'all',label:'All categories'},...categories.map(item=>({value:item.key,label:item.label}))];
+        this.openSpendingChoices(button,'Expense category',choices,s.category,value=>{s.category=value;});
+      } else if (button.id === 'spendDisplayCurrency') {
+        const active=s.activityCurrency||this.trip.homeCurrency;
+        const choices=[...new Set([active,...CURRENCIES])].map(code=>({value:code,label:code}));
+        this.openSpendingChoices(button,'Display currency',choices,active,value=>{s.activityCurrency=value;});
+      }
     });
     this.el.addEventListener('input', event => {
       if(event.target.id!=='spendSearch')return;
@@ -254,9 +270,8 @@ class CompanionSpendingView extends View {
       });
     });
     this.el.addEventListener('change', event => {
-      const id=event.target.id, value=event.target.value, s=this.state;
-      if(id==='spendCategoryFilter'){this._activityLimit=60;s.category=value;this.rerender(false,{motion:'fade'});}
-      else if(id==='spendHomeCurrency'){
+      const id=event.target.id, value=event.target.value;
+      if(id==='spendHomeCurrency'){
         const save=()=>{
           const previousData=this.app.store.trips[this.trip.id];
           try{this.app.store.update(this.trip.id,{...previousData,homeCurrency:value});this.trip=this.app.store.get(this.trip.id);this.rerender(false,{motion:'fade'});}

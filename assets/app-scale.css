@@ -24,6 +24,7 @@ body {font-size:var(--text-body);}
 .btn,.sheet .btn,.primary-action {min-height:var(--control-height);padding:var(--space-2) var(--control-inset);gap:var(--control-gap);font-size:var(--text-body);line-height:1.5;}
 .btn-row {gap:var(--grid-gap);}
 .field input,.field select,.form-row input,.form-row select,.sheet .field textarea {min-height:var(--control-height);padding:var(--space-2) var(--control-inset);font-size:max(var(--text-body),16px);line-height:1.5;}
+.expenses-search input {padding-inline-start:38px;}
 .field select,.form-row select {padding-right:var(--touch-target);}
 .sheet .field {margin-block:var(--form-gap);}
 .sheet .field label {font-size:var(--text-small);}
@@ -92,10 +93,8 @@ button.chip,a.chip {min-height:var(--touch-target);}
 .spend-row-name {font-size:var(--text-body);font-weight:500;}
 .spend-row-amount {gap:var(--space-1);font-size:var(--text-secondary);line-height:1.35;font-weight:550;}
 .spend-search input {min-height:var(--control-height);padding:var(--space-2) var(--control-inset);font-size:max(var(--text-body),16px);line-height:1.5;}
+.expenses-search input {padding-inline-start:38px;}
 .spend-filter-button {flex-basis:var(--control-height);width:var(--control-height);min-height:var(--control-height);}
-.spend-filters {grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--field-min-width)),1fr));gap:var(--grid-gap);padding:var(--card-inset);}
-.spend-filters :is(label,.spend-date-field) {font-size:var(--text-small);}
-.spend-filters :is(select,.spend-date-field button) {min-height:var(--control-height);font-size:max(var(--text-body),16px);line-height:1.5;}
 .spend-group {margin-top:var(--space-5);}
 .spend-date {font-size:var(--text-small);padding:0 var(--space-1) var(--space-3);margin:0;}
 /* Native input sizing remains independent from compact visual picker proxies. */
