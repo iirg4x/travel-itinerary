@@ -5,10 +5,10 @@ A self-hosted travel companion with five trip tabs: **Trip**, **Map**, **Spendin
 ## Using the app
 
 - **Trip:** choose a day, read stops under main-area and optional subarea headings, open directions, and mark or unmark a visit. **Map** shows the selected day; **Edit** provides stop editing and **Group stops** for assigning several adjacent stops together. Stop details can include opening hours, parking, entry fees, duration, notes and booking links.
-- **Map:** open the selected day from its own tab; switch to the whole trip when useful. Trip and Map keep the same selected day. Saved stops remain available in the labelled offline schematic and ordered list.
-- **Essentials:** selected-day information is highlighted first. Saved tickets, the preparation checklist, and Trip & data share one group. Stays, bookings and notes are under Trip & data; Appearance is separate.
+- **Map:** shows the selected day and keeps the same date as Trip. Stops with known locations appear as pins; the activity card includes unpinned stops too. The bundled geographic overview works without street tiles.
+- **Essentials:** selected-day information is highlighted first. Saved tickets, the preparation checklist, and Trip & data share one group. Stays, bookings and notes are under Trip & data; Appearance is separate. Each row opens the same style of sliding drawer.
 - **Spending:** starts on the selected itinerary day, with adjacent-day arrows and matching totals, categories and Activity. **Whole trip** remains a secondary period for all expenses, including prepaid, undated and out-of-range entries. New expenses start on the selected day; existing expense dates are unchanged. Original currencies remain visible alongside converted totals.
-- **Converter:** tap either amount to edit it; the other updates using the selected currencies. Each card has a native currency picker, and the borderless keypad includes backspace and Clear for the active amount. The keypad sits in the lower portrait thumb area; short screens and enlarged text scroll instead of clipping. It uses the same rate table as Spending, remembers the pair and never creates an expense. The app shows the oldest quote contributing to a conversion and distinguishes fresh, saved, estimated and missing rates.
+- **Converter:** tap either amount to edit it; the other updates using the selected currencies. Each card has a native currency picker, and the borderless keypad includes backspace and Clear for the active amount. The keypad sits in the lower portrait thumb area; short screens and enlarged text scroll instead of clipping. It uses the same rate table as Spending, remembers the pair and never creates an expense. Unavailable conversions show an inline error.
 - **Share a day:** open **Day information → Share this day**. Review the snapshot, then Share, Copy or Save. It contains only stop names, valid times and rebuilt coordinate-only map links; notes, bookings, expenses and other hidden fields are excluded. The full itinerary JSON export is separate and can contain private plan information.
 - **Spending report:** open Spending options, then **Export spending report**. The report uses the browser's print/save-as-PDF flow and includes a return control.
 - **Appearance:** light and dark modes follow the saved choice, initially using the device preference.
@@ -30,7 +30,7 @@ The existing import and editing paths remain distinct:
 | Import a whole trip from a file | **Your trips** → **Import itinerary** / **Choose from Files** |
 | Paste a whole trip | **Paste itinerary JSON**, or the import sheet's text area |
 | Edit the current trip's JSON | **Essentials** → **Trip & data** → **Edit trip / JSON** |
-| Paste or edit one day only | Select the day → **Essentials** → **Day information & checklist** → **Paste or edit this day's JSON** |
+| Paste or edit one day only | Select the day → tap **Day N of M** in **Trip** or **Day N information** in **Essentials** → **Paste or edit this day's JSON** |
 
 A single-day paste is a day object, not a complete trip or backup. Existing hash links to trips, days, maps, spending, currency and prep remain supported; the Trip tab is the main itinerary view.
 
@@ -103,7 +103,7 @@ Itineraries and progress are stored in `localStorage` in the current browser/app
 
 After the complete app shell has been cached, itinerary viewing, local editing, visited controls and expense entry can work offline. Currency conversion uses saved rates or built-in estimates when fresh rates are unavailable. Converted totals can change when rates refresh; original expense amounts and currencies are retained.
 
-**Road map tiles and external directions/booking destinations require internet.** An isolated tile error does not replace the online map; the schematic stays available when no tiles can load. Offline or when the provider is unavailable, Map shows a labeled coordinate schematic using saved coordinates and an ordered stop list, including locations and parking. It is not road routing; stops without coordinates remain in the list. No tiles are prefetched or downloaded for offline use. Clearing site/app data removes local records and ticket files; browser storage can also be evicted. Exported full backups are separate files you can keep. A private full-backup file must be at most 96 MiB to open through the app’s Files restore flow.
+**Road map tiles and external directions/booking destinations require internet.** A tile failure leaves the bundled Natural Earth overview visible, with land, lakes, major towns, and the same pins and controls. If the overview also cannot load, a labeled pins-only schematic remains available. The activity card includes stops without coordinates, and the dashed line is stop order, not road routing. No tiles are prefetched or downloaded for offline use. Clearing site/app data removes local records and ticket files; browser storage can also be evicted. Exported full backups are separate files you can keep. A private full-backup file must be at most 96 MiB to open through the app’s Files restore flow.
 
 ## Privacy and external requests
 

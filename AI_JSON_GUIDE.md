@@ -6,14 +6,14 @@ Every destination, hotel, date, coordinate, price, and booking example below is 
 
 ## About the app you're generating for
 
-The app is a static, installable travel companion with three primary tabs: **Trip**, **Spending** and **Converter**. Trip presents the selected day's ordered stops, visited controls, directions, and stop details. **Essentials** opens the imported accommodation, booking, checklist, and trip utilities.
+The app is a static, installable travel companion with five tabs: **Trip**, **Map**, **Spending**, **Converter**, and **Essentials**. Trip presents the selected day's ordered stops, visited controls, directions, and stop details. **Essentials** opens the imported accommodation, booking, checklist, and trip utilities.
 
 Trip data lives locally on the device. There are no accounts or backend sync. An itinerary JSON file contains the trip plan, including checklist definitions, but **not expenses, checklist completion, visited progress, app selections, or local ticket attachments/references**. The app's separately labelled **full backup and restore** flow handles that local state. Do not invent a backup file from this itinerary schema.
 
 On first launch, **Choose from Files** opens the file picker for a `.json` itinerary. Whole-trip file import, whole-trip JSON paste, and single-day JSON paste are separate flows:
 
 - Import one whole-trip JSON file using **Choose from Files**, or paste a whole trip through **Paste itinerary JSON** / the import dialog.
-- To replace one day, select that day, open **Essentials → Day information & checklist**, then **Paste or edit this day’s JSON**.
+- To replace one day, select that day, tap the **Day N of M** counter in **Trip** or the **Day N information** card in **Essentials**, then **Paste or edit this day’s JSON**.
 - Use **Restore a backup** only for a full backup exported by this app.
 
 The app accepts existing hash links and the legacy itinerary shape documented here. Its three-tab interface does not require a new JSON format.
@@ -51,7 +51,7 @@ The app displays **Day → main area → optional named subarea → places**. Ad
 
 Use only areas and subareas established by the source itinerary or the traveller. Omit unknown group fields. The app can display conservative headings for older files from explicit geographic metadata, shared named places and limited verified regional aliases, without changing the saved stops. Explicit `area` and `subarea` values remain authoritative; do not rely on fallback grouping when the source supplies a known hierarchy. An explicit empty string opts that field out of automatic fallback. Do not repeat the POI label as its area or subarea, or add a redundant subarea for every individual stop. Never assign a stop that names alternative towns to one town unless the source resolves that choice.
 
-An optional `directionsUrl` may hold a verified absolute `http` or `https` map/directions link. It takes precedence over the legacy `mapUrl` alias, `placeQuery` and coordinates when opening Directions. A link alone does not make a stop appear on the map: provide trustworthy numeric `lat` and `lon` when known, and omit them otherwise. The map keeps the original stop numbers and lists places without coordinates separately.
+An optional `directionsUrl` may hold a verified absolute `http` or `https` map/directions link. It takes precedence over the legacy `mapUrl` alias, `placeQuery` and coordinates when opening Directions. For portable pins, provide trustworthy numeric `lat` and `lon` when known, and omit them otherwise. The app can also read an explicit coordinate pair in supported Google Maps search or directions links, Apple Maps destination links, and OpenStreetMap marker links. It does not follow short links or mistake a map viewport center for a pin. A limited offline Swiss place-name fallback can recognize some public places, but do not rely on it in generated itineraries. Unpinned stops remain in the activity card without a point or invented coordinates.
 
 These additions are optional extensions of the existing JSON shape, not a replacement schema. Preserve existing IDs, `_visitId`, notes, bookings, route links, coordinates and unknown fields when editing a user's exported file. Do not generate completion IDs or copy local progress into a new itinerary.
 
@@ -523,7 +523,7 @@ The paid stop has a fee, hours, parking, duration, and useful booking link. Lunc
 
 ## Single-day JSON (editing one day in-app)
 
-For a request to add or rework just one existing day, return one **day object**, not a whole trip. In the app, select the intended day, open **Essentials → Day information & checklist**, then **Paste or edit this day’s JSON**. Pasting there replaces that day's plan; whole-trip import is a different flow.
+For a request to add or rework just one existing day, return one **day object**, not a whole trip. In the app, select the intended day, tap the **Day N of M** counter in **Trip** or the **Day N information** card in **Essentials**, then **Paste or edit this day’s JSON**. Pasting there replaces that day's plan; whole-trip import is a different flow.
 
 ```json
 {

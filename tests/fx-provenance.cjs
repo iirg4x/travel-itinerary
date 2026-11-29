@@ -22,10 +22,9 @@ function plain(value){return JSON.parse(JSON.stringify(value));}
  const stale=setup();stale.provider({EUR:1.05},original-72*hour);assert(await stale.fx.refresh());
  assert.equal(stale.fx.rateSources.EUR,'saved');
  assert.deepEqual(plain(stale.fx.describePair('CHF','EUR')), {source:'saved',quotedAt:original-72*hour,fetchedAt:original});
- assert.match(stale.run("ConverterModel.fetchedAt({fx},'CHF','EUR')"),/^Oldest quote /);
  const missing=setup();missing.provider({AED:4},null);assert(await missing.fx.refresh());
  assert.equal(missing.fx.describePair('CHF','AED').source,'saved');assert.equal(missing.fx.describePair('CHF','AED').quotedAt,null);
- assert.match(missing.run("ConverterModel.fetchedAt({fx},'CHF','AED')"),/^Quote time unavailable · oldest fetch /);
+ assert.equal(missing.fx.describePair('CHF','AED').fetchedAt,original);
  const future=setup();future.provider({AED:4},original+24*hour);assert(await future.fx.refresh());assert.equal(future.fx.describePair('CHF','AED').source,'saved');
  const mixed=setup();mixed.provider({EUR:1,AED:4},original-hour);assert(await mixed.fx.refresh());
  mixed.advance(12*hour);mixed.provider({AED:5},original+11*hour);assert(await mixed.fx.refresh());

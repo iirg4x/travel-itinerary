@@ -54,12 +54,13 @@
 }
 .converter-keypad button:active {background:color-mix(in srgb,var(--bg) 88%,var(--text));}
 .converter-keypad .ic {width:26px;height:24px;}
-.converter-meta {padding:7px 0 0;color:var(--text-muted);text-align:center;font-size:.6875rem;line-height:1.32;}
-.converter-rate,.converter-error {margin:0;overflow-wrap:anywhere;}
-.converter-error {color:var(--error-text);}
-.converter-source {display:flex;flex-wrap:wrap;justify-content:center;column-gap:8px;margin-top:2px;}
-.converter-source a {color:inherit;text-decoration:underline;}
-.converter-meta [hidden] {display:none;}
+/* The rate provider is credited within the card, without a footer. */
+.converter-credit {
+ position:absolute;inset:1px auto auto 5px;display:grid;place-items:center;
+ width:44px;height:44px;color:var(--text-muted);border-radius:8px;
+}
+.converter-credit .ic {width:14px;height:14px;}
+.converter-error {margin:7px 2px 0;color:var(--error-text);font-size:.8125rem;overflow-wrap:anywhere;}
 html[data-input-modality="keyboard"] .converter-view :is(.converter-amount,.converter-result):focus,
 html[data-input-modality="keyboard"] .converter-currency:has(select:focus) {
  outline:2px solid var(--accent);outline-offset:3px;
@@ -72,5 +73,4 @@ html[data-keyboard-open="true"] .converter-controls {margin-top:0;}
  .converter-card-input {min-height:94px;padding-top:35px;}
  .converter-clear {inset:0 4px auto auto;}
  .converter-controls {padding-top:7px;}
- .converter-meta {padding-top:4px;}
 }
