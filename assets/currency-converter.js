@@ -4,7 +4,7 @@ import { spendingConversion, spendingMoney } from './spending.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
 import { cIcon, tripPath } from './trip-presenters.js';
-import { CURRENCIES, esc, svg, toast } from './ui-primitives.js';
+import { CURRENCIES, esc, toast } from './ui-primitives.js';
 
 'use strict';
 
@@ -71,7 +71,7 @@ class CompactConverterView extends View {
     this.trip = app.store.get(params.id);
     this.title = 'Converter'; this.tab = 'convert'; this.companion = true; this.showBack = false;
     app._converterStates = app._converterStates || new Map();
-    if (!app._converterStates.has(params.id)) app._converterStates.set(params.id, {amount:'100'});
+    if (!app._converterStates.has(params.id)) app._converterStates.set(params.id, {amount:'100',active:'from'});
     this.state = app._converterStates.get(params.id);
     const preferred = app._converterDefaultTo?.get(params.id);
     this.from = Storage.get('conv_from_' + params.id) || this.trip?.baseCurrency || 'AED';
@@ -100,14 +100,14 @@ class CompactConverterView extends View {
         <div class="converter-card converter-card-input">
           <button type="button" class="converter-clear" data-converter-key="clear">Clear</button>
           ${this.picker('converterFrom', this.from, 'From currency')}
-          <div class="converter-quantity"><input id="converterAmount" class="converter-amount" type="text" inputmode="none" autocomplete="off" spellcheck="false" value="${esc(this.state.amount)}" placeholder="0" aria-label="Amount to convert" aria-describedby="converterRate converterError"></div>
+          <div class="converter-quantity"><input id="converterAmount" class="converter-amount" type="text" inputmode="none" autocomplete="off" spellcheck="false" value="${esc(this.state.amount)}" placeholder="0" aria-label="From amount" aria-describedby="converterRate converterError"></div>
         </div>
-        <button type="button" id="converterSwap" class="converter-swap" aria-label="Swap currencies">${svg('exchange')}</button>
         <div class="converter-card converter-card-output">
           ${this.picker('converterTo', this.to, 'To currency')}
-          <div class="converter-quantity converter-display"><output id="converterResult" class="converter-result" aria-label="Converted amount" aria-live="polite"></output></div>
+          <div class="converter-quantity"><input id="converterResult" class="converter-result" type="text" inputmode="none" autocomplete="off" spellcheck="false" placeholder="—" aria-label="To amount" aria-describedby="converterRate converterError"></div>
         </div>
       </div>
+      <output id="converterAnnouncement" class="sr-only" aria-live="polite"></output>
       <div class="converter-controls">
         <div class="converter-keypad" role="group" aria-label="Number keypad">${['1','2','3','4','5','6','7','8','9','.','0','backspace'].map(key=>`<button type="button" data-converter-key="${key}" aria-label="${key==='backspace'?'Backspace':key==='.'?'Decimal point':key}">${key==='backspace'?converterBackspace:key}</button>`).join('')}</div>
         <div class="converter-meta"><p id="converterError" class="converter-error" role="alert" hidden></p>
@@ -120,13 +120,15 @@ class CompactConverterView extends View {
   mount() {
     if (!this.trip) return;
     this._mounted = true;
-    this.amountEl = this.el.querySelector('#converterAmount');
+    this.assignAmountFields();
     this.fromEl = this.el.querySelector('#converterFrom');
     this.toEl = this.el.querySelector('#converterTo');
-    this.amountEl.addEventListener('input', () => { this.state.amount = this.amountEl.value; this.update(); });
+    for(const [side,field] of Object.entries(this.amountFields)){
+      field.addEventListener('focus',()=>this.activate(side));
+      field.addEventListener('input',()=>{this.state.active=side;this.state.amount=field.value;this.update();});
+    }
     this.fromEl.addEventListener('change', () => this.choose(this.fromEl.value, this.to));
     this.toEl.addEventListener('change', () => this.choose(this.from, this.toEl.value));
-    this.el.querySelector('#converterSwap').addEventListener('click', () => this.choose(this.to, this.from));
     this.el.querySelectorAll('[data-converter-key]').forEach(button=>button.addEventListener('click',()=>this.enter(ConverterModel.key(this.state.amount,button.dataset.converterKey))));
 
     this._online = () => { this.update(); this.refreshRates(); };
@@ -138,8 +140,17 @@ class CompactConverterView extends View {
     // a network request; refresh only the existing provider when online.
     this.refreshRates();
   }
+  assignAmountFields(){
+    this.amountFields={from:this.el.querySelector('#converterAmount'),to:this.el.querySelector('#converterResult')};
+  }
+  activate(side){
+    if(side===this.state.active)return;
+    this.state.amount=this.amountFields[side].dataset.editableValue||'';
+    this.state.active=side;
+    this.update();
+  }
   enter(amount) {
-    this.state.amount=amount;this.amountEl.value=amount;this.update();
+    this.state.amount=amount;this.update();
   }
   choose(from, to) {
     const previous = {from:this.from, to:this.to};
@@ -161,15 +172,17 @@ class CompactConverterView extends View {
   }
   // Also paints a read-only swipe preview without mounting or requesting rates.
   paintValues({animate=false}={}) {
-    this.amountEl=this.el.querySelector('#converterAmount');
+    this.assignAmountFields();
     this.fromEl=this.el.querySelector('#converterFrom');this.toEl=this.el.querySelector('#converterTo');
     for (const picker of [this.fromEl,this.toEl]) {
       const label=picker.closest('label');
       label.querySelector('[data-code]').textContent=picker.value;
       label.querySelector('[data-currency-name]').textContent=converterCurrencyName(picker.value);
     }
-    this.amountEl.style.setProperty('--value-length',String(Math.max(5,this.amountEl.value.length)));
-    const value = ConverterModel.calculate(this.app, this.amountEl.value, this.from, this.to);
+    const active=this.state.active==='to'?'to':'from',computed=active==='from'?'to':'from';
+    const value=ConverterModel.calculate(this.app,this.state.amount,this[active],this[computed]);
+    const formatted=spendingMoney(value.result,this[computed]);
+    const number=formatted==='—'?'':formatted.slice(this[computed].length+1);
     const paint=(selector,commit)=>{
       const region=this.el.querySelector(selector);
       // Currency changes fade the result in place. Typing, keypad input and
@@ -178,20 +191,26 @@ class CompactConverterView extends View {
       if(typeof AppMotion!=='undefined'&&region)AppMotion.cancelFade?.(region);
       commit();
     };
-    paint('.converter-display',()=>{
-      const output=this.el.querySelector('#converterResult');
-      const formatted=spendingMoney(value.result,this.to);
-      const number=formatted==='—'?formatted:formatted.slice(this.to.length+1);
-      output.textContent=number;
-      output.style.setProperty('--value-length',String(Math.max(5,number.length)));
-      output.setAttribute('aria-label',number==='—'?'Converted amount unavailable':number+' '+this.to);
+    const editable=this.amountFields[active],calculated=this.amountFields[computed];
+    if(editable.value!==this.state.amount)editable.value=this.state.amount;
+    editable.dataset.editableValue=this.state.amount;
+    editable.placeholder='0';
+    editable.setAttribute('aria-invalid',String(!value.valid));
+    editable.style.setProperty('--value-length',String(Math.max(5,editable.value.length)));
+    AppMotion.cancelFade?.(editable.parentElement);
+    paint(computed==='to'?'.converter-card-output .converter-quantity':'.converter-card-input .converter-quantity',()=>{
+      if(calculated.value!==number)calculated.value=number;
+      calculated.dataset.editableValue=number.replace(/,/g,'');
+      calculated.placeholder='—';
+      calculated.setAttribute('aria-invalid','false');
+      calculated.style.setProperty('--value-length',String(Math.max(5,number.length)));
+      this.el.querySelector('#converterAnnouncement').textContent=number?number+' '+this[computed]:'';
     });
     paint('.converter-meta',()=>{
       const fetched=this.el.querySelector('#converterFetched');fetched.textContent=this.from===this.to?'':ConverterModel.fetchedAt(this.app,this.from,this.to);fetched.hidden=!fetched.textContent;
       const error=this.el.querySelector('#converterError');error.hidden=value.valid;error.textContent=value.valid?'':'Enter a valid amount.';
-      this.el.querySelector('#converterRate').textContent=ConverterModel.rate(this.app,this.from,this.to,navigator.onLine);
+      this.el.querySelector('#converterRate').textContent=ConverterModel.rate(this.app,this[active],this[computed],navigator.onLine);
     });
-    this.amountEl.setAttribute('aria-invalid',value.valid?'false':'true');
   }
 
   refreshRates() {

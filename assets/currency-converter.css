@@ -6,6 +6,7 @@
  padding-top:clamp(0px,calc((100dvh - 568px) * .21),64px);
 }
 .converter-view .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+.converter-cards {display:grid;gap:10px;}
 .converter-card {
  display:grid;grid-template-columns:minmax(0,.76fr) minmax(0,1fr);
  gap:0 10px;align-items:center;padding:12px 15px;
@@ -18,11 +19,6 @@
  position:absolute;inset:1px 7px auto auto;min-width:52px;min-height:44px;
  padding:3px 8px;color:var(--accent);font-size:.875rem;font-weight:650;border-radius:8px;
 }
-.converter-swap {
- display:grid;place-items:center;width:44px;height:44px;margin:2px auto;padding:8px;
- border:0;border-radius:50%;background:color-mix(in srgb,var(--bg) 88%,var(--accent));color:var(--accent);
-}
-.converter-swap .ic {width:23px;height:23px;transform:rotate(90deg);}
 .converter-currency {
  position:relative;display:flex;align-items:center;min-height:44px;min-width:0;
  border-radius:7px;text-align:left;
@@ -46,8 +42,8 @@
  font-size:clamp(1.125rem,calc((100cqi / var(--value-length,5)) * 1.54),2.75rem);
  letter-spacing:-.028em;font-variant-numeric:tabular-nums;
 }
-.converter-view .converter-amount {caret-color:var(--accent);}
-.converter-view .converter-amount::placeholder {color:var(--text-muted);}
+.converter-view .converter-amount,.converter-view .converter-result {caret-color:var(--accent);}
+.converter-view :is(.converter-amount,.converter-result)::placeholder {color:var(--text-muted);}
 .converter-view .converter-result {color:var(--accent);overflow-wrap:anywhere;align-content:center;}
 .converter-controls {margin-top:auto;padding-top:clamp(10px,2.8dvh,24px);}
 .converter-keypad {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 5px;}
@@ -64,7 +60,7 @@
 .converter-source {display:flex;flex-wrap:wrap;justify-content:center;column-gap:8px;margin-top:2px;}
 .converter-source a {color:inherit;text-decoration:underline;}
 .converter-meta [hidden] {display:none;}
-html[data-input-modality="keyboard"] .converter-view .converter-amount:focus,
+html[data-input-modality="keyboard"] .converter-view :is(.converter-amount,.converter-result):focus,
 html[data-input-modality="keyboard"] .converter-currency:has(select:focus) {
  outline:2px solid var(--accent);outline-offset:3px;
 }
@@ -75,7 +71,6 @@ html[data-keyboard-open="true"] .converter-controls {margin-top:0;}
  .converter-card {min-height:76px;padding:8px 14px;}
  .converter-card-input {min-height:94px;padding-top:35px;}
  .converter-clear {inset:0 4px auto auto;}
- .converter-swap {margin-block:0;}
  .converter-controls {padding-top:7px;}
  .converter-meta {padding-top:4px;}
 }
