@@ -3,7 +3,7 @@
 const AppMotion = (() => {
  let transitionCapture=null;
  function connectTransitionCapture(captureLayer){transitionCapture=captureLayer;}
- const dayCurtainDuration=520,dayCurtainEasing='cubic-bezier(.33,.08,.3,1)';
+ const dayCurtainDuration=520,dayCurtainEasing='cubic-bezier(.38,0,.38,1)';
  const duration=180,easing='cubic-bezier(.2,.7,.2,1)';
  const fades=new WeakMap(),activeFades=new Set(),reveals=new WeakMap(),dayCurtains=new WeakMap();
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -109,19 +109,19 @@ const AppMotion = (() => {
   while((pending=[...activeFades].filter(s=>s.element===element||element?.contains(s.element)||s.element.contains(element))).length)await Promise.all(pending.map(s=>s.done));
  }
  function finishFade(element){cancelFade(element);}
- /* The outgoing edge leads the incoming edge down the page. A strip of
-    page background between them keeps adjacent days from touching. */
+ /* A short gradient bridges the two downward-moving edges. It conceals
+    the snapshot's cut, so both sets of stops stay still and soften at the seam. */
  function cancelDayCurtain(owner,{keep=false}={}){
   const state=dayCurtains.get(owner);
   if(!state)return;
   dayCurtains.delete(owner);
   if(state.onScroll)window.removeEventListener('scroll',state.onScroll);
+  if(state.frame)cancelAnimationFrame(state.frame);
   if(keep){
-   state.layer.style.clipPath=getComputedStyle(state.layer).clipPath;
-   if(state.strip)state.strip.style.transform=getComputedStyle(state.strip).transform;
+   state.old.style.clipPath=getComputedStyle(state.old).clipPath;
+   state.strip.style.transform=getComputedStyle(state.strip).transform;
   }
-  state.animation?.cancel();
-  state.stripAnimation?.cancel();
+  state.animations.forEach(animation=>animation.cancel());
   if(!keep)state.layer.remove();
   return keep?state.layer:undefined;
  }
@@ -130,11 +130,13 @@ const AppMotion = (() => {
    cancelDayCurtain(owner);commit();return;
   }
   const previous=cancelDayCurtain(owner,{keep:true});
-  const source=outgoing.closest('.companion-view')||owner;
-  const layer=snapshot(source);
-  if(previous)layer.append(previous);
-  layer.dataset.dayWipe='true';
-  const state={layer,animation:null};dayCurtains.set(owner,state);
+  const old=snapshot(outgoing.closest('.companion-view')||owner);
+  if(previous)old.append(previous);
+  const layer=document.createElement('div'),strip=document.createElement('div');
+  layer.className='motion-snapshot';layer.inert=true;
+  layer.setAttribute('aria-hidden','true');layer.dataset.dayWipe='true';
+  Object.assign(layer.style,{position:'fixed',inset:'0',zIndex:'40',overflow:'hidden',pointerEvents:'none',contain:'strict'});
+  const state={layer,old,strip,animations:[]};dayCurtains.set(owner,state);
   const current=()=>dayCurtains.get(owner)===state;
   try{
    commit();
@@ -142,24 +144,34 @@ const AppMotion = (() => {
    if(!next)return;
    const top=Math.max(0,next.getBoundingClientRect().top-6),bottom=window.innerHeight;
    if(top>=bottom)return;
-   const mask=y=>'inset('+y+'px 0 0)';
-   const gap=Math.min(80,(bottom-top)*.19);
-   const strip=state.strip=document.createElement('div');
+   layer.style.clipPath='inset('+top+'px 0 0)';
+   const gap=Math.min(80,(bottom-top)*.19),feather=Math.min(32,gap*.5);
    strip.dataset.dayWipeGap='true';
-   Object.assign(strip.style,{position:'absolute',top:'0',left:'0',right:'0',height:gap+'px',background:'var(--bg)',zIndex:'41'});
-   layer.append(strip);
-   // Start with the strip clipped away so no row disappears on the first
-   // frame. Let its leading edge move ahead, then carry the gap offscreen.
-   const offset=.2,join=top+(bottom-top)*offset;
+   Object.assign(strip.style,{position:'absolute',top:'0',left:'0',right:'0',height:(gap+2*feather)+'px',zIndex:'41',
+    background:`linear-gradient(to bottom, transparent, var(--bg) ${feather}px, var(--bg) ${feather+gap}px, transparent)`});
+   layer.append(old,strip);document.body.append(layer);
+   // Start with the separator above the content. A flat center hides the
+   // exact cut at the start of the lower fade, even on fractional pixels.
+   const trail=top-gap-2*feather,lead=top-feather-.5,travel=bottom-trail;
    const timing={duration:dayCurtainDuration,easing:dayCurtainEasing,fill:'both'};
-   const position=y=>'translateY('+y+'px)';
-   state.animation=layer.animate([{clipPath:mask(top)},{clipPath:mask(join),offset},{clipPath:mask(bottom)}],timing);
-   state.stripAnimation=strip.animate([{transform:position(top-gap)},{transform:position(join),offset},{transform:position(bottom)}],timing);
+   const position=y=>({transform:'translateY('+y+'px)'});
+   // Insets beyond the viewport are valid; keep the same travel throughout
+   // so the solid seam and the snapshot's edge stay aligned.
+   const oldMask=y=>({clipPath:'inset('+y+'px 0 0)'});
+   Object.assign(old.style,{...oldMask(lead),willChange:'clip-path'});
+   Object.assign(strip.style,{...position(trail),willChange:'transform'});
+   state.animations=[old.animate([oldMask(lead),oldMask(lead+travel)],timing),strip.animate([position(trail),position(trail+travel)],timing)];
+   // Let the old frame paint once before spending any of the motion's
+   // timeline. A late first paint must not skip the top of the curtain.
+   state.animations.forEach(animation=>{animation.pause();animation.currentTime=0;});
+   state.frame=requestAnimationFrame(()=>{
+    state.frame=requestAnimationFrame(()=>{state.frame=null;state.animations.forEach(animation=>animation.play());});
+   });
    const start=window.scrollY;
    state.onScroll=()=>{if(current()&&window.scrollY!==start)cancelDayCurtain(owner);};
    window.addEventListener('scroll',state.onScroll,{passive:true});
-   await state.animation.finished.catch(()=>{});
-  }finally{if(current())cancelDayCurtain(owner);}
+   await Promise.all(state.animations.map(a=>a.finished.catch(()=>{})));
+  }finally{if(old.parentElement===document.body)old.remove();if(current())cancelDayCurtain(owner);}
  }
  function reveal(element,open){
   const from=element.hidden?0:element.getBoundingClientRect().height,previous=reveals.get(element);
