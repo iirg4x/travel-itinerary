@@ -117,7 +117,7 @@ class MapView extends View {
     this._mounted=true;
     this.el.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>{
       const i=Number(button.dataset.day);
-      if(i!==this.focus||this.dayTarget!=null)this.app.router.go(tripPath(this.trip.id,'map/'+(i+1)),{mapDay:true,resetScroll:true});
+      if(i!==this.focus||this.dayTarget!=null)this.app.router.go(tripPath(this.trip.id,'map/'+(i+1)),{resetScroll:true});
       else centerTripDay(this.el,{smooth:!AppMotion.reduced()});
     });
     this._disposeDayAnchor=mountTripDayAnchor(this.el,{from:this.dayStripStart,smooth:Number.isFinite(this.dayStripStart)&&!AppMotion.reduced()});
@@ -131,9 +131,8 @@ class MapView extends View {
         if(direction){event.preventDefault();this._select(this.selected+direction,true);}
       };
       this._disposeCardSwipe=attachMapCardSwipe(details.closest('.map-card'),details,{
-        beforeDrag:()=>this._cardMotion?.cancel(),
         canStep:direction=>this.selected+direction>=0&&this.selected+direction<this.records.length,
-        step:direction=>this._select(this.selected+direction,true,{fade:false})
+        step:direction=>this._select(this.selected+direction,true)
       });
     }
     const addPin=this.el.querySelector('#mapAddPin');
@@ -279,24 +278,19 @@ class MapView extends View {
       node?.classList.toggle('selected',on);node?.setAttribute('aria-pressed',String(on));marker.setZIndexOffset(on?1000:0);
     }
   }
-  _select(index,follow,{fade=true}={}){
+  _select(index,follow){
     if(!this._alive()||index<0||index>=this.records.length||index===this.selected)return;
     this.selected=index;this._paintSelection();
     const marker=this._markerForSelected();
     if(follow&&marker){
       this._map.stop();this._map.panInside(marker.getLatLng(),{padding:[40,40],animate:!AppMotion.reduced(),duration:.22});
     }
-    this._cardMotion?.cancel();
-    if(fade&&!AppMotion.reduced()){
-      const label=this.el.querySelector('#mapStopLink');
-      this._cardMotion=label.animate?.([{opacity:.35},{opacity:1}],{duration:AppMotion.duration,easing:AppMotion.easing});
-    }
   }
   unmount(){
     this._disposeDayAnchor?.();
     this._mounted=false;this._mapAttempt=(this._mapAttempt||0)+1;clearTimeout(this._loadTimer);this._loading=false;
     window.removeEventListener('online',this._onOnline);window.removeEventListener('offline',this._onOffline);
-    this._disposeCardSwipe?.();this._cardMotion?.cancel();this._schematicResize?.disconnect();this._disposeMap();
+    this._disposeCardSwipe?.();this._schematicResize?.disconnect();this._disposeMap();
   }
 }
 export { MapView };

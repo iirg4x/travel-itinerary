@@ -118,10 +118,10 @@ class Router {
     const target=opts?.resetScroll?0:opts?.keepScroll?prevY:(this._scrollPositions.get(key)||0);
     const outlet=document.getElementById('outlet');
     const revision=this._navigationRevision=(this._navigationRevision||0)+1;
-    const mapDay=opts?.mapDay&&!opts?.instant&&this.current?.tab==='map'&&view.tab==='map'&&this.current.trip?.id===view.trip?.id&&this.current.focus!==view.focus;
+    const mapDay=!opts?.instant&&this.current?.tab==='map'&&view.tab==='map'&&this.current.trip?.id===view.trip?.id&&this.current.focus!==view.focus;
     const oldView=this.current?.el;
-    const dayPaint=tripDay||mapDay?captureTripDayPaint(oldView,mapDay?view.focus:view.idx):null;
-    if(dayPaint)view.dayStripStart=oldView?.querySelector('.day-selector')?.scrollLeft;
+    const dayPaint=tripDay?captureTripDayPaint(oldView,view.idx):null;
+    if(tripDay||mapDay)view.dayStripStart=oldView?.querySelector('.day-selector')?.scrollLeft;
     if(tripDay||mapDay)this.current.dayTarget=mapDay?view.focus:view.idx;
     else AppMotion.cancelDayTransition?.(outlet);
     this._selectionFeedback(view,path,!!(tripDay||mapDay));
@@ -142,8 +142,8 @@ class Router {
       if(tripDay||mapDay){
         TabMotion.finish();
         AppMotion.cancelFade(outlet);
-        const region=mapDay?'.map-stage':'.companion-timeline:not(:empty),.companion-empty-day';
-        return AppMotion.transitionDay(outlet,commit,()=>view.el?.querySelector(region));
+        if(mapDay){commit();return;}
+        return AppMotion.transitionDay(outlet,commit,()=>view.el?.querySelector('.companion-timeline:not(:empty),.companion-empty-day'));
       }
       if(opts?.tabGesture&&typeof TabMotion!=='undefined')return TabMotion.commit(opts.tabGesture,outlet,commit);
       if(this.current&&!opts?.instant&&(tabDirection||opts?.tabReselect)&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,tabDirection||-1);

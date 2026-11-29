@@ -3,7 +3,7 @@ import { TabMotion } from './navigation-motion.js';
 import { View } from './router.js';
 import { SpendingModel } from './spending-model.js';
 import { AppData } from './storage-repository.js';
-import { cIcon, tripDaySelector, mountTripDayAnchor, centerTripDay, captureTripDayPaint, animateTripDayPaint } from './trip-presenters.js';
+import { cIcon, tripDaySelector, mountTripDayAnchor, centerTripDay } from './trip-presenters.js';
 import { CATS, CURRENCIES, CURRENCY_GROUPS, MO, esc, svg, toast } from './ui-primitives.js';
 
 'use strict';
@@ -225,8 +225,7 @@ class CompanionSpendingView extends View {
       staged.querySelectorAll('[data-expense-id]').forEach(node=>{const old=oldRows.get(node.dataset.expenseId);if(!old)return;old.innerHTML=node.innerHTML;old.setAttribute('aria-label',node.getAttribute('aria-label'));node.replaceWith(old);});
       this.el.replaceChildren(...staged.childNodes);
       this._disposeDayAnchor?.();
-      this._disposeDayAnchor=mountTripDayAnchor(this.el,{from:options.dayFrom,smooth:options.motion==='day'&&!AppMotion.reduced()});
-      if(options.dayPaint)animateTripDayPaint(this.el,options.dayPaint,AppMotion.easing);
+      this._disposeDayAnchor=mountTripDayAnchor(this.el,{from:options.dayFrom,smooth:Number.isFinite(options.dayFrom)&&!AppMotion.reduced()});
       let target=id?this.el.querySelector('#'+id):day!==false&&day!=null?this.el.querySelector(`[data-day="${Number(day)}"]`):category?[...this.el.querySelectorAll('[data-category]')].find(el=>el.dataset.category===category):null;
       if(target&&(target.disabled||target.hidden||!target.getClientRects().length))target=null;
       if(!target&&keyboardFocus)target=this.el.querySelector(id==='spendClear'?'#spendSearch':'#addExpBtn');
@@ -235,16 +234,8 @@ class CompanionSpendingView extends View {
       options.afterCommit?.();
       if(options.motion==='move'&&!AppMotion.reduced())this.el.querySelectorAll('[data-expense-id]').forEach(node=>{const old=before.get(node.dataset.expenseId);if(!old)return;const next=node.getBoundingClientRect(),x=old.left-next.left,y=old.top-next.top;if((Math.abs(x)>.5||Math.abs(y)>.5)&&node.animate)this._rowMotion.push(node.animate([{transform:'translate('+x+'px,'+y+'px)'},{transform:'translate(0,0)'}],{duration:AppMotion.duration,easing:AppMotion.easing}));});
     };
-    if(options.motion==='day'){
-      const pending=AppMotion.transitionDay(this.el,render,()=>this.el.querySelector('.spend-day-content'),{curtain:false});
-      this._dayMotion=pending;
-      pending.finally(()=>{if(this._dayMotion===pending)this._dayMotion=null;});
-      return pending;
-    }
-    AppMotion.cancelDayTransition?.(this.el);
     if(options.motion==='slide'&&typeof TabMotion!=='undefined')return TabMotion.slide(this.el,render,options.direction||1);
-    if(options.motion==='fade')return AppMotion.fadeSwap(this.el,render);
-    AppMotion.cancelFade(this.el);render();return Promise.resolve(true);
+    render();return Promise.resolve(true);
   }
   showActivity(category='all') {
     this._activityLimit=60;
@@ -262,7 +253,7 @@ class CompanionSpendingView extends View {
       const restore=()=>this.el.querySelector('#'+trigger.id)?.focus({preventScroll:true});
       if(!changed){restore();return;}
       apply(value);this._activityLimit=60;
-      this.rerender(false,{motion:'fade',afterCommit:restore});
+      this.rerender(false,{afterCommit:restore});
     });
   }
   selectOverviewPeriod(value){
@@ -270,10 +261,9 @@ class CompanionSpendingView extends View {
     if(!selected)return;
     if(s.period===value){centerTripDay(this.el,{smooth:!AppMotion.reduced()});return;}
     const dayFrom=this.el.querySelector('.day-selector')?.scrollLeft;
-    const dayPaint=captureTripDayPaint(this.el,selected.dayIndex);
     s.period=s.activityPeriod=value;
     if(Number.isInteger(selected.dayIndex)){s.sharedDay=selected.dayIndex;this.app.setLastDay(this.trip.id,selected.dayIndex);}
-    return this.rerender(false,{motion:'day',dayFrom,dayPaint});
+    return this.rerender(false,{dayFrom});
   }
   openPeriodPicker(trigger) {
     trigger.focus({preventScroll:true});
@@ -291,10 +281,10 @@ class CompanionSpendingView extends View {
       await ui.close({restoreFocus:false});
       if(this.app.router.current!==this||!this.el.isConnected||this.app._activeSheet)return;
       const restore=()=>this.el.querySelector('#'+trigger.id)?.focus({preventScroll:true});
-      if(changed)this.rerender(false,{motion:'fade',afterCommit:restore});else restore();
+      if(changed)this.rerender(false,{afterCommit:restore});else restore();
     };
   }
-  unmount(){this._disposeDayAnchor?.();AppMotion.cancelDayTransition?.(this.el);AppMotion.cancelFade(this.el);this._rowMotion?.forEach(animation=>animation.cancel());if(this._searchFrame)cancelAnimationFrame(this._searchFrame);}
+  unmount(){this._disposeDayAnchor?.();this._rowMotion?.forEach(animation=>animation.cancel());if(this._searchFrame)cancelAnimationFrame(this._searchFrame);}
   mount() {
     if (!this.trip) return;
     this._disposeDayAnchor=mountTripDayAnchor(this.el);
@@ -309,7 +299,7 @@ class CompanionSpendingView extends View {
       else if (button.id === 'spendSeeAll') this.showActivity();
       else if (button.id === 'spendBack') this.showOverview();
       else if (button.id === 'spendMore') { const prior=this._activityLimit||60;this._activityLimit=prior+60;this.updateActivityList({focusIndex:prior}); }
-      else if (button.id === 'spendClear') { this._activityLimit=60;s.search=''; s.category='all'; s.period=s.activityPeriod=s.activityInitialPeriod||s.period; this.rerender(false,{motion:'fade'}); }
+      else if (button.id === 'spendClear') { this._activityLimit=60;s.search=''; s.category='all'; s.period=s.activityPeriod=s.activityInitialPeriod||s.period; this.rerender(); }
       else if (button.id === 'spendWholeTrip') this.selectOverviewPeriod('all');
       else if (button.id === 'spendPDF') this.app.exportSpendPDF(this.trip,button);
       else if (button.id === 'spendDateFilter') this.openPeriodPicker(button);
@@ -336,7 +326,7 @@ class CompanionSpendingView extends View {
       if(id==='spendHomeCurrency'){
         const save=()=>{
           const previousData=this.app.store.trips[this.trip.id];
-          try{this.app.store.update(this.trip.id,{...previousData,homeCurrency:value});this.trip=this.app.store.get(this.trip.id);this.rerender(false,{motion:'fade'});}
+          try{this.app.store.update(this.trip.id,{...previousData,homeCurrency:value});this.trip=this.app.store.get(this.trip.id);this.rerender();}
           catch(error){event.target.value=this.trip.homeCurrency;toast(error.message||'Could not save currency');}
         };
         return typeof AppData==='undefined'?save():AppData.write(save);
@@ -344,7 +334,7 @@ class CompanionSpendingView extends View {
     });
     this.app.fx.refresh().then(()=>{if(this.app.router.current===this)this.updateAmounts();}).catch(()=>{});
   }
-  updateAmounts(){if(this._dayMotion||AppMotion.isFading(this.el)){clearTimeout(this._rateTimer);this._rateTimer=setTimeout(()=>{if(this.app.router.current===this)this.updateAmounts();},AppMotion.duration);return;}if(this.state.panel==='activity')this.updateActivityList();else this.rerender();}
+  updateAmounts(){if(this.state.panel==='activity')this.updateActivityList();else this.rerender();}
 }
 
 export { CompanionSpendingView, app_resetSpendingOverview, spendingArc, openSpendingChoiceDrawer, spendingChoiceTrigger, spendingCurrencyChoices, spendingCategory, spendingColor, spendingConversion, spendingCurrencyOptions, spendingDateLabel, spendingIcon, spendingMoney, spendingRange, spendingRateLabel, spendingSummary };
