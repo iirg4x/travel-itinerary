@@ -37,7 +37,7 @@ const TabNavigation=(()=>{
  }
  function install(app){
   const bar=document.getElementById('tabbar');if(!bar||bar.dataset.gestures==='ready')return;bar.dataset.gestures='ready';
-  bar.setAttribute('aria-label','Main navigation');let drag=null,suppress=null;
+  let drag=null,suppress=null;
   const cancel=()=>{if(drag?.motion)TabMotion.cancel(drag.motion);drag=null;};
   bar.addEventListener('click',event=>{
    if(suppress&&event.detail!==0&&event.timeStamp-suppress.time<500){event.preventDefault();event.stopPropagation();suppress=null;return;}

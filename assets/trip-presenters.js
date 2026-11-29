@@ -16,6 +16,8 @@ function cIcon(name){
  bed:'<path d="M3 4v17M21 12v9M3 17h18M3 9h6v8M9 10h9a3 3 0 0 1 3 3v4"/>',
  food:'<path d="M4 3v6q3 4 6 0V3M7 3v18M18 3v18M18 3q-6 6 0 10"/>',
  train:'<rect x="5" y="2" width="14" height="17" rx="4"/><path d="M5 12h14M9 19l-3 3M15 19l3 3M9 6h6"/><circle cx="9" cy="15" r=".7"/><circle cx="15" cy="15" r=".7"/>',
+ importFile:'<path d="M10 3h7l4 4v14H10M17 3v5h4M2 12h12m-4-4 4 4-4 4"/>',
+ downloadFile:'<path d="M6 3h10l4 4v14H6zM16 3v5h4M13 10v7m-3-3 3 3 3-3"/>',
  ticketStub:'<path d="M4 5h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6V6a1 1 0 0 1 1-1Z"/>',
  checklist:'<path d="m2 6 2 2 4-4M11 6h11m-11 6h11m-11 6h11M2 15l2 2 4-4"/>',
  archive:'<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v12h14V8m-9 4h4"/>',

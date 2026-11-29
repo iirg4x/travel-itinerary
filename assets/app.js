@@ -19,7 +19,7 @@ import { app_exportBackup, app_openDeleteTrip, app_openRestore, app_restoreBacku
 import { app_addStopTicket, app_attachTicketDetails, app_mountTripTickets, app_openSavedTickets, app_openStopTickets, app_openTicketFile, app_renderStopTicket, app_unmountTripTickets } from './ticket-ui.js';
 import { app_openDayJsonEditor, app_openJsonEditor, app_openTripForm, app_openTripMenu } from './trip-dialogs.js';
 import { app_openDayForm, app_openGroupStops, app_openMoveStop, app_openNewTripEditor, app_openStopForm, app_refreshDayRoute } from './trip-editor.js';
-import { TripLibraryModel, TripLibraryView, app_openTripLibraryOptions, app_openTripSwitcher } from './trip-library.js';
+import { TripLibraryModel, TripLibraryView, app_openTripSwitcher } from './trip-library.js';
 import { DayDetailView, OverviewView } from './trip-secondary-views.js';
 import { TripStore } from './trip-store.js';
 import { $, CURRENCY_GROUPS, MO, WD, esc, svg, toast } from './ui-primitives.js';
@@ -67,9 +67,12 @@ class App {
     this._back = view.showBack ? (view.back || null) : null;
     // tab bar
     const bar=$('#tabbar');
-    if(view.tab){
+    const library=typeof view.renderActionBar==='function';
+    bar.classList.toggle('library-actionbar',library);
+    bar.setAttribute('aria-label',library?'Trip library actions':'Main navigation');
+    if(view.tab||library){
       const id = view.params.id || this.store.activeId();
-      bar.innerHTML = this._tabs(id, view.tab, view);
+      bar.innerHTML = library?view.renderActionBar():this._tabs(id, view.tab, view);
       if(typeof TabMotion!=='undefined')TabMotion.setBarVisible(true,{immediate:!this.router._chromeMounted});else bar.classList.add('show');
     } else {
       if(typeof TabMotion!=='undefined')TabMotion.setBarVisible(false,{immediate:!this.router._chromeMounted});else {bar.classList.remove('show');bar.innerHTML='';}
@@ -216,7 +219,6 @@ class App {
   openStopTickets(...args){return app_openStopTickets.apply(this,args);}
   openTicketFile(...args){return app_openTicketFile.apply(this,args);}
   openTripForm(...args){return app_openTripForm.apply(this,args);}
-  openTripLibraryOptions(...args){return app_openTripLibraryOptions.apply(this,args);}
   openTripMenu(...args){return app_openTripMenu.apply(this,args);}
   openTripSwitcher(...args){return app_openTripSwitcher.apply(this,args);}
   refreshDayRoute(...args){return app_refreshDayRoute.apply(this,args);}

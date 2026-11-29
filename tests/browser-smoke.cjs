@@ -25,7 +25,7 @@ trips['release-map-names']={
 storage.trips_v1 = JSON.stringify(trips);
 const testTile = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+r2lYAAAAASUVORK5CYII=', 'base64');
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
-  '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.md': 'text/plain' };
+  '.webp': 'image/webp', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.md': 'text/plain' };
 
 function serve(request, response) {
   const pathname = new URL(request.url, 'http://localhost').pathname;
@@ -66,7 +66,26 @@ async function run(engine, base) {
   }, storage);
   try {
     await page.goto(base);
-    await page.getByRole('heading', { name: 'Your trips', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Your Trips', exact: true }).waitFor();
+    const libraryBar = page.getByRole('navigation',{name:'Trip library actions'});
+    assert.deepEqual(await libraryBar.getByRole('button').allTextContents(),['New trip','Import','Back up all data']);
+    assert.equal(await libraryBar.evaluate(bar=>getComputedStyle(bar).position),'fixed');
+    await page.waitForFunction(()=>document.querySelector('[data-trip="release-map-names"] img')?.naturalWidth>0);
+    assert.match(await page.locator('[data-trip="release-map-names"] img').getAttribute('src'),/switzerland.webp$/);
+    await libraryBar.getByRole('button',{name:'Import',exact:true}).tap();
+    const importMenu=page.getByRole('dialog',{name:'Import',exact:true});
+    await importMenu.getByRole('button',{name:'Choose from Files'}).waitFor();
+    await importMenu.getByRole('button',{name:'Paste itinerary JSON'}).waitFor();
+    await importMenu.getByRole('button',{name:'Restore a backup'}).waitFor();
+    assert.equal(await libraryBar.count(),0);
+    await importMenu.getByRole('button',{name:'Close'}).tap();
+    await libraryBar.waitFor();
+    await page.evaluate(()=>{
+      const download=__app.download;
+      __app.download=(name,raw)=>{window.libraryBackup={name,format:JSON.parse(raw).format};__app.download=download;};
+    });
+    await libraryBar.getByRole('button',{name:'Back up all data'}).tap();
+    await page.waitForFunction(()=>window.libraryBackup?.format==='travel-itinerary-backup');
     await page.locator('[data-trip="bellora"]').tap();
     await page.waitForURL('**/#/trip/bellora/day/3');
     await page.getByRole('link', { name: 'Trip', exact: true }).waitFor();
@@ -150,6 +169,9 @@ async function run(engine, base) {
       await page.locator('#tabbar [data-tab="' + key + '"]').tap();
       await page.waitForURL('**/#/trip/bellora/' + route);
       await page.waitForFunction(tab => document.querySelector('#tabbar [aria-current="page"]')?.dataset.tab === tab, key);
+      assert.equal(await page.locator('#outlet .trip-header').count(),key==='trip'?1:0);
+      assert.equal(await page.locator('#outlet .essentials-header').count(),0);
+
     }
     await page.locator('#tabbar [data-tab="convert"]').tap();
     await page.waitForURL('**/#/trip/bellora/currency');
@@ -179,6 +201,12 @@ async function run(engine, base) {
     assert.equal(await from.inputValue(),'CHF');
     assert.equal(await to.inputValue(),'AED');
     assert.equal(await page.locator('#tabbar [data-tab="convert"]').getAttribute('aria-current'),'page');
+    await page.waitForFunction(()=>{
+      const card=document.querySelector('.converter-card-output').getBoundingClientRect();
+      const pad=document.querySelector('.converter-keypad').getBoundingClientRect();
+      const bar=document.querySelector('#tabbar').getBoundingClientRect();
+      return Math.abs((pad.top-card.bottom)-(bar.top-pad.bottom))<=2;
+    },null,{timeout:4000});
     const originalViewport=page.viewportSize();
     await page.setViewportSize({width:320,height:568});
     const keypadFrame=await keypad.boundingBox(),converterBar=await page.locator('#tabbar').boundingBox();
@@ -292,13 +320,14 @@ async function run(engine, base) {
     await page.locator('#mapStopDetails').getByText('Morning market').waitFor();
     const recenter=page.getByRole('button', {name:'Recenter day route'});
     await page.evaluate(() => {
-      const view=__app.router.current;window.initialMapCenter=view._map.getCenter();
-      view._map.panBy([100,60],{animate:false});
+      __app.router.current._map.panBy([100,60],{animate:false});
     });
     await recenter.tap();
     await page.waitForFunction(() => {
-      const map=__app.router.current._map;
-      return map.project(map.getCenter()).distanceTo(map.project(window.initialMapCenter)) <= 2;
+      const view=__app.router.current,map=view._map;
+      const points=view.groups.map(group=>map.project(group.point));
+      const routeCenter=points[0].add(points[1]).divideBy(2);
+      return map.project(map.getCenter()).distanceTo(routeCenter)<=2&&view.groups.every(group=>map.getBounds().contains(group.point));
     });
     await page.locator('#mapStopDetails').tap();
     await page.getByRole('dialog',{name:'Morning market'}).waitFor();
@@ -321,7 +350,7 @@ async function run(engine, base) {
     const second = await context.newPage();
     second.on('pageerror', error => errors.push(error.message));
     await second.goto(base);
-    await second.getByRole('heading', { name: 'Your trips', exact: true }).waitFor();
+    await second.getByRole('heading', { name: 'Your Trips', exact: true }).waitFor();
     const addTrip = (window, id) => window.evaluate(async id => {const {AppData}=await import('./assets/storage-repository.js');return AppData.write(() => __app.importTripJSON({
       id, name: id, startDate:'2027-06-01', endDate:'2027-06-01', days:[]
     }));}, id);

@@ -32,8 +32,24 @@ test('landing startup resolves once and does not rewrite trip data or saved day'
 test('explicit saved day wins over today when opening a trip',()=>{assert.equal(run('TripLibraryModel.day(landingApp,sampleTrip)'),2);assert.equal(run('TripLibraryModel.path(landingApp,sampleTrip)'),'/trip/fiction%20%2F%20%25/day/3');});
 test('missing or out-of-range saved day falls back to current actual trip day',()=>{run('savedDay=null');assert.equal(run('TripLibraryModel.day(landingApp,sampleTrip)'),1);run('savedDay=99');assert.equal(run('TripLibraryModel.day(landingApp,sampleTrip)'),1);run('savedDay=2');});
 test('empty trip safely opens its ordinary first-day editor state',()=>{assert.equal(run('TripLibraryModel.path(landingApp,blankTrip)'),'/trip/empty/day/1');});
-test('new full-page landing has its own heading, scannable real metadata and import/create actions',()=>{const html=run('landing.render()');assert.match(html,/<h1>Your trips<\/h1>/);assert.match(html,/trip-library-list/);assert.match(html,/Harbor &amp; ridge/);assert.match(html,/(?:30 Jan – 1 Feb|Jan 30 – Feb 1,) 2028 · 3 days/);assert.match(html,/aria-label="New trip"/);assert.match(html,/type="file"/);assert.doesNotMatch(html,/sheet|menu-list|dashboard|expenses|visited/);});
-test('empty first install has no fake trip or disabled dead-end',()=>{const html=run('new TripLibraryView({...landingApp,store:{list:()=>[]}},{}).render()');assert.match(html,/Start with your itinerary/);assert.match(html,/Choose from Files/);assert.match(html,/Restore a backup/);assert.doesNotMatch(html,/data-trip=/);});
+test('the library renders a photo, real dates and a separate three-action bar',()=>{
+ const html=run('landing.render()'),bar=run('landing.renderActionBar()');
+ assert.match(html,/<h1>Your Trips<\/h1>/);assert.match(html,/Harbor &amp; ridge/);
+ assert.match(html,/assets\/trip-covers\/default.webp/);assert.match(html,/Jan 30 – Feb 1, 2028/);
+ assert.doesNotMatch(html,/sheet|menu-list|dashboard|expenses|visited|3 days/);
+ assert.deepEqual([...bar.matchAll(/id="([^"]+)"/g)].map(match=>match[1]),['libraryNew','libraryImport','backupAll']);
+});
+test('cover art is a local destination hint and ambiguous names use the fallback',()=>{
+ assert.equal(run("TripLibraryModel.cover({name:'Switzerland in spring'})"),'switzerland');
+ assert.equal(run("TripLibraryModel.cover({country:'Österreich'})"),'austria');
+ assert.equal(run("TripLibraryModel.cover({name:'Japan'})"),'japan');
+ assert.equal(run("TripLibraryModel.cover({name:'Japan and Austria'})"),'default');
+});
+test('empty first install has no fake trip or disabled dead-end',()=>{
+ const view=run('new TripLibraryView({...landingApp,store:{list:()=>[]}},{}).render()');
+ assert.match(view,/Start with your itinerary/);assert.doesNotMatch(view,/data-trip=/);
+ assert.match(run('landing.renderActionBar()'),/New trip.*Import.*Back up all data/);
+});
 test('trip activation uses exact saved-day route without changing stored content',()=>{run('landing.open(sampleTrip.id)');assert.equal(run('landingApp.router.path'),'/trip/fiction%20%2F%20%25/day/3');assert.deepEqual(Object.fromEntries(memory),protectedKeys);});
 test('title switcher returns the full page, leaving navigation admission to Router',()=>{assert.equal(run('App.prototype.openTripSwitcher.call(landingApp)'),true);assert.equal(run('landingApp.router.path'),'/trips');});
 test('one route table maps existing aliases and deep-link factories',()=>{run(`

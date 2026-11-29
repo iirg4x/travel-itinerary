@@ -86,7 +86,7 @@ class Router {
     // Selection responds to the tap before content fades. Keep the surrounding
     // chrome/layout in place until the invisible route commit.
     const bar=document.getElementById('tabbar');
-    if(view.tab && bar?.classList.contains('show')){
+    if(view.tab && this.current?.tab && bar?.classList.contains('show')){
       const focused=[...bar.querySelectorAll('.tab')].indexOf(document.activeElement);
       bar.innerHTML=this.app._tabs(view.params.id||this.app.store.activeId(),view.tab,view);
       if(focused>=0)bar.querySelectorAll('.tab')[focused]?.focus({preventScroll:true});

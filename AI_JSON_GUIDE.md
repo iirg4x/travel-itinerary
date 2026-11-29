@@ -10,9 +10,9 @@ The app is a static, installable travel companion with five tabs: **Trip**, **Ma
 
 Trip data lives locally on the device. There are no accounts or backend sync. An itinerary JSON file contains the trip plan, including checklist definitions, but **not expenses, checklist completion, visited progress, app selections, or local ticket attachments/references**. The app's separately labelled **full backup and restore** flow handles that local state. Do not invent a backup file from this itinerary schema.
 
-On first launch, **Choose from Files** opens the file picker for a `.json` itinerary. Whole-trip file import, whole-trip JSON paste, and single-day JSON paste are separate flows:
+From **Your Trips → Import**, **Choose from Files** opens the file picker for a `.json` itinerary. Whole-trip file import, whole-trip JSON paste, and single-day JSON paste are separate flows:
 
-- Import one whole-trip JSON file using **Choose from Files**, or paste a whole trip through **Paste itinerary JSON** / the import dialog.
+- Open **Your Trips → Import**, then choose **Choose from Files** for an itinerary file or **Paste itinerary JSON** for copied JSON.
 - To replace one day, select that day, tap the **Day N of M** counter in **Trip** or the **Day N information** card in **Essentials**, then **Paste or edit this day’s JSON**.
 - Use **Restore a backup** only for a full backup exported by this app.
 
