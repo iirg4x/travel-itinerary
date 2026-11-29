@@ -205,12 +205,12 @@ class CompanionSpendingView extends View {
       if(options.motion==='move'&&!AppMotion.reduced())this.el.querySelectorAll('[data-expense-id]').forEach(node=>{const old=before.get(node.dataset.expenseId);if(!old)return;const next=node.getBoundingClientRect(),x=old.left-next.left,y=old.top-next.top;if((Math.abs(x)>.5||Math.abs(y)>.5)&&node.animate)this._rowMotion.push(node.animate([{transform:'translate('+x+'px,'+y+'px)'},{transform:'translate(0,0)'}],{duration:AppMotion.duration,easing:AppMotion.easing}));});
     };
     if(options.motion==='day'){
-      const pending=AppMotion.scaleDay(this.el,this.el.querySelector('.spend-day-content'),render,()=>this.el.querySelector('.spend-day-content'));
+      const pending=AppMotion.curtainDay(this.el,this.el.querySelector('.spend-day-content'),render,()=>this.el.querySelector('.spend-day-content'));
       this._dayMotion=pending;
       pending.finally(()=>{if(this._dayMotion===pending)this._dayMotion=null;});
       return pending;
     }
-    AppMotion.cancelDayScale?.(this.el);
+    AppMotion.cancelDayCurtain?.(this.el);
     if(options.motion==='slide'&&typeof TabMotion!=='undefined')return TabMotion.slide(this.el,render,options.direction||1);
     if(options.motion==='fade')return AppMotion.fadeSwap(this.el,render);
     AppMotion.cancelFade(this.el);render();return Promise.resolve(true);
@@ -271,7 +271,7 @@ class CompanionSpendingView extends View {
       if(changed)this.rerender(false,{motion:'fade',afterCommit:restore});else restore();
     };
   }
-  unmount(){this._disposeDayAnchor?.();AppMotion.cancelDayScale?.(this.el);AppMotion.cancelFade(this.el);this._rowMotion?.forEach(animation=>animation.cancel());if(this._searchFrame)cancelAnimationFrame(this._searchFrame);}
+  unmount(){this._disposeDayAnchor?.();AppMotion.cancelDayCurtain?.(this.el);AppMotion.cancelFade(this.el);this._rowMotion?.forEach(animation=>animation.cancel());if(this._searchFrame)cancelAnimationFrame(this._searchFrame);}
   mount() {
     if (!this.trip) return;
     this._disposeDayAnchor=mountTripDayAnchor(this.el);

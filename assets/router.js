@@ -123,7 +123,7 @@ class Router {
     const dayPaint=tripDay||mapDay?captureTripDayPaint(oldView,mapDay?view.focus:view.idx):null;
     if(dayPaint)view.dayStripStart=oldView?.querySelector('.day-selector')?.scrollLeft;
     if(tripDay||mapDay)this.current.dayTarget=mapDay?view.focus:view.idx;
-    else AppMotion.cancelDayScale?.(outlet);
+    else AppMotion.cancelDayCurtain?.(outlet);
     this._selectionFeedback(view,path,!!(tripDay||mapDay));
     const commit=()=>{
       if(revision!==this._navigationRevision)return;
@@ -143,7 +143,7 @@ class Router {
         TabMotion.finish();
         AppMotion.cancelFade(outlet);
         const region=mapDay?'.map-stage':'.companion-timeline:not(:empty),.companion-empty-day';
-        return AppMotion.scaleDay(outlet,oldView?.querySelector(region),commit,()=>view.el?.querySelector(region));
+        return AppMotion.curtainDay(outlet,oldView?.querySelector(region),commit,()=>view.el?.querySelector(region));
       }
       if(opts?.tabGesture&&typeof TabMotion!=='undefined')return TabMotion.commit(opts.tabGesture,outlet,commit);
       if(this.current&&!opts?.instant&&(tabDirection||opts?.tabReselect)&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,tabDirection||-1);
