@@ -4,7 +4,7 @@ const AppMotion = (() => {
  let transitionCapture=null;
  function connectTransitionCapture(captureLayer){transitionCapture=captureLayer;}
  const duration=180,easing='cubic-bezier(.2,.7,.2,1)';
- const fades=new WeakMap(),activeFades=new Set(),reveals=new WeakMap(),dayScales=new WeakMap();
+ const fades=new WeakMap(),activeFades=new Set(),reveals=new WeakMap(),dayCurtains=new WeakMap();
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  function settle(state,keepSnapshot=false){
   state.animation?.cancel();
@@ -108,32 +108,44 @@ const AppMotion = (() => {
   while((pending=[...activeFades].filter(s=>s.element===element||element?.contains(s.element)||s.element.contains(element))).length)await Promise.all(pending.map(s=>s.done));
  }
  function finishFade(element){cancelFade(element);}
- /* Scale only the content region. Keep the date bar and native scrolling in
-    place, and replace fully opaque content at the smallest scale. */
- function cancelDayScale(owner){
-  const state=dayScales.get(owner);
+ /* Use the same moving edge both ways: retract the old day upward,
+    then reveal the new day from the top. No content opacity or scale. */
+ function cancelDayCurtain(owner){
+  const state=dayCurtains.get(owner);
   if(!state)return;
-  dayScales.delete(owner);state.animation?.cancel();
+  dayCurtains.delete(owner);state.animation?.cancel();
  }
- async function scaleDay(owner,outgoing,commit,incoming){
-  const from=outgoing?parseFloat(getComputedStyle(outgoing).scale)||1:1;
-  cancelDayScale(owner);
-  if(reduced()||!outgoing?.animate||outgoing.getBoundingClientRect().top>=window.innerHeight){commit();return;}
-  const state={animation:null};dayScales.set(owner,state);
-  const current=()=>dayScales.get(owner)===state;
-  const shrink=.948;
+ function curtainEdges(element){
+  const rect=element.getBoundingClientRect(),height=rect.height;
+  const visibleStart=Math.max(0,Math.min(height,-rect.top));
+  const visibleEnd=Math.max(visibleStart,Math.min(height,window.innerHeight-rect.top+12));
+  const top=visibleStart-8;
+  const clip=bottom=>'inset('+top+'px -16px '+bottom+'px)';
+  return {open:clip(Math.max(0,height-visibleEnd)),closed:clip(height-visibleStart),visible:visibleEnd>visibleStart};
+ }
+ async function curtainDay(owner,outgoing,commit,incoming){
+  const from=outgoing?getComputedStyle(outgoing).clipPath:'none';
+  cancelDayCurtain(owner);
+  if(reduced()||!outgoing?.animate){commit();return;}
+  const edge=curtainEdges(outgoing);
+  if(!edge.visible){commit();return;}
+  const state={animation:null};dayCurtains.set(owner,state);
+  const current=()=>dayCurtains.get(owner)===state;
   const run=(element,a,b,ms,curve)=>{
-    state.animation=element.animate([{scale:String(a),transformOrigin:'center top'},{scale:String(b),transformOrigin:'center top'}],{duration:ms,easing:curve,fill:'both'});
-    return state.animation.finished.catch(()=>{});
+   state.animation=element.animate([{clipPath:a},{clipPath:b}],{duration:ms,easing:curve,fill:'both'});
+   return state.animation.finished.catch(()=>{});
   };
   try{
-   await run(outgoing,from,shrink,82,'cubic-bezier(.36,0,.75,.75)');
+   await run(outgoing,from==='none'?edge.open:from,edge.closed,112,'cubic-bezier(.3,0,.67,.75)');
    if(!current())return;
    state.animation.cancel();
    commit();
    const next=incoming();
-   if(next?.animate)await run(next,shrink,1,150,'cubic-bezier(.18,.72,.25,1)');
-  }finally{if(current())cancelDayScale(owner);}
+   if(next?.animate){
+    const nextEdge=curtainEdges(next);
+    if(nextEdge.visible)await run(next,nextEdge.closed,nextEdge.open,215,'cubic-bezier(.27,.65,.18,1)');
+   }
+  }finally{if(current())cancelDayCurtain(owner);}
  }
  function reveal(element,open){
   const from=element.hidden?0:element.getBoundingClientRect().height,previous=reveals.get(element);
@@ -143,7 +155,7 @@ const AppMotion = (() => {
   const animation=element.animate([{height:from+'px'},{height:to+'px'}],{duration,easing});reveals.set(element,animation);
   animation.finished.catch(()=>{}).then(()=>{if(reveals.get(element)!==animation)return;reveals.delete(element);element.hidden=!open;element.style.removeProperty('height');element.style.removeProperty('overflow');});
  }
- return Object.freeze({connectTransitionCapture,duration,easing,reduced,capture,fadeSwap,scaleDay,cancelDayScale,fadeContent:(element,commit)=>fadeSwap(element,commit,true),cancelFade,finishFade,whenFadeEnds,reveal,isFading:element=>fades.has(element)});
+ return Object.freeze({connectTransitionCapture,duration,easing,reduced,capture,fadeSwap,curtainDay,cancelDayCurtain,fadeContent:(element,commit)=>fadeSwap(element,commit,true),cancelFade,finishFade,whenFadeEnds,reveal,isFading:element=>fades.has(element)});
 })();
 
 export { AppMotion };

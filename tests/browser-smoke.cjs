@@ -161,7 +161,7 @@ async function run(engine, base) {
       return Math.abs((a.left+a.width/2)-(b.left+b.width/2))<=1.2;
     });
     await selectedDayIsCentered();
-    // Sample the two scale phases and confirm the timeline never changes opacity.
+    // Sample the outgoing and incoming curtain masks while the timeline stays opaque.
     const sampleDay=day=>page.evaluate(async day=>{
       const outlet=document.querySelector('#outlet');
       const choice=outlet.querySelector('[data-day="'+day+'"]');
@@ -174,10 +174,12 @@ async function run(engine, base) {
         if(!animation)return null;
         const frames=animation.effect.getKeyframes();
         animation.pause();animation.currentTime=animation.effect.getTiming().duration/2;
-        const target=animation.effect.target,style=getComputedStyle(target);
+        const style=getComputedStyle(animation.effect.target);
+        const bottom=clip=>parseFloat(clip.split(' ')[2]);
+        const from=bottom(frames[0].clipPath),to=bottom(frames.at(-1).clipPath),mid=bottom(style.clipPath);
         animation.play();
-        return {scale:Number(style.scale),opacity:Number(style.opacity),from:frames[0].scale,to:frames.at(-1).scale,
-          scaleOnly:frames.every(frame=>!('opacity' in frame)&&!('clipPath' in frame))};
+        return {from,to,mid,opacity:Number(style.opacity),
+          clipOnly:frames.every(frame=>!('opacity' in frame)&&!('scale' in frame)&&!('transform' in frame))};
       };
       const exit=sample(out);
       if(out){out.finish();await out.finished.catch(()=>{});await Promise.resolve();await Promise.resolve();}
@@ -197,22 +199,23 @@ async function run(engine, base) {
         focused:document.activeElement?.dataset.day===String(day)};
     },day);
     await page.emulateMedia({reducedMotion:'no-preference'});
-    const scaling=await sampleDay(0);
+    const curtains=await sampleDay(0);
     await page.waitForURL('**/#/trip/bellora/day/1');
-    for(const phase of [scaling.exit,scaling.entrance]){
-      assert.ok(phase?.scaleOnly&&phase.scale>.948&&phase.scale<1);
+    for(const phase of [curtains.exit,curtains.entrance]){
+      assert.ok(phase?.clipOnly&&phase.mid>Math.min(phase.from,phase.to)&&phase.mid<Math.max(phase.from,phase.to));
       assert.equal(phase.opacity,1);
     }
-    assert.equal(Number(scaling.exit.to),Number(scaling.entrance.from));
-    assert.equal(scaling.colorFades,true);
-    assert.equal(scaling.headerMoved,false);
-    assert.equal(scaling.slides,0);
-    assert.equal(scaling.focused,true);
+    assert.ok(curtains.exit.from<curtains.exit.to,'outgoing curtain retracts toward the top');
+    assert.ok(curtains.entrance.from>curtains.entrance.to,'incoming curtain reveals downward');
+    assert.equal(curtains.colorFades,true);
+    assert.equal(curtains.headerMoved,false);
+    assert.equal(curtains.slides,0);
+    assert.equal(curtains.focused,true);
     await selectedDayIsCentered();
-    assert.ok((await sampleDay(1)).entrance,'a second choice can interrupt the scale');
+    assert.ok((await sampleDay(1)).entrance,'a second choice can interrupt the curtain');
     await page.waitForURL('**/#/trip/bellora/day/2');
     await page.waitForFunction(()=>!document.querySelector('.companion-timeline').getAnimations({subtree:true}).length);
-    assert.equal((await sampleDay(1)).entrance,null,'tapping the selected day does not replay the scale');
+    assert.equal((await sampleDay(1)).entrance,null,'tapping the selected day does not replay the curtain');
     const tabSlide = await page.evaluate(() => {
       document.querySelector('#tabbar [data-tab="convert"]').click();
       return document.querySelectorAll('.tab-motion-stage').length;
@@ -685,7 +688,7 @@ async function run(engine, base) {
       await page.locator('.online-map-canvas[data-coverage="atlas"] .atlas-land').first().waitFor();
     }
     assert.deepEqual(errors, [], engine + ' unexpected page errors');
-    console.log(engine + ': landing, saved day, day scale, grouped map controls, four tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
+    console.log(engine + ': landing, saved day, reversible day curtain, grouped map controls, four tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
   } catch (error) {
     await screenshotError(page, engine);
     throw error;
