@@ -186,7 +186,25 @@ async function run(engine, base) {
         for (const motion of [clip, ...motions]) motion.play();
       }
       const nextHeader = viewport.querySelector('.trip-header').getBoundingClientRect();
-      return { clip: !!clip?.effect.getKeyframes()[0].clipPath, delays, intermediate,
+      const tile=viewport.querySelector('.day-choice.selected'),colorMotion=tile.getAnimations()[0];
+      let colorFades=false,outgoingVisible=false;
+      if(colorMotion){
+        const colors=colorMotion.effect.getKeyframes(),d=colorMotion.effect.getTiming().duration;
+        colorMotion.pause();colorMotion.currentTime=d/2;
+        const mid=getComputedStyle(tile).backgroundColor;
+        colorFades=colors[0].backgroundColor!==colors[1].backgroundColor&&mid!==colors[0].backgroundColor&&mid!==colors[1].backgroundColor;
+        colorMotion.play();
+      }
+      const outgoing=document.querySelector('[data-day-outgoing]');
+      const fade=outgoing?.getAnimations()[0];
+      if(fade){
+        fade.pause();fade.currentTime=fade.effect.getTiming().duration/2;
+        const alpha=Number(getComputedStyle(outgoing).opacity);
+        outgoingVisible=alpha>0&&alpha<1&&outgoing.firstElementChild.style.clipPath.startsWith('inset(');
+        fade.play();
+      }
+
+      return { clip: !!clip?.effect.getKeyframes()[0].clipPath, delays, intermediate, colorFades,outgoingVisible,
         headerMoved: nextHeader.x !== header.x || nextHeader.y !== header.y,
         slides: viewport.getAnimations().length + document.querySelectorAll('.tab-motion-stage').length,
         focused: document.activeElement?.dataset.day === String(day) };
@@ -195,6 +213,8 @@ async function run(engine, base) {
     const curtain = await sampleDay(0);
     await page.waitForURL('**/#/trip/bellora/day/1');
     assert.equal(curtain.clip, true);
+    assert.equal(curtain.colorFades,true,'the selected tile has a real color midpoint');
+    assert.equal(curtain.outgoingVisible,true,'previous itinerary remains visible as it fades');
     assert.ok(curtain.delays.length >= 2 && curtain.delays[1] > curtain.delays[0]);
     assert.ok(curtain.intermediate[0].opacity > 0 && curtain.intermediate[0].opacity < 1);
     assert.ok(curtain.intermediate[0].scale > .975 && curtain.intermediate[0].scale < 1);
@@ -220,6 +240,8 @@ async function run(engine, base) {
     const reducedDay = await sampleDay(2);
     await page.waitForURL('**/#/trip/bellora/day/3');
     assert.equal(reducedDay.clip, false);
+    assert.equal(reducedDay.colorFades,false);
+    assert.equal(reducedDay.outgoingVisible,false);
     assert.equal(reducedDay.delays.length, 0);
 
     await selectedDayIsCentered();
