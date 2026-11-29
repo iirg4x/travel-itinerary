@@ -500,6 +500,51 @@ async function run(engine, base) {
     await page.waitForURL('**/#/trip/bellora/map/3');
 
     await page.locator('#tabbar [data-tab="spend"]').tap();
+    const periodPicker=page.getByRole('dialog',{name:'Spending period'});
+    const pickPeriod=async(trigger,choice)=>{
+      await trigger.tap();
+      const options=periodPicker.locator('.spend-day-choice');
+      await options.first().waitFor();
+      assert.equal(await periodPicker.locator('select').count(),0);
+      const paints=await options.evaluateAll(rows=>rows.map(row=>{
+        const style=getComputedStyle(row);return {background:style.backgroundColor,tapHighlight:style.webkitTapHighlightColor};
+      }));
+      assert.equal(new Set(paints.map(paint=>paint.background)).size,1,'no highlighted selected period');
+      assert.ok(paints.every(paint=>paint.tapHighlight==='rgba(0, 0, 0, 0)'), 'no native tap highlight');
+      await periodPicker.getByRole('button',{name:choice}).tap();
+      await periodPicker.waitFor({state:'detached'});
+    };
+    const periodButton=page.getByRole('button',{name:/^Spending period:/});
+    await pickPeriod(periodButton,'Whole trip');
+    await page.getByRole('button',{name:'Spending period: Whole trip'}).waitFor();
+    await pickPeriod(periodButton,/^Day 3 ·/);
+    await page.getByRole('button',{name:/^Spending period: Day 3 ·/}).waitFor();
+    const exporter=page.getByRole('button',{name:'Export spending report'});
+    const exportAndReturn=async()=>{
+      await exporter.waitFor();
+      assert.equal(await exporter.evaluate(button=>button.previousElementSibling.id),'addExpBtn');
+      assert.equal(await page.getByRole('button',{name:'Spending options'}).count(),0);
+      await page.evaluate(()=>{window.print=()=>{window._printed=true;};window._printed=false;});
+      await exporter.tap();
+      const report=page.getByRole('dialog',{name:'Spending report'});
+      await report.getByRole('heading',{name:'All expenses'}).waitFor();
+      assert.ok(await report.locator('tbody tr').count()>1);
+      assert.equal(await page.locator('.sheet').count(),0);
+      await report.getByRole('button',{name:'Save as PDF'}).tap();
+      assert.equal(await page.evaluate(()=>window._printed),true);
+      await report.getByRole('button',{name:'Back',exact:true}).tap();
+      await report.waitFor({state:'detached'});
+      await page.waitForFunction(()=>document.activeElement?.id==='spendPDF');
+    };
+    await exportAndReturn();
+    await page.getByRole('button',{name:'See all'}).tap();
+    await page.getByRole('heading',{name:'Activity',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Expense filters'}).tap();
+    const activityDate=page.getByRole('button',{name:/^Expense date:/});
+    await pickPeriod(activityDate,'Whole trip');
+    await page.getByRole('button',{name:'Expense date: Whole trip'}).waitFor();
+    await exportAndReturn();
+    await page.getByRole('button',{name:'Back to spending'}).tap();
     await page.getByRole('button', { name: /add expense/i }).first().tap();
     const dialog = page.getByRole('dialog', { name: 'Add expense' });
     await dialog.waitFor();

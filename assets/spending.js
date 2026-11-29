@@ -97,7 +97,7 @@ class CompanionSpendingView extends View {
   build() { const el = super.build(); el.classList.add('companion-view', 'spending-view'); return el; }
   records() { return SpendingModel.chronological(this.app.expensesFor(this.trip.id)); }
   actions() {
-    return `<button type="button" id="addExpBtn" class="spend-add" aria-label="Add expense">${cIcon('plus')}</button><button type="button" class="spend-icon-button" id="spendMenu" aria-label="Spending options">${cIcon('dots')}</button>`;
+    return `<button type="button" id="addExpBtn" class="spend-add" aria-label="Add expense">${cIcon('plus')}</button><button type="button" class="spend-icon-button" id="spendPDF" aria-label="Export spending report">${cIcon('downloadFile')}</button>`;
   }
   header() {
     return this.state.panel === 'activity' ? `<header class="spend-header"><button type="button" id="spendBack" class="spend-icon-button" aria-label="Back to spending">${cIcon('chevron')}</button><h1>Activity</h1>${this.actions()}</header>` : '<h1 class="sr-only">Spending</h1>';
@@ -131,7 +131,7 @@ class CompanionSpendingView extends View {
       const missing = Object.entries(category.unknownOriginalTotals).map(([currency, amount]) => spendingMoney(amount,currency)).join(' + ');
       return `<li><button type="button" class="spend-category" data-category="${esc(category.key)}" style="--category-color:${spendingColor(category.key)}" aria-label="Show ${esc(category.label)} expenses, ${esc(spendingMoney(category.total,t.homeCurrency))}${missing ? ', plus ' + esc(missing) + ' without exchange rate' : ''}"><span class="spend-category-dot" aria-hidden="true"></span><span class="spend-category-name">${esc(category.label)}${missing ? `<small>${esc(missing)} · no rate</small>` : ''}</span><span class="spend-category-share">${esc(category.percentage || '')}</span><span class="spend-category-amount">${category.convertedCount ? esc(spendingMoney(category.total,t.homeCurrency)) : '—'}</span></button></li>`;
     }).join('');
-    return `<header class="spend-period"><div class="spend-period-arrows"><button type="button" id="spendPrevious" class="spend-icon-button" aria-label="Previous day" ${prev ? '' : 'disabled'}>${cIcon('chevron')}</button><button type="button" id="spendNext" class="spend-icon-button" aria-label="Next day" ${next ? '' : 'disabled'}>${cIcon('chevron')}</button></div><label class="spend-period-select"><span class="spend-period-value" aria-hidden="true"><span>${esc(periods[index].shortLabel)}</span>${cIcon('down')}</span><select id="spendPeriod" aria-label="Spending period">${periods.map(p => `<option value="${esc(p.value)}" ${p.value === s.period ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label><div class="spend-period-actions">${this.actions()}</div></header>
+    return `<header class="spend-period"><div class="spend-period-arrows"><button type="button" id="spendPrevious" class="spend-icon-button" aria-label="Previous day" ${prev ? '' : 'disabled'}>${cIcon('chevron')}</button><button type="button" id="spendNext" class="spend-icon-button" aria-label="Next day" ${next ? '' : 'disabled'}>${cIcon('chevron')}</button></div><button type="button" id="spendPeriod" class="spend-period-select" aria-haspopup="dialog" aria-label="Spending period: ${esc(periods[index].label)}"><span class="spend-period-value" aria-hidden="true"><span>${esc(periods[index].shortLabel)}</span>${cIcon('down')}</span></button><div class="spend-period-actions">${this.actions()}</div></header>
       <p class="spend-trip-range">${esc(s.period === 'all' ? spendingRange(t) : periods[index].dateLabel)}</p>
       <section class="spend-summary" aria-label="Spending breakdown"><div class="spend-ring-frame"><svg class="spend-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">${summary.ringMode === 'segments' ? ring : '<circle cx="120" cy="120" r="106" fill="none" stroke="var(--card-soft)" stroke-width="12"/>'}</svg><div class="spend-ring-center"><label class="spend-home-currency"><span class="spend-currency-value" aria-hidden="true"><span>${esc(t.homeCurrency)}</span>${cIcon('down')}</span><select id="spendHomeCurrency" aria-label="Total currency">${spendingCurrencyOptions(this.app,t.homeCurrency)}</select></label><div class="spend-total" id="spendTotal" style="--amount-characters:${Math.max(5,display.length)}" aria-live="polite">${esc(display)}</div><span class="spend-description">${caption}</span></div></div>
       ${summary.ringMode === 'refunds' ? '<p class="spend-ring-caption">A category has a negative total; shares are not shown.</p>' : !expenses.length ? '<p class="spend-ring-caption">No spending in this period</p>' : ''}
@@ -165,7 +165,7 @@ class CompanionSpendingView extends View {
   activity(records) {
     const s=this.state, {periods,categories,filtered,active}=this.activityData(records);
     const selected=periods.find(period=>period.value===s.period);
-    return `<p class="spend-trip-range">${esc(selected.value==='all'?'Whole trip':selected.label)}</p><div class="spend-search-toolbar"><label class="spend-search"><span class="sr-only">Search expenses</span><input id="spendSearch" type="search" placeholder="Search expenses" value="${esc(s.search)}" autocomplete="off"></label><button type="button" id="spendFilters" class="spend-icon-button spend-filter-button ${s.filters ? 'selected' : ''}" aria-label="Expense filters" aria-expanded="${s.filters}" aria-controls="spendFilterFields"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8m4 0h4M4 17h3m4 0h9"/><circle cx="14" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div><div id="spendFilterFields" ${s.filters ? '' : 'hidden'}><div class="spend-filters"><label>Category<select id="spendCategoryFilter"><option value="all">All categories</option>${categories.map(c => `<option value="${esc(c.key)}" ${s.category === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label><label>Date<select id="spendDateFilter">${periods.map(p => `<option value="${esc(p.value)}" ${s.activityPeriod === p.value ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label></div></div><div class="spend-activity-caption"><span id="spendResultCount" aria-live="polite">${filtered.length} expense${filtered.length === 1 ? '' : 's'}</span><button type="button" id="spendClear" class="spend-text-button" ${active ? '' : 'hidden'}>Clear filters</button></div><div id="expList">${this.activityLedger(records,filtered)}</div>`;
+    return `<p class="spend-trip-range">${esc(selected.value==='all'?'Whole trip':selected.label)}</p><div class="spend-search-toolbar"><label class="spend-search"><span class="sr-only">Search expenses</span><input id="spendSearch" type="search" placeholder="Search expenses" value="${esc(s.search)}" autocomplete="off"></label><button type="button" id="spendFilters" class="spend-icon-button spend-filter-button ${s.filters ? 'selected' : ''}" aria-label="Expense filters" aria-expanded="${s.filters}" aria-controls="spendFilterFields"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8m4 0h4M4 17h3m4 0h9"/><circle cx="14" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></div><div id="spendFilterFields" ${s.filters ? '' : 'hidden'}><div class="spend-filters"><label>Category<select id="spendCategoryFilter"><option value="all">All categories</option>${categories.map(c => `<option value="${esc(c.key)}" ${s.category === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label><div class="spend-date-field"><span>Date</span><button type="button" id="spendDateFilter" aria-haspopup="dialog" aria-label="Expense date: ${esc(selected.label)}"><span>${esc(selected.label)}</span>${cIcon('down')}</button></div></div></div><div class="spend-activity-caption"><span id="spendResultCount" aria-live="polite">${filtered.length} expense${filtered.length === 1 ? '' : 's'}</span><button type="button" id="spendClear" class="spend-text-button" ${active ? '' : 'hidden'}>Clear filters</button></div><div id="expList">${this.activityLedger(records,filtered)}</div>`;
   }
   render() { if (!this.trip) return this.app.notFound(); const records = this.records(); return this.header() + (this.state.panel === 'activity' ? this.activity(records) : this.overview(records)); }
   rerender(resetScroll = false, options = {}) {
@@ -206,6 +206,26 @@ class CompanionSpendingView extends View {
     button.setAttribute('aria-expanded',String(s.filters));button.classList.toggle('selected',s.filters);
     const fields=this.el.querySelector('#spendFilterFields');if(!s.filters&&fields.contains(document.activeElement))button.focus({preventScroll:true});AppMotion.reveal(fields,s.filters);
   }
+  openPeriodPicker(trigger) {
+    trigger.focus({preventScroll:true});
+    const periods=SpendingModel.periods(this.trip,this.records());
+    const ui=this.app.sheet(`<div class="sheet-title-row"><h3>Spending period</h3><button type="button" class="icon-btn" id="spendPeriodClose" aria-label="Close spending period">${cIcon('close')}</button></div><div class="spend-day-choices">${periods.map(({value,label})=>`<button type="button" class="spend-day-choice" data-spend-period="${esc(value)}"${value===this.state.period?' aria-current="true"':''}>${esc(label)}</button>`).join('')}</div>`);
+    ui.$('#spendPeriodClose').onclick=ui.close;
+    ui.$('.spend-day-choices').onclick=async event=>{
+      const choice=event.target.closest('[data-spend-period]');
+      if(!choice||!ui.isCurrent())return;
+      const value=choice.dataset.spendPeriod;
+      if(!periods.some(period=>period.value===value))return;
+      const changed=this.state.period!==value;
+      this.state.period=this.state.activityPeriod=value;
+      if(changed)this._activityLimit=60;
+      await ui.close({restoreFocus:false});
+      if(!this.el.isConnected||this.app.router.current!==this||this.app._activeSheet)return;
+      const restore=()=>this.el.querySelector('#'+trigger.id)?.focus({preventScroll:true});
+      if(changed)this.rerender(false,{motion:'fade',afterCommit:restore});
+      else restore();
+    };
+  }
   unmount(){AppMotion.cancelFade(this.el);this._rowMotion?.forEach(animation=>animation.cancel());if(this._searchFrame)cancelAnimationFrame(this._searchFrame);}
   mount() {
     if (!this.trip) return;
@@ -222,7 +242,8 @@ class CompanionSpendingView extends View {
       else if (button.id === 'spendFilters') this.toggleFilters();
       else if (button.id === 'spendClear') { this._activityLimit=60;s.search=''; s.category='all'; s.activityPeriod=s.period; this.rerender(false,{motion:'fade'}); }
       else if (button.id === 'spendPrevious' || button.id === 'spendNext') { const period=SpendingModel.adjacentPeriod(this.trip,s.period,button.id==='spendPrevious'?-1:1); if(period){s.period=period;s.activityPeriod=period;this.rerender(false,{motion:'fade'});} }
-      else if (button.id === 'spendMenu') { const ui=this.app.sheet(`<div class="spend-options-header"><h2>Spending options</h2><button type="button" id="spendMenuClose" class="spend-icon-button" aria-label="Close spending options">${cIcon('close')}</button></div><div class="menu-list"><button type="button" id="spendConverter"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/></svg> Currency converter</button><button type="button" id="spendPDF">${cIcon('document')} Export spending report</button></div>`);ui.$('#spendConverter').onclick=()=>{ui.close();this.app.openCurrencyConverter(this.trip,this.trip.homeCurrency);};ui.$('#spendPDF').onclick=()=>{ui.close();this.app.exportSpendPDF(this.trip);};ui.$('#spendMenuClose').onclick=ui.close; }
+      else if (button.id === 'spendPDF') this.app.exportSpendPDF(this.trip,button);
+      else if (button.id === 'spendPeriod' || button.id === 'spendDateFilter') this.openPeriodPicker(button);
     });
     this.el.addEventListener('input', event => {
       if(event.target.id!=='spendSearch')return;
@@ -234,9 +255,7 @@ class CompanionSpendingView extends View {
     });
     this.el.addEventListener('change', event => {
       const id=event.target.id, value=event.target.value, s=this.state;
-      if(id==='spendPeriod'){s.period=value;s.activityPeriod=value;this.rerender(false,{motion:'fade'});}
-      else if(id==='spendCategoryFilter'){this._activityLimit=60;s.category=value;this.rerender(false,{motion:'fade'});}
-      else if(id==='spendDateFilter'){this._activityLimit=60;s.period=value;s.activityPeriod=value;this.rerender(false,{motion:'fade'});}
+      if(id==='spendCategoryFilter'){this._activityLimit=60;s.category=value;this.rerender(false,{motion:'fade'});}
       else if(id==='spendHomeCurrency'){
         const save=()=>{
           const previousData=this.app.store.trips[this.trip.id];
