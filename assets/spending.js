@@ -14,6 +14,25 @@ function spendingMoney(amount, currency) {
   const digits = currency ? SpendingModel.fractionDigits(currency) : 2;
   return (currency ? currency + ' ' : '') + Number(amount).toLocaleString('en-US', {minimumFractionDigits:digits, maximumFractionDigits:digits});
 }
+function spendingChoiceTrigger(id,label,value,visible=value,currency=false){
+  return `<button type="button" class="expense-filter-chip${currency?' currency-choice-chip':''}" id="${id}" aria-haspopup="dialog" aria-label="${label}: ${esc(value)}"><span data-choice-value>${esc(visible)}</span>${cIcon('down')}</button>`;
+}
+function spendingCurrencyChoices(current,...extra){
+  return [...new Set([current,...extra.filter(code=>!CURRENCIES.includes(code)),...CURRENCIES])].filter(Boolean).map(code=>({value:code,label:code}));
+}
+function openSpendingChoiceDrawer(app,trigger,title,choices,current,onChoice){
+  trigger.focus({preventScroll:true});
+  const ui=app.sheet(`<div class="sheet-title-row"><h3>${title}</h3><button type="button" class="icon-btn" data-choice-close aria-label="Close ${title.toLowerCase()}">${cIcon('close')}</button></div><div class="spend-day-choices">${choices.map(({value,label})=>`<button type="button" class="spend-day-choice" data-spend-choice="${esc(value)}"${value===current?' aria-current="true"':''}>${esc(label)}</button>`).join('')}</div>`);
+  ui.$('[data-choice-close]').onclick=ui.close;
+  ui.$('.spend-day-choices').onclick=async event=>{
+    const choice=event.target.closest('[data-spend-choice]');
+    if(!choice||!ui.isCurrent())return;
+    const value=choice.dataset.spendChoice;
+    if(!choices.some(item=>item.value===value))return;
+    await ui.close({restoreFocus:false});
+    if(trigger.isConnected&&!app._activeSheet)onChoice(value,value!==current);
+  };
+}
 function spendingCurrencyOptions(app, selected) {
   return (!CURRENCIES.includes(selected) && selected ? `<option value="${esc(selected)}" selected>${esc(selected)}</option>` : '') + app.currencyOptions(selected);
 }
@@ -175,10 +194,9 @@ class CompanionSpendingView extends View {
     const category=categories.find(item=>item.key===s.category)?.label||'All categories';
     const currency=s.activityCurrency||this.trip.homeCurrency;
     const dayCaption=selected.date?selected.shortLabel+' · '+selected.dateLabel.slice(0,-5):selected.label;
-    const chip=(id,label,value,visible=value)=>`<button type="button" class="expense-filter-chip" id="${id}" aria-haspopup="dialog" aria-label="${label}: ${esc(value)}"><span>${esc(visible)}</span>${cIcon('down')}</button>`;
     return `<div class="expenses-ledger"><label class="spend-search expenses-search">${cIcon('search')}<span class="sr-only">Search expenses</span><input id="spendSearch" type="search" placeholder="Search expenses" value="${esc(s.search)}" autocomplete="off"></label>
-      <div class="expense-filter-bar" aria-label="Expense filters">${chip('spendCategoryFilter','Expense category',category)}${chip('spendDateFilter','Expense date',selected.label,dayCaption)}<button type="button" id="spendClear" class="spend-text-button"${active?'':' disabled'}>Reset</button></div>
-      <div class="expense-currency-bar">${chip('spendDisplayCurrency','Display currency',currency)}</div><span id="spendResultCount" class="sr-only" aria-live="polite">${filtered.length} expense${filtered.length===1?'':'s'}</span><div id="expList">${this.activityLedger(records,filtered)}</div></div>`;
+      <div class="expense-filter-bar" aria-label="Expense filters">${spendingChoiceTrigger('spendCategoryFilter','Expense category',category)}${spendingChoiceTrigger('spendDateFilter','Expense date',selected.label,dayCaption)}<button type="button" id="spendClear" class="spend-text-button"${active?'':' disabled'}>Reset</button></div>
+      <div class="expense-currency-bar">${spendingChoiceTrigger('spendDisplayCurrency','Display currency',currency,currency,true)}</div><span id="spendResultCount" class="sr-only" aria-live="polite">${filtered.length} expense${filtered.length===1?'':'s'}</span><div id="expList">${this.activityLedger(records,filtered)}</div></div>`;
   }
 
   render() { if (!this.trip) return this.app.notFound(); const records = this.records(); return this.header() + (this.state.panel === 'activity' ? this.activity(records) : this.overview(records)); }
@@ -226,21 +244,13 @@ class CompanionSpendingView extends View {
     this.rerender(false,{motion:'slide',direction:-1,afterCommit:()=>{window.scrollTo({top:s.overviewScroll||0,behavior:'instant'});const target=s.overviewCategory?[...this.el.querySelectorAll('[data-category]')].find(el=>el.dataset.category===s.overviewCategory)||this.el.querySelector('#spendSeeAll'):this.el.querySelector('#spendSeeAll');target?.focus({preventScroll:true});}});
   }
   openSpendingChoices(trigger,title,choices,current,apply) {
-    trigger.focus({preventScroll:true});
-    const ui=this.app.sheet(`<div class="sheet-title-row"><h3>${title}</h3><button type="button" class="icon-btn" id="spendPeriodClose" aria-label="Close ${title.toLowerCase()}">${cIcon('close')}</button></div><div class="spend-day-choices">${choices.map(({value,label})=>`<button type="button" class="spend-day-choice" data-spend-choice="${esc(value)}"${value===current?' aria-current="true"':''}>${esc(label)}</button>`).join('')}</div>`);
-    ui.$('#spendPeriodClose').onclick=ui.close;
-    ui.$('.spend-day-choices').onclick=async event=>{
-      const choice=event.target.closest('[data-spend-choice]');
-      if(!choice||!ui.isCurrent())return;
-      const value=choice.dataset.spendChoice;
-      if(!choices.some(item=>item.value===value))return;
-      const changed=current!==value;
-      if(changed){apply(value);this._activityLimit=60;}
-      await ui.close({restoreFocus:false});
-      if(!this.el.isConnected||this.app.router.current!==this||this.app._activeSheet)return;
+    openSpendingChoiceDrawer(this.app,trigger,title,choices,current,(value,changed)=>{
+      if(this.app.router.current!==this)return;
       const restore=()=>this.el.querySelector('#'+trigger.id)?.focus({preventScroll:true});
-      if(changed)this.rerender(false,{motion:'fade',afterCommit:restore});else restore();
-    };
+      if(!changed){restore();return;}
+      apply(value);this._activityLimit=60;
+      this.rerender(false,{motion:'fade',afterCommit:restore});
+    });
   }
   selectOverviewPeriod(value){
     const s=this.state,selected=SpendingModel.periods(this.trip).find(item=>item.value===value);
@@ -296,7 +306,7 @@ class CompanionSpendingView extends View {
         this.openSpendingChoices(button,'Expense category',choices,s.category,value=>{s.category=value;});
       } else if (button.id === 'spendDisplayCurrency') {
         const active=s.activityCurrency||this.trip.homeCurrency;
-        const choices=[...new Set([active,...CURRENCIES])].map(code=>({value:code,label:code}));
+        const choices=spendingCurrencyChoices(active);
         this.openSpendingChoices(button,'Display currency',choices,active,value=>{s.activityCurrency=value;});
       }
     });
@@ -324,4 +334,4 @@ class CompanionSpendingView extends View {
   updateAmounts(){if(this._dayMotion||AppMotion.isFading(this.el)){clearTimeout(this._rateTimer);this._rateTimer=setTimeout(()=>{if(this.app.router.current===this)this.updateAmounts();},AppMotion.duration);return;}if(this.state.panel==='activity')this.updateActivityList();else this.rerender();}
 }
 
-export { CompanionSpendingView, app_resetSpendingOverview, spendingArc, spendingCategory, spendingColor, spendingConversion, spendingCurrencyOptions, spendingDateLabel, spendingIcon, spendingMoney, spendingRange, spendingRateLabel, spendingSummary };
+export { CompanionSpendingView, app_resetSpendingOverview, spendingArc, openSpendingChoiceDrawer, spendingChoiceTrigger, spendingCurrencyChoices, spendingCategory, spendingColor, spendingConversion, spendingCurrencyOptions, spendingDateLabel, spendingIcon, spendingMoney, spendingRange, spendingRateLabel, spendingSummary };

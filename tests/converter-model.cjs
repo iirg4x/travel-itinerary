@@ -43,19 +43,25 @@ function test(name, fn) { fn(); passed++; console.log('PASS '+name); }
     assert.equal(run("ConverterModel.error(ConverterModel.calculate(converterApp,'','ZZZ','AED'),'ZZZ','AED')"),'');
     assert.equal(run("ConverterModel.error(ConverterModel.calculate(converterApp,'1','CHF','AED'),'CHF','AED')"),'');
   });
-  test('remembered unknown currency survives both native pickers',()=>{memory.set('conv_from_fictional','ZZZ');memory.set('conv_to_fictional','EUR');const html=run("new CompactConverterView(converterApp,{id:'fictional'}).render()");assert.equal((html.match(/value="ZZZ"/g)||[]).length,2);assert.match(html,/aria-label="From currency"/);assert.match(html,/aria-label="To currency"/);});
+  test('remembered unknown currencies stay available in both shared drawers',()=>{
+    memory.set('conv_from_fictional','ZZZ');memory.set('conv_to_fictional','EUR');
+    const html=run("new CompactConverterView(converterApp,{id:'fictional'}).render()");
+    assert.match(html,/aria-label="From currency: ZZZ"/);assert.match(html,/aria-label="To currency: EUR"/);
+    assert.doesNotMatch(html,/<select\b/);
+    assert.equal(run("spendingCurrencyChoices('EUR','ZZZ').some(option=>option.value==='ZZZ')"),true);
+  });
   test('restored pair is read fresh while entered amount survives tab visits',()=>{run("testConverter.state.amount='123,45'");assert.equal(run("new CompactConverterView(converterApp,{id:'fictional'}).state.amount"),'123,45');assert.equal(run("new CompactConverterView(converterApp,{id:'fictional'}).from"),'ZZZ');});
   test('reference converter has two selectors, one result and a phone-order bare keypad',()=>{
     const html=run('testConverter.render()');
     assert.equal((html.match(/inputmode="none"/g)||[]).length,2);assert.doesNotMatch(html,/aria-label="Swap currencies"/);
-    assert.match(html,/aria-live="polite"/);assert.match(html,/data-currency-name>Swiss franc/);
+    assert.match(html,/aria-live="polite"/);assert.match(html,/data-choice-value>CHF/);
     assert.equal((html.match(/id="converterResult"/g)||[]).length,1);
     assert.deepEqual([...html.matchAll(/data-converter-key="([^"]+)"/g)].map(match=>match[1]),['clear','1','2','3','4','5','6','7','8','9','.','0','backspace']);
     assert.doesNotMatch(html,/converterClose|autofocus|converterEquation|data-converter-amount|converterRate|converterFetched|converter-meta/);
   });
   test('keypad decimal and backspace preserve a single decimal separator',()=>{assert.equal(run("ConverterModel.key('', '.')"),'0.');assert.equal(run("ConverterModel.key('1,25','.')"),'1,25');assert.equal(run("ConverterModel.key('1.25','backspace')"),'1.2');assert.equal(run("ConverterModel.key('0','7')"),'7');assert.equal(run("ConverterModel.key('100','clear')"),'');assert.equal(run("ConverterModel.key('12','3')"),'123');});
   test('currency choices store only converter preferences without expense writes',()=>{memory.set('expenses_fictional','[{"amt":9,"cur":"CHF"}]');run("testConverter.fromEl={value:'CHF'};testConverter.toEl={value:'AED'};testConverter.choose('AED','CHF')");assert.equal(memory.get('conv_from_fictional'),'AED');assert.equal(memory.get('conv_to_fictional'),'CHF');assert.equal(memory.get('expenses_fictional'),'[{"amt":9,"cur":"CHF"}]');});
-  test('failed preference write rolls back both pickers and storage',()=>{failKey='conv_to_fictional';run("testConverter.choose('EUR','AED')");assert.equal(memory.get('conv_from_fictional'),'AED');assert.equal(memory.get('conv_to_fictional'),'CHF');assert.equal(run('testConverter.fromEl.value'),'AED');assert.equal(run('testConverter.toEl.value'),'CHF');assert.equal(run('converterToasts.length'),1);});
+  test('failed preference write rolls back both pickers and storage',()=>{failKey='conv_to_fictional';run("testConverter.choose('EUR','AED')");assert.equal(memory.get('conv_from_fictional'),'AED');assert.equal(memory.get('conv_to_fictional'),'CHF');assert.equal(run('testConverter.from'),'AED');assert.equal(run('testConverter.to'),'CHF');assert.equal(run('converterToasts.length'),1);});
   test('legacy entry routes to the canonical converter without writing expenses',()=>{run("App.prototype.openCurrencyConverter.call(converterApp,converterTrip,'AED')");assert.equal(run('converterApp.router.path'),'/trip/fictional/currency');assert.equal(memory.get('expenses_fictional'),'[{"amt":9,"cur":"CHF"}]');});
   test('unknown trip renders the normal not-found state',()=>assert.equal(run("new CompactConverterView(converterApp,{id:'absent'}).render()"),'<p>Not found</p>'));
   run("let refreshCount=0;let releaseRefresh;converterApp.fx.refresh=()=>{refreshCount++;return new Promise(resolve=>releaseRefresh=resolve);};testConverter._mounted=true;testConverter.el={isConnected:true,querySelector:()=>{throw Error('stale DOM touched');}};converterApp.router.current=testConverter;navigator.onLine=false;testConverter.refreshRates();");

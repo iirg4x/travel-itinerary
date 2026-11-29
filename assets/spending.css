@@ -82,7 +82,7 @@ html[data-theme="dark"] .spending-view {
 .spend-text-button[hidden]{display:none;}
 
 .spend-day-choices {display:grid;}
-.spending-view :is(#spendWholeTrip,.expense-filter-chip),.spend-day-choice {-webkit-tap-highlight-color:transparent;user-select:none;}
+.spending-view #spendWholeTrip,.expense-filter-chip,.spend-day-choice {-webkit-tap-highlight-color:transparent;user-select:none;}
 .spend-day-choice {display:block;width:100%;min-height:44px;padding:8px 0;text-align:left;border:0;background:none;color:var(--text);font:inherit;}
 .spend-day-choice + .spend-day-choice {border-top:1px solid var(--border);}
 
@@ -103,8 +103,8 @@ html[data-theme="dark"] .spending-view {
 .expense-filter-bar #spendClear {justify-self:end;font-size:var(--text-small);}
 .expense-filter-bar #spendClear:disabled {opacity:.52;cursor:default;}
 .expense-currency-bar {display:flex;justify-content:flex-end;margin:8px 0 3px;}
-.expense-currency-bar .expense-filter-chip {background:none;padding-inline:8px 2px;}
-.expense-currency-bar .expense-filter-chip svg {color:var(--text);}
+.expense-filter-chip.currency-choice-chip {background:none;padding-inline:8px 2px;}
+.currency-choice-chip svg {color:var(--text);}
 .expenses-ledger .spend-grouped-list {padding-inline:14px;}
 .expenses-ledger .spend-row {min-height:62px;}
 .expenses-ledger .spend-row+.spend-row {border-top:0;}

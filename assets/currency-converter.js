@@ -1,10 +1,10 @@
 import { AppMotion } from './motion.js';
 import { View } from './router.js';
-import { spendingConversion, spendingMoney } from './spending.js';
+import { openSpendingChoiceDrawer, spendingChoiceTrigger, spendingConversion, spendingCurrencyChoices, spendingMoney } from './spending.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
-import { cIcon, tripPath } from './trip-presenters.js';
-import { CURRENCIES, esc, toast } from './ui-primitives.js';
+import { tripPath } from './trip-presenters.js';
+import { esc, toast } from './ui-primitives.js';
 
 'use strict';
 
@@ -35,16 +35,6 @@ const ConverterModel = Object.freeze({
   }
 });
 
-let currencyNames;
-function converterCurrencyName(code) {
-  if (code==='AED') return 'UAE dirham';
-  if (code==='CHF') return 'Swiss franc';
-  if (!/^[A-Z]{3}$/.test(code)) return '';
-  if (typeof Intl.DisplayNames!=='function') return '';
-  currencyNames ||= new Intl.DisplayNames(['en'],{type:'currency',fallback:'none'});
-  const name=currencyNames.of(code);
-  return name || '';
-}
 const converterBackspace='<svg class="ic" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 12 7-8h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H9Z"/><path d="m14 9 6 6m0-6-6 6"/></svg>';
 
 class CompactConverterView extends View {
@@ -66,13 +56,13 @@ class CompactConverterView extends View {
     el.classList.add('companion-view', 'converter-view');
     return el;
   }
-  options(selected) {
-    // Preserve unknown imported currencies in both native pickers, including
-    // after swap. A missing conversion stays missing rather than changing code.
-    return this.codes.filter(code => !CURRENCIES.includes(code)).map(code => `<option value="${esc(code)}"${code === selected ? ' selected' : ''}>${esc(code)}</option>`).join('') + this.app.currencyOptions(selected);
-  }
-  picker(id, code, label) {
-    return `<label class="converter-currency"><span class="converter-currency-value" aria-hidden="true"><span class="converter-code"><span data-code>${esc(code)}</span>${cIcon('down')}</span><span data-currency-name>${esc(converterCurrencyName(code))}</span></span><select id="${id}" aria-label="${label}">${this.options(code)}</select></label>`;
+  openCurrencyPicker(side,trigger) {
+    const label=side==='from'?'From currency':'To currency';
+    openSpendingChoiceDrawer(this.app,trigger,label,spendingCurrencyChoices(this[side],...this.codes),this[side],(value,changed)=>{
+      if(!this.isCurrent())return;
+      if(changed)this.choose(side==='from'?value:this.from,side==='to'?value:this.to);
+      trigger.focus({preventScroll:true});
+    });
   }
   render() {
     if (!this.trip) return this.app.notFound();
@@ -82,11 +72,11 @@ class CompactConverterView extends View {
         <div class="converter-card converter-card-input">
           <a class="converter-credit" href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" aria-label="Rates by Exchange Rate API" title="Rates by Exchange Rate API"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".65" fill="currentColor" stroke="none"/></svg><span class="sr-only">Rates by Exchange Rate API</span></a>
           <button type="button" class="converter-clear" data-converter-key="clear">Clear</button>
-          ${this.picker('converterFrom', this.from, 'From currency')}
+          ${spendingChoiceTrigger('converterFrom','From currency',this.from,this.from,true)}
           <div class="converter-quantity"><input id="converterAmount" class="converter-amount" type="text" inputmode="none" autocomplete="off" spellcheck="false" value="${esc(this.state.amount)}" placeholder="0" aria-label="From amount" aria-describedby="converterError"></div>
         </div>
         <div class="converter-card converter-card-output">
-          ${this.picker('converterTo', this.to, 'To currency')}
+          ${spendingChoiceTrigger('converterTo','To currency',this.to,this.to,true)}
           <div class="converter-quantity"><input id="converterResult" class="converter-result" type="text" inputmode="none" autocomplete="off" spellcheck="false" placeholder="—" aria-label="To amount" aria-describedby="converterError"></div>
         </div>
       </div>
@@ -108,8 +98,8 @@ class CompactConverterView extends View {
       field.addEventListener('focus',()=>this.activate(side));
       field.addEventListener('input',()=>{this.state.active=side;this.state.amount=field.value;this.update();});
     }
-    this.fromEl.addEventListener('change', () => this.choose(this.fromEl.value, this.to));
-    this.toEl.addEventListener('change', () => this.choose(this.from, this.toEl.value));
+    this.fromEl.addEventListener('click', () => this.openCurrencyPicker('from',this.fromEl));
+    this.toEl.addEventListener('click', () => this.openCurrencyPicker('to',this.toEl));
     this.el.querySelectorAll('[data-converter-key]').forEach(button=>button.addEventListener('click',()=>this.enter(ConverterModel.key(this.state.amount,button.dataset.converterKey))));
 
     this._online = () => { this.update(); this.refreshRates(); };
@@ -144,7 +134,6 @@ class CompactConverterView extends View {
       this.from = previous.from; this.to = previous.to;
       toast(error.message);
     }
-    this.fromEl.value = this.from; this.toEl.value = this.to;
     this.update({animate:this.from!==previous.from||this.to!==previous.to});
   }
   update(options) {
@@ -155,10 +144,9 @@ class CompactConverterView extends View {
   paintValues({animate=false}={}) {
     this.assignAmountFields();
     this.fromEl=this.el.querySelector('#converterFrom');this.toEl=this.el.querySelector('#converterTo');
-    for (const picker of [this.fromEl,this.toEl]) {
-      const label=picker.closest('label');
-      label.querySelector('[data-code]').textContent=picker.value;
-      label.querySelector('[data-currency-name]').textContent=converterCurrencyName(picker.value);
+    for(const [button,code,name] of [[this.fromEl,this.from,'From currency'],[this.toEl,this.to,'To currency']]){
+      button.querySelector('[data-choice-value]').textContent=code;
+      button.setAttribute('aria-label',name+': '+code);
     }
     const active=this.state.active==='to'?'to':'from',computed=active==='from'?'to':'from';
     const value=ConverterModel.calculate(this.app,this.state.amount,this[active],this[computed]);
