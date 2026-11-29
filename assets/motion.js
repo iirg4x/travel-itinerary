@@ -5,7 +5,7 @@ const AppMotion = (() => {
  function connectTransitionCapture(captureLayer){transitionCapture=captureLayer;}
  const dayCurtainDuration=520,dayCurtainEasing='cubic-bezier(.38,0,.38,1)';
  const duration=180,easing='cubic-bezier(.2,.7,.2,1)';
- const fades=new WeakMap(),activeFades=new Set(),reveals=new WeakMap(),dayCurtains=new WeakMap();
+ const fades=new WeakMap(),activeFades=new Set(),reveals=new WeakMap(),dayTransitions=new WeakMap();
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  function settle(state,keepSnapshot=false){
   state.animation?.cancel();
@@ -111,19 +111,14 @@ const AppMotion = (() => {
  function finishFade(element){cancelFade(element);}
  /* Replace the day immediately. Only its new contents animate; no
     outgoing snapshot, exit phase, or gap between two painted timelines. */
- function cancelDayCurtain(owner){
-  const state=dayCurtains.get(owner);
+ function cancelDayTransition(owner){
+  const state=dayTransitions.get(owner);
   if(!state)return;
-  dayCurtains.delete(owner);
+  dayTransitions.delete(owner);
   state.animations.forEach(animation=>animation.cancel());
-  state.layer.remove();
+  state.layer?.remove();
  }
- async function curtainDay(owner,commit,incoming){
-  cancelDayCurtain(owner);
-  commit();
-  if(reduced())return;
-  const next=incoming();
-  if(!next?.animate)return;
+ function makeDayCurtain(next){
   const top=Math.max(0,next.getBoundingClientRect().top-6),bottom=window.innerHeight;
   if(top>=bottom)return;
   const layer=document.createElement('div'),cover=document.createElement('div');
@@ -134,15 +129,23 @@ const AppMotion = (() => {
   Object.assign(cover.style,{position:'absolute',inset:'0',willChange:'transform',
     background:'linear-gradient(to bottom, transparent, var(--bg) '+feather+'px)'});
   layer.append(cover);document.body.append(layer);
-  const state={layer,animations:[]};dayCurtains.set(owner,state);
-  const timing={duration:dayCurtainDuration,easing:dayCurtainEasing,fill:'both'};
+  return {layer,cover,frames:[position(top-feather),position(bottom)]};
+ }
+ async function transitionDay(owner,commit,incoming,{curtain=true}={}){
+  cancelDayTransition(owner);
+  commit();
+  if(reduced())return;
+  const next=incoming();
+  if(!next?.animate)return;
+  const reveal=curtain?makeDayCurtain(next):null;
+  const state={layer:reveal?.layer,animations:[]};dayTransitions.set(owner,state);
+  const timing=curtain?{duration:dayCurtainDuration,easing:dayCurtainEasing,fill:'both'}
+    :{duration:260,easing,fill:'both'};
   try{
-   state.animations.push(
-    cover.animate([position(top-feather),position(bottom)],timing),
-    next.animate([{opacity:0},{opacity:1}],timing)
-   );
+   if(reveal)state.animations.push(reveal.cover.animate(reveal.frames,timing));
+   state.animations.push(next.animate([{opacity:0},{opacity:1}],timing));
    await Promise.all(state.animations.map(animation=>animation.finished.catch(()=>{})));
-  }finally{if(dayCurtains.get(owner)===state)cancelDayCurtain(owner);}
+  }finally{if(dayTransitions.get(owner)===state)cancelDayTransition(owner);}
  }
  function reveal(element,open){
   const from=element.hidden?0:element.getBoundingClientRect().height,previous=reveals.get(element);
@@ -152,7 +155,7 @@ const AppMotion = (() => {
   const animation=element.animate([{height:from+'px'},{height:to+'px'}],{duration,easing});reveals.set(element,animation);
   animation.finished.catch(()=>{}).then(()=>{if(reveals.get(element)!==animation)return;reveals.delete(element);element.hidden=!open;element.style.removeProperty('height');element.style.removeProperty('overflow');});
  }
- return Object.freeze({connectTransitionCapture,duration,easing,reduced,capture,fadeSwap,curtainDay,cancelDayCurtain,fadeContent:(element,commit)=>fadeSwap(element,commit,true),cancelFade,finishFade,whenFadeEnds,reveal,isFading:element=>fades.has(element)});
+ return Object.freeze({connectTransitionCapture,duration,easing,reduced,capture,fadeSwap,transitionDay,cancelDayTransition,fadeContent:(element,commit)=>fadeSwap(element,commit,true),cancelFade,finishFade,whenFadeEnds,reveal,isFading:element=>fades.has(element)});
 })();
 
 export { AppMotion };

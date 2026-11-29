@@ -354,6 +354,7 @@ async function run(engine, base) {
     assert.equal(await page.locator('[data-stop-tickets],.direction-btn').count(),0);
     const tripStop=page.locator('.companion-stop[data-stop="0"]');
     const tripTarget=tripStop.getByRole('link',{name:/in Google Maps$/});
+    assert.equal(await page.locator('.companion-stop [data-stop-title] svg').count(),0,'Trip titles have no external-link arrows');
     assert.equal(new URL(await tripTarget.getAttribute('href')).searchParams.get('query'),'45,12');
     const tripUrl=await openGoogle(tripStop,{position:{x:8,y:12}});
     assert.equal(tripUrl.searchParams.get('query'),'45,12');
@@ -606,7 +607,19 @@ async function run(engine, base) {
     const spendDates=page.locator('.spending-view .day-selector');
     await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
-    await spendDates.locator('[data-day="0"]').tap();
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const spendDayMotion=await page.evaluate(()=>{
+      const spending=document.querySelector('.spending-view'),old=spending.querySelector('.spend-day-content');
+      spending.querySelector('[data-day="0"]').click();
+      const animation=spending.querySelector('.spend-day-content').getAnimations()[0];
+      return {oldRemoved:!old.isConnected,wipe:!!document.querySelector('[data-day-wipe]'),
+        frames:animation?.effect.getKeyframes().map(({opacity,clipPath,transform})=>({opacity,clipPath,transform}))};
+    });
+    assert.equal(spendDayMotion.wipe,false,'Spending never draws the curtain');
+    assert.equal(spendDayMotion.oldRemoved,true);
+    assert.deepEqual(spendDayMotion.frames,[{opacity:'0',clipPath:undefined,transform:undefined},{opacity:'1',clipPath:undefined,transform:undefined}]);
+    await page.waitForFunction(()=>!document.querySelector('.spend-day-content').getAnimations().length);
+    await page.emulateMedia({reducedMotion:'reduce'});
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
     assert.equal(await page.evaluate(()=>__app.lastDay('bellora')),0);
