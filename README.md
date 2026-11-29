@@ -120,33 +120,7 @@ The service worker retains a legacy live-data allowlist; that does not mean weat
 
 ## Source layout
 
-```text
-index.html                 Static application shell
-assets/legacy.js           Existing models, routes and supporting editor/tool views
-assets/legacy.css          Supporting view and editor styles
-assets/data.js             Compatible import, backup/restore and data helpers
-assets/companion.js        Trip, import and five-tab navigation
-assets/companion.css       Companion layout and visual styles
-assets/essentials.js       Trip information and existing checklist/data utilities
-assets/trip-library.js     Dedicated Your trips landing page and launch policy
-assets/overlay-scroll.js   Modal background lock and exact scroll restoration
-assets/tab-navigation.js  Directional tab transitions and bar-only gestures
-assets/tab-navigation.css Five-tab bar and transition layers
-assets/spending.js         Expense log, entry/editing and currency display
-assets/spending.css        Spending screen and expense sheet styles
-assets/currency-converter.js Shared-rate Converter tab
-assets/day-sharing.js      Safe day-share projection and explicit preview/actions
-assets/tickets.js          Private IndexedDB ticket storage and backup staging
-assets/ticket-ui.js        Local file picker, viewers and saved-ticket controls
-assets/ticket-transfer.js  Version 2 private full-backup UI
-assets/boot.js             Application startup
-assets/register.js         Service-worker registration and update interaction
-manifest.json              Installable PWA metadata
-service-worker.js          Versioned offline shell and runtime caching
-icons/                     App icons
-AI_JSON_GUIDE.md            Itinerary schema and fictional JSON examples
-.github/workflows/pages.yml Existing GitHub Pages deployment workflow
-```
+See [code ownership](#code-ownership) for the module map and where to start a change.
 
 The app uses plain HTML, CSS and JavaScript with a web app manifest and service worker. The locally served Leaflet library is loaded only for the map. Its bundled license is under `assets/vendor/leaflet`. The document enforces a content security policy on GitHub Pages, allowing only app scripts, the two documented data providers, and the local resources used by the UI. There is no framework.
 
