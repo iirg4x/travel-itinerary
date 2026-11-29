@@ -14,7 +14,7 @@ const AppMotion = (() => {
   activeFades.delete(state);state.resolve();
  }
  function cancelFade(element){const state=fades.get(element);if(state)settle(state);}
- function snapshot(element,{bounded=false}={}){
+ function snapshot(element,{bounded=false,viewportOnly=false}={}){
   const rect=element.getBoundingClientRect();
   const originals=[],copies=[];
   const rows=bounded?[]:[...element.querySelectorAll('.companion-stop,.spend-row,.map-stop')];
@@ -22,7 +22,7 @@ const AppMotion = (() => {
   // transition. Offscreen rows retain their dimensions and position, not
   // controls/icons/text. A small margin covers fractional pixel rounding.
   const placeholders=new Map();
-  if(rows.length>48)for(const row of rows){
+  if(viewportOnly||rows.length>48)for(const row of rows){
    const bounds=row.getBoundingClientRect();
    if(bounds.height&&(bounds.bottom < -48 || bounds.top > window.innerHeight+48))placeholders.set(row,bounds.height);
   }
@@ -119,7 +119,6 @@ const AppMotion = (() => {
   const state=dayCurtains.get(owner);
   if(!state)return;
   dayCurtains.delete(owner);
-  if(state.onScroll)window.removeEventListener('scroll',state.onScroll);
   if(state.frame)cancelAnimationFrame(state.frame);
   if(keep){
    state.old.style.clipPath=getComputedStyle(state.old).clipPath;
@@ -136,7 +135,8 @@ const AppMotion = (() => {
    cancelDayCurtain(owner);commit();return;
   }
   // Capture the live incoming fade before cancelling an interrupted pass.
-  const old=snapshot(outgoing.closest('.companion-view')||owner);
+  const outgoingBounds=outgoing.getBoundingClientRect();
+  const old=snapshot(outgoing.closest('.companion-view')||owner,{viewportOnly:true});
   const previous=cancelDayCurtain(owner,{keep:true});
   const layer=document.createElement('div'),strip=document.createElement('div'),paint=document.createElement('div');
   paint.dataset.dayWipePaint='true';
@@ -153,17 +153,23 @@ const AppMotion = (() => {
    commit();
    const next=incoming();
    if(!next)return;
-   const top=Math.max(0,next.getBoundingClientRect().top-6),bottom=window.innerHeight;
+   // A scrolled swipe resets the document to the next day's top. Do not
+   // clip off the visible upper part of the old day at that reset.
+   const top=Math.max(0,Math.min(outgoingBounds.top,next.getBoundingClientRect().top)-6),bottom=window.innerHeight;
    if(top>=bottom)return;
    layer.style.clipPath='inset('+top+'px 0 0)';
-   const gap=Math.min(124,(bottom-top)*.28),feather=Math.min(32,gap*.5);
+   const gap=Math.min(124,(bottom-top)*.28),feather=Math.min(32,gap*.5),tail=Math.min(84,gap*.72);
    strip.dataset.dayWipeGap='true';
-   Object.assign(strip.style,{position:'absolute',top:'0',left:'0',right:'0',height:(gap+2*feather)+'px',zIndex:'41',
+   Object.assign(strip.style,{position:'absolute',top:'0',left:'0',right:'0',height:(gap+feather+tail)+'px',zIndex:'41',
     background:`linear-gradient(to bottom, transparent, var(--bg) ${feather}px, var(--bg) ${feather+gap}px, transparent)`});
    layer.append(old,strip);document.body.append(layer);
    // Start with the separator above the content. A flat center hides the
    // exact cut at the start of the lower fade, even on fractional pixels.
-   const trail=top-gap-2*feather,lead=top-feather-.5,travel=bottom-trail;
+   const trail=top-gap-feather-tail,lead=top-tail-.5,travel=bottom-trail;
+   // Complete the opacity fade as the separator reaches the last visible
+   // outgoing content. Any remaining travel then carries only background.
+   const visibleBottom=Math.min(bottom,outgoingBounds.bottom);
+   const fullyFaded=Math.max(.23,Math.min(.88,(visibleBottom-top)/travel+.11));
    const timing={duration:dayCurtainDuration,easing:dayCurtainEasing,fill:'both'};
    const position=y=>({transform:'translateY('+y+'px)'});
    // Insets beyond the viewport are valid; keep the same travel throughout
@@ -178,7 +184,7 @@ const AppMotion = (() => {
    state.animations=[
     old.animate([oldMask(lead),oldMask(lead+travel)],timing),
     strip.animate([position(trail),position(trail+travel)],timing),
-    paint.animate([{opacity:1},{opacity:.08}],timing),
+    paint.animate([{opacity:1,easing:'ease-in-out'},{opacity:0,offset:fullyFaded},{opacity:0}],timing),
     next.animate([{opacity:.12},{opacity:1}],timing),
    ];
    // Let the old frame paint once before spending any of the motion's
@@ -187,9 +193,8 @@ const AppMotion = (() => {
    state.frame=requestAnimationFrame(()=>{
     state.frame=requestAnimationFrame(()=>{state.frame=null;state.animations.forEach(animation=>animation.play());});
    });
-   const start=window.scrollY;
-   state.onScroll=()=>{if(current()&&window.scrollY!==start)cancelDayCurtain(owner);};
-   window.addEventListener('scroll',state.onScroll,{passive:true});
+   // Scroll affects the live page immediately but must not tear down the
+   // inert outgoing frame mid-fade.
    await Promise.all(state.animations.map(a=>a.finished.catch(()=>{})));
   }finally{if(old.parentElement===document.body)old.remove();if(current())cancelDayCurtain(owner);}
  }

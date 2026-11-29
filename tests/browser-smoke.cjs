@@ -193,7 +193,8 @@ async function run(engine, base) {
           startsIntact:start.trail+strip.offsetHeight<=top(getComputedStyle(layer).clipPath)+1,
           anchored:Math.abs(start.anchor-middle.anchor)<.05&&Math.abs(start.anchor-late.anchor)<.05,
           oldVisible:!!retained.querySelector('[data-day="'+oldDay+'"].selected'),newMounted:live!==oldTimeline,
-          shield:getComputedStyle(retained).backgroundColor};
+          shield:getComputedStyle(retained).backgroundColor,
+          outgoingFeather:strip.offsetHeight-stops[1]};
         animations.forEach(animation=>{animation.currentTime=0;});
       }
       const date=outlet.querySelector('.day-choice.selected').getAnimations()[0];
@@ -218,7 +219,9 @@ async function run(engine, base) {
     assert.equal(wipe.start.outgoing,1);
     assert.equal(wipe.end.incoming,1);
     assert.ok(wipe.start.incoming<wipe.early.incoming&&wipe.early.incoming<wipe.middle.incoming&&wipe.middle.incoming<wipe.late.incoming,'the new timeline gradually fades in');
-    assert.ok(wipe.start.outgoing>wipe.early.outgoing&&wipe.early.outgoing>wipe.middle.outgoing&&wipe.middle.outgoing>wipe.late.outgoing,'the old timeline gradually fades out');
+    assert.ok(wipe.start.outgoing>wipe.early.outgoing&&wipe.early.outgoing>wipe.middle.outgoing,'the old timeline gradually fades out');
+    assert.equal(wipe.late.outgoing,0,'the old day is transparent before its layer is removed');
+    assert.ok(wipe.outgoingFeather>=80,'the departing rows have a longer feather');
     assert.match(wipe.shield,/^rgb\(/,'the old backdrop stays opaque so new stops do not ghost through');
     assert.match(wipe.gradient,/linear-gradient/,'the curtain feathers rather than slicing through stops');
     assert.ok(wipe.feather>=28&&wipe.seamCovered&&wipe.startsIntact&&wipe.anchored,'the soft edges cover the seam and keep the stops fixed');
@@ -234,6 +237,29 @@ async function run(engine, base) {
     await page.waitForURL('**/#/trip/bellora/day/2');
     await page.waitForFunction(()=>!document.querySelector('[data-day-wipe],[data-day-fading]'));
     assert.equal((await sampleDay(1)).wipe,null,'tapping the selected day does not replay the wipe');
+    await page.evaluate(async()=>{
+      const spacer=document.createElement('div');spacer.id='dayFadeTestSpacer';spacer.style.height='950px';document.body.append(spacer);
+      window.scrollTo(0,300);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    const fadeAfterSwipe=await page.evaluate(async()=>{
+      const view=document.querySelector('#outlet .companion-view');
+      const oldTop=view.querySelector('.companion-timeline').getBoundingClientRect().top;
+      const eventBase={bubbles:true,cancelable:true,pointerType:'touch',isPrimary:true,pointerId:5,button:0,clientY:320};
+      for(const [type,clientX] of [['pointerdown',95],['pointermove',165],['pointerup',245]])view.dispatchEvent(new PointerEvent(type,{...eventBase,clientX}));
+      const layer=document.querySelector('body > [data-day-wipe]');
+      const wasReset=window.scrollY===0,crop=layer?.style.clipPath;
+      window.scrollTo(0,150);
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      return {oldTop,wasReset,crop,retained:!!layer?.isConnected};
+    });
+    assert.ok(fadeAfterSwipe.oldTop<0&&fadeAfterSwipe.wasReset,'the scrolled swipe resets to the new day');
+    assert.match(fadeAfterSwipe.crop,/^inset\(0px/,'old visible rows stay covered before the downward fade');
+    assert.ok(fadeAfterSwipe.retained,'vertical scrolling must not remove the fading old layer');
+    await page.waitForFunction(()=>!document.querySelector('[data-day-wipe]'));
+    await page.evaluate(()=>{document.querySelector('#dayFadeTestSpacer').remove();window.scrollTo(0,0);});
+    await sampleDay(1);
+    await page.waitForURL('**/#/trip/bellora/day/2');
+    await page.waitForFunction(()=>!document.querySelector('[data-day-wipe]'));
     const tabSlide = await page.evaluate(() => {
       document.querySelector('#tabbar [data-tab="convert"]').click();
       return document.querySelectorAll('.tab-motion-stage').length;
