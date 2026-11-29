@@ -117,7 +117,7 @@ class MapView extends View {
     this._mounted=true;
     this.el.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>{
       const i=Number(button.dataset.day);
-      if(i!==this.focus)this.app.router.go(tripPath(this.trip.id,'map/'+(i+1)),{mapDay:true,resetScroll:true});
+      if(i!==this.focus||this.dayTarget!=null)this.app.router.go(tripPath(this.trip.id,'map/'+(i+1)),{mapDay:true,resetScroll:true});
       else centerTripDay(this.el,{smooth:!AppMotion.reduced()});
     });
     this._disposeDayAnchor=mountTripDayAnchor(this.el,{from:this.dayStripStart,smooth:Number.isFinite(this.dayStripStart)&&!AppMotion.reduced()});
