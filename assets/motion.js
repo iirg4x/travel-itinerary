@@ -53,6 +53,10 @@ const AppMotion = (() => {
     if(transform!=='none')clone.style.transform=transform;
    }
    if(reveals.has(node))clone.style.height=getComputedStyle(node).height;
+   if(node.hasAttribute('data-day-fading')){
+    clone.style.opacity=getComputedStyle(node).opacity;
+    clone.removeAttribute('data-day-fading');
+   }
    if(node.id==='editItineraryDay')clone.style.color=getComputedStyle(node).color;
    if(node.tagName.toLowerCase()==='svg'&&['spendBack','spendPrevious'].includes(node.parentElement?.id))clone.style.transform=getComputedStyle(node).transform;
    clone.removeAttribute('id');
@@ -110,7 +114,7 @@ const AppMotion = (() => {
  }
  function finishFade(element){cancelFade(element);}
  /* A short gradient bridges the two downward-moving edges. It conceals
-    the snapshot's cut, so both sets of stops stay still and soften at the seam. */
+    the snapshot's cut while each timeline separately fades toward the page. */
  function cancelDayCurtain(owner,{keep=false}={}){
   const state=dayCurtains.get(owner);
   if(!state)return;
@@ -120,8 +124,10 @@ const AppMotion = (() => {
   if(keep){
    state.old.style.clipPath=getComputedStyle(state.old).clipPath;
    state.strip.style.transform=getComputedStyle(state.strip).transform;
+   state.paint.style.opacity=getComputedStyle(state.paint).opacity;
   }
   state.animations.forEach(animation=>animation.cancel());
+  state.next?.removeAttribute('data-day-fading');
   if(!keep)state.layer.remove();
   return keep?state.layer:undefined;
  }
@@ -129,14 +135,19 @@ const AppMotion = (() => {
   if(reduced()||!outgoing?.animate){
    cancelDayCurtain(owner);commit();return;
   }
-  const previous=cancelDayCurtain(owner,{keep:true});
+  // Capture the live incoming fade before cancelling an interrupted pass.
   const old=snapshot(outgoing.closest('.companion-view')||owner);
-  if(previous)old.append(previous);
-  const layer=document.createElement('div'),strip=document.createElement('div');
+  const previous=cancelDayCurtain(owner,{keep:true});
+  const layer=document.createElement('div'),strip=document.createElement('div'),paint=document.createElement('div');
+  paint.dataset.dayWipePaint='true';
+  Object.assign(paint.style,{position:'absolute',inset:'0',willChange:'opacity'});
+  paint.append(...old.childNodes);
+  if(previous)paint.append(previous);
+  old.append(paint);
   layer.className='motion-snapshot';layer.inert=true;
   layer.setAttribute('aria-hidden','true');layer.dataset.dayWipe='true';
   Object.assign(layer.style,{position:'fixed',inset:'0',zIndex:'40',overflow:'hidden',pointerEvents:'none',contain:'strict'});
-  const state={layer,old,strip,animations:[]};dayCurtains.set(owner,state);
+  const state={layer,old,strip,paint,animations:[]};dayCurtains.set(owner,state);
   const current=()=>dayCurtains.get(owner)===state;
   try{
    commit();
@@ -145,7 +156,7 @@ const AppMotion = (() => {
    const top=Math.max(0,next.getBoundingClientRect().top-6),bottom=window.innerHeight;
    if(top>=bottom)return;
    layer.style.clipPath='inset('+top+'px 0 0)';
-   const gap=Math.min(80,(bottom-top)*.19),feather=Math.min(32,gap*.5);
+   const gap=Math.min(124,(bottom-top)*.28),feather=Math.min(32,gap*.5);
    strip.dataset.dayWipeGap='true';
    Object.assign(strip.style,{position:'absolute',top:'0',left:'0',right:'0',height:(gap+2*feather)+'px',zIndex:'41',
     background:`linear-gradient(to bottom, transparent, var(--bg) ${feather}px, var(--bg) ${feather+gap}px, transparent)`});
@@ -160,7 +171,16 @@ const AppMotion = (() => {
    const oldMask=y=>({clipPath:'inset('+y+'px 0 0)'});
    Object.assign(old.style,{...oldMask(lead),willChange:'clip-path'});
    Object.assign(strip.style,{...position(trail),willChange:'transform'});
-   state.animations=[old.animate([oldMask(lead),oldMask(lead+travel)],timing),strip.animate([position(trail),position(trail+travel)],timing)];
+   state.next=next;
+   next.dataset.dayFading='true';
+   // The outgoing paint fades over its opaque snapshot backdrop, not over
+   // the incoming day. No new rows can ghost through below the gap.
+   state.animations=[
+    old.animate([oldMask(lead),oldMask(lead+travel)],timing),
+    strip.animate([position(trail),position(trail+travel)],timing),
+    paint.animate([{opacity:1},{opacity:.08}],timing),
+    next.animate([{opacity:.12},{opacity:1}],timing),
+   ];
    // Let the old frame paint once before spending any of the motion's
    // timeline. A late first paint must not skip the top of the curtain.
    state.animations.forEach(animation=>{animation.pause();animation.currentTime=0;});
