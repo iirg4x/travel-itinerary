@@ -1,5 +1,5 @@
 /* Trip reading layout: one quiet rail per area, one filled next stop. */
-.trip-view {
+:is(.trip-view,.map-route) {
  --trip-date-gap:7px;
  --trip-rail-inset:19px;
  --trip-tile:color-mix(in srgb,var(--bg) 92%,var(--text));
@@ -8,19 +8,19 @@
  --trip-completion:color-mix(in srgb,var(--bg) 86%,var(--text));
  padding-inline:max(20px,var(--app-safe-left)) max(20px,var(--app-safe-right));
 }
-.trip-view .trip-header {display:block;margin:0 0 8px;}
-.trip-view .trip-header h1 {margin:0;}
-.trip-view .trip-switch {display:flex;align-items:center;gap:10px;min-width:0;min-height:44px;max-width:100%;padding:0;text-align:left;}
-.trip-view .trip-switch strong {display:block;font-size:1.8125rem;line-height:1.12;letter-spacing:-.035em;font-weight:750;}
-.trip-view .trip-switch .ic {width:16px;height:20px;flex:none;color:var(--text);}
+:is(.trip-view,.map-route) .trip-header {display:block;margin:0 0 8px;}
+:is(.trip-view,.map-route) .trip-header h1 {margin:0;}
+:is(.trip-view,.map-route) .trip-switch {display:flex;align-items:center;gap:10px;min-width:0;min-height:44px;max-width:100%;padding:0;text-align:left;}
+:is(.trip-view,.map-route) .trip-switch strong {display:block;font-size:1.8125rem;line-height:1.12;letter-spacing:-.035em;font-weight:750;}
+:is(.trip-view,.map-route) .trip-switch .ic {width:16px;height:20px;flex:none;color:var(--text);}
 .trip-date-range {margin:2px 0 0;color:var(--text-muted);font-size:.875rem;line-height:1.4;}
-.trip-view .day-selector {gap:var(--trip-date-gap);padding:0 0 3px;}
-.trip-view .day-choice {flex:0 0 clamp(44px,calc((100% - 6 * var(--trip-date-gap)) / 7),64px);min-height:50px;padding:6px 2px;gap:3px;border-radius:9px;background:var(--trip-tile);}
-.trip-view .day-choice.selected {background:var(--accent);color:var(--primary-ink);}
-.trip-view .day-choice>span {font-size:.6875rem;line-height:1.2;}
-.trip-view .day-choice>strong {font-size:.9375rem;font-weight:675;line-height:1.2;}
-.trip-view .day-caption {align-items:center;justify-content:space-between;gap:4px 8px;min-height:44px;margin:0 0 3px;}
-.trip-view .day-counter {min-height:44px;padding:0;color:var(--text-muted);font-size:.75rem;text-align:left;}
+:is(.trip-view,.map-route) .day-selector {gap:var(--trip-date-gap);padding:0 0 3px;}
+:is(.trip-view,.map-route) .day-choice {flex:0 0 clamp(44px,calc((100% - 6 * var(--trip-date-gap)) / 7),64px);min-height:50px;padding:6px 2px;gap:3px;border-radius:9px;background:var(--trip-tile);}
+:is(.trip-view,.map-route) .day-choice.selected {background:var(--accent);color:var(--primary-ink);}
+:is(.trip-view,.map-route) .day-choice>span {font-size:.6875rem;line-height:1.2;}
+:is(.trip-view,.map-route) .day-choice>strong {font-size:.9375rem;font-weight:675;line-height:1.2;}
+:is(.trip-view,.map-route) .day-caption {align-items:center;justify-content:space-between;gap:4px 8px;min-height:44px;margin:0 0 3px;}
+:is(.trip-view,.map-route) .day-counter {min-height:44px;padding:0;color:var(--text-muted);font-size:.75rem;text-align:left;}
 .trip-view .day-view-controls {display:flex;align-items:center;gap:0;justify-content:flex-end;margin-inline-end:-5px;}
 .trip-view .day-map-link,.trip-view .trip-edit-toggle {display:inline-flex;justify-content:center;align-items:center;min-width:44px;min-height:44px;padding:6px;color:var(--accent);border-radius:8px;}
 .trip-view .day-map-link .ic,.trip-view .trip-edit-toggle .ic {width:20px;height:20px;}
@@ -73,7 +73,7 @@
 .itinerary-leg>span:first-child {font-weight:600;}
 .trip-view .itinerary-leg + .itinerary-area {margin-top:8px;}
 @media(min-width:700px){.trip-view {max-width:760px;}.trip-view .itinerary-area {margin-top:22px;}}
-@media(max-width:359px){.trip-view {padding-inline:max(14px,var(--app-safe-left)) max(14px,var(--app-safe-right));}}
+@media(max-width:359px){:is(.trip-view,.map-route) {padding-inline:max(14px,var(--app-safe-left)) max(14px,var(--app-safe-right));}}
 
 /* Preserve window-based scroll restoration. The pill keeps its existing shape,
    while an opaque canvas behind its reserved footprint masks scrolling rows.

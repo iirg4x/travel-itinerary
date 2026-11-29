@@ -21,7 +21,7 @@ const TabNavigation=(()=>{
   const scrollKey=item.key==='trip'?'trip:'+id+':day:'+view.idx:item.path;
   wrapper.style.top=-(app.router._scrollPositions.get(scrollKey)||0)+'px';wrapper.append(view.build());
   if(item.key==='convert'&&view.trip)view.paintValues();
-  if(item.key==='map'&&navigator.onLine===false){const status=view.el.querySelector('#mapStatus');if(status&&view.records?.some(record=>record.point))status.textContent='Offline · Saved stop positions; not roads.';}
+  if(item.key==='map'&&navigator.onLine===false){const status=view.el.querySelector('#mapStatus');if(status&&view.groups?.length)status.textContent='Offline'+(view.legs.length?' · Stop order · not roads':'');}
   document.body.append(wrapper);
   const layer=AppMotion.capture(wrapper);layer.firstElementChild.style.visibility='visible';wrapper.remove();return layer;
  }
@@ -29,7 +29,7 @@ const TabNavigation=(()=>{
   const current=app.router.current,id=current?.params?.id||app.store.activeId(),item=app.tabItems(id).find(item=>item.key===key);
   if(!item||!app.store.get(id)||!app.router.admitNavigation()){if(gesture)TabMotion.cancel(gesture);return false;}
   const reselect=family(current)===key;
-  // Whole-trip Map and current day remain as chosen on a redundant tap.
+  // Current Map day remains as chosen on a redundant tap.
   if(reselect&&key!=='spend'){if(gesture)TabMotion.cancel(gesture);return true;}
   const changed=reselect&&key==='spend'?app.resetSpendingOverview(id):false;
   if(reselect&&!changed&&!app._activeSheet){if(gesture)TabMotion.cancel(gesture);return true;}

@@ -1,115 +1,189 @@
 import { ItineraryModel } from './itinerary-model.js';
+import { AppMotion } from './motion.js';
 import { View } from './router.js';
-import { cIcon, companionURL, tripPath } from './trip-presenters.js';
+import { cIcon, centerTripDay, companionURL, tripDaySelector, tripHeading, tripPath } from './trip-presenters.js';
 import { esc, svg } from './ui-primitives.js';
+
+const directionIcon='<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.17 3.25a.9.9 0 0 1 1.14 1.14l-5.85 16.08a.9.9 0 0 1-1.72-.05l-2.08-7.03-7.03-2.08a.9.9 0 0 1-.05-1.72Z"/></svg>';
+const recenterIcon='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 8V6a3 3 0 0 1 3-3h2m8 0h2a3 3 0 0 1 3 3v2m0 8v2a3 3 0 0 1-3 3h-2m-8 0H6a3 3 0 0 1-3-3v-2"/><circle cx="12" cy="12" r="2.5"/></svg>';
+const pinText=group=>group.records.length>3
+  ? group.records[0].number+' +'+(group.records.length-1)
+  : group.records.map(r=>r.number).join(' · ');
+const pinLabel=group=>group.records.map(r=>r.number+'. '+(r.stop.label||'Stop')).join('; ');
+function schematicPath(points,legs){
+  const byKey=new Map(points.map(point=>[point.key,point]));
+  return legs.map(([a,b])=>{
+    const from=byKey.get(a),to=byKey.get(b);
+    return 'M'+from.x+' '+from.y+'L'+to.x+' '+to.y;
+  }).join(' ');
+}
 
 class MapView extends View {
   constructor(app,p){
-    super(app,p); this.trip=app.store.get(p.id); this.tab='map'; this.showBack=false; this.companion=true;
-    const count=this.trip?.days.length||0;
-    this.focus=p.n!=null?Math.max(0,Math.min(Math.max(0,count-1),(parseInt(p.n,10)||1)-1)):null;
-    this.title=this.focus!=null?'Day '+(this.focus+1)+' · Map':'Trip map';
-    const previous=Math.max(0,Math.min(Math.max(0,count-1),app.lastDay(p.id)||0));
-    this.back=tripPath(p.id,'day/'+((this.focus??previous)+1));
-    if(this.trip&&this.focus!=null)app.setLastDay(p.id,this.focus);
-    this._markers=new Map(); this._mounted=false;
+    super(app,p);
+    this.trip=app.store.get(p.id);this.tab='map';this.companion=true;
+    const count=this.trip?.days.length||0,previous=app.lastDay(p.id)||0;
+    this.focus=Math.max(0,Math.min(Math.max(0,count-1),p.n!=null?(parseInt(p.n,10)||1)-1:previous));
+    this.title='Map';this.back=tripPath(p.id,'day/'+(this.focus+1));
+    if(count)app.setLastDay(p.id,this.focus);
+    this._markers=new Map();this._mappedByKey=new Map();this._mounted=false;this.selected=0;
   }
-  build(){const el=super.build();el.classList.add('map-route','companion-view');return el;}
-  // Keep every occurrence, including unlocated stops. Pin numbers are itinerary
-  // positions, never the index of a filtered set of coordinates.
+  build(){const el=super.build();el.classList.add('map-route','companion-view');if(this.trip)this._paintSelection();return el;}
   _records(){
-    const records=[];let number=0;
-    (this.trip?.days||[]).forEach((day,dayIndex)=>{
-      const places=ItineraryModel.projectDay(day,this.trip);
-      (day.timeline||[]).forEach((stop,index)=>{
-        number++;
-        if(this.focus!=null&&dayIndex!==this.focus)return;
-        records.push({stop,dayIndex,index,key:dayIndex+':'+index,number:this.focus==null?number:index+1,
-          point:ItineraryModel.coordinates(stop),...places[index]});
-      });
-    });return records;
+    const day=this.trip?.days[this.focus];
+    const places=ItineraryModel.projectDay(day,this.trip);
+    return (day?.timeline||[]).map((stop,index)=>({stop,dayIndex:this.focus,index,key:this.focus+':'+index,number:index+1,
+      point:ItineraryModel.coordinates(stop),...places[index]}));
   }
-  // A coordinate schematic, not route geometry. Unwrap the longitude interval
-  // at its largest empty gap so a dateline crossing does not span the world.
-  static schematic(records,width=400,height=280){
+  // Use the shortest continuous longitude interval for both tile and offline
+  // views; wrapped coordinates are display-only, never persisted or navigated.
+  static groups(records){
     const mapped=records.filter(r=>r.point);if(!mapped.length)return [];
-    const longitude=p=>(p[1]%360+360)%360,sorted=[...new Set(mapped.map(r=>longitude(r.point)))].sort((a,b)=>a-b);
-    let cut=sorted[0],gap=-1;
-    sorted.forEach((value,i)=>{const next=sorted[(i+1)%sorted.length]+(i===sorted.length-1?360:0);if(next-value>gap){gap=next-value;cut=next%360;}});
-    const latitudes=mapped.map(r=>r.point[0]),middle=(Math.min(...latitudes)+Math.max(...latitudes))/2,cos=Math.max(.000001,Math.cos(middle*Math.PI/180));
-    const groups=new Map();mapped.forEach(r=>{const key=r.point.join(',');if(!groups.has(key))groups.set(key,{point:r.point,records:[],x:((longitude(r.point)-cut+360)%360)*cos,y:r.point[0]});groups.get(key).records.push(r);});
-    const points=[...groups.values()],xs=points.map(p=>p.x),ys=points.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
-    const scale=Math.min(maxX===minX?Infinity:Math.max(1,width-64)/(maxX-minX),maxY===minY?Infinity:Math.max(1,height-64)/(maxY-minY)),factor=Number.isFinite(scale)?scale:1;
-    return points.map(p=>({...p,x:width/2+(p.x-(minX+maxX)/2)*factor,y:height/2-(p.y-(minY+maxY)/2)*factor}));
+    const longitude=p=>(p[1]+360)%360;
+    const raw=[...new Set(mapped.map(r=>longitude(r.point)))].sort((a,b)=>a-b);
+    let cut=raw[0],gap=-1;
+    raw.forEach((value,i)=>{
+      const next=raw[(i+1)%raw.length]+(i===raw.length-1?360:0);
+      if(next-value>gap){gap=next-value;cut=next%360;}
+    });
+    const origin=cut>180?cut-360:cut,groups=new Map();
+    mapped.forEach(r=>{
+      const point=[r.point[0],origin+((longitude(r.point)-cut+360)%360)];
+      const key=point.join(',');
+      if(!groups.has(key))groups.set(key,{key,point,records:[]});
+      groups.get(key).records.push(r);
+    });
+    return [...groups.values()];
+  }
+  static project(groups,width,height){
+    if(!groups.length)return [];
+    const latitudes=groups.map(g=>g.point[0]),middle=(Math.min(...latitudes)+Math.max(...latitudes))/2;
+    const cos=Math.max(.000001,Math.cos(middle*Math.PI/180));
+    const xs=groups.map(g=>g.point[1]*cos),minX=Math.min(...xs),maxX=Math.max(...xs);
+    const minY=Math.min(...latitudes),maxY=Math.max(...latitudes);
+    const scale=Math.min(maxX===minX?Infinity:Math.max(1,width-80)/(maxX-minX),maxY===minY?Infinity:Math.max(1,height-80)/(maxY-minY));
+    const factor=Number.isFinite(scale)?scale:1;
+    return groups.map((group,i)=>({...group,x:width/2+(xs[i]-(minX+maxX)/2)*factor,y:height/2-(group.point[0]-(minY+maxY)/2)*factor}));
+  }
+  static schematic(records,width=400,height=280){return MapView.project(MapView.groups(records),width,height);}
+  // Connect consecutive known stops only. A missing position breaks the
+  // preview; coincident stops contribute a marker, not a zero-length leg.
+  static legs(records,groups){
+    const byKey=new Map(groups.flatMap(g=>g.records.map(r=>[r.key,g.key])));
+    const legs=[];let previous;
+    records.forEach(record=>{
+      const current=byKey.get(record.key);
+      if(previous&&current&&previous!==current)legs.push([previous,current]);
+      previous=current;
+    });
+    return legs;
+  }
+  static directions(record){
+    const s=record.stop,explicit=companionURL(s.directionsUrl)||companionURL(s.mapUrl);
+    if(explicit)return explicit;
+    const destination=record.point?.join(',')||(typeof s.placeQuery==='string'?s.placeQuery.trim():'');
+    const link='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(destination);
+    return destination&&link.length<=2048?link:'';
   }
   _schematicHTML(){
-    const pins=MapView.schematic(this.records).map(group=>{
-      const numbers=group.records.length>3?group.records[0].number+' +'+(group.records.length-1):group.records.map(r=>r.number).join(' / '),names=group.records.map(r=>r.number+'. '+(r.stop.label||'Stop')).join('; ');
-      return '<button class="schematic-pin" data-schematic-keys="'+esc(group.records.map(r=>r.key).join(' '))+'" style="left:'+group.x/4+'%;top:'+group.y/2.8+'%" aria-label="'+esc(names)+'"><span>'+numbers+'</span></button>';
-    }).join('');
-    return '<div class="map-schematic"><div class="schematic-heading"><span>Coordinate schematic</span><span aria-label="North is up">N ↑</span></div><div class="schematic-plot" aria-label="Saved stop positions, not roads">'+pins+'</div><p class="schematic-caption" id="schematicSelection" aria-live="polite">Saved coordinates · not roads</p></div>';
+    const points=MapView.project(this.groups,400,280);
+    return '<div class="map-schematic"><div class="schematic-plot" aria-label="Saved stop positions">'+
+      '<svg aria-hidden="true" class="schematic-lines" viewBox="0 0 400 280" preserveAspectRatio="none"><path d="'+schematicPath(points,this.legs)+'"/></svg>'+
+      points.map((group,i)=>'<button type="button" class="schematic-pin" style="left:'+group.x/4+'%;top:'+group.y/2.8+'%" data-pin="'+i+'" aria-label="'+esc(pinLabel(group))+'"><span class="map-pin-number">'+pinText(group)+'</span></button>').join('')+
+      '</div></div>';
+  }
+  _card(){
+    const r=this.records[this.selected];
+    if(!r)return '<div class="map-card map-card-empty">No stops for this day</div>';
+    return '<div class="map-card"><button type="button" class="map-card-stop" id="mapStopDetails" aria-haspopup="dialog"><span class="map-card-time"></span><strong></strong><span class="map-card-place"></span></button>'+
+      '<div class="map-card-actions"><a class="map-map-button map-directions" id="mapDirections" target="_blank" rel="noopener" hidden>'+directionIcon+'</a>'+
+      '<div class="map-stepper"><button type="button" id="mapPrev" aria-label="Previous activity">'+cIcon('chevron')+'</button><span id="mapNumber"></span>'+
+      '<button type="button" id="mapNext" aria-label="Next activity">'+cIcon('chevron')+'</button></div></div><span class="map-announcement" id="mapAnnouncement" aria-live="polite"></span></div>';
   }
   render(){
     const t=this.trip;if(!t)return this.app.notFound();
-    this.records=this._records();const mapped=this.records.filter(r=>r.point),f=this.focus;
-    const chips=t.days.map((day,i)=>'<a class="map-chip'+(i===f?' on':'')+'" href="#'+esc(tripPath(t.id,'map/'+(i+1)))+'"'+(i===f?' aria-current="page"':'')+'>Day '+(i+1)+'</a>').join('');
-    const title=f==null?t.name:t.days[f]?.title;
-    const route=f!=null?companionURL(t.days[f]?.routeMapUrl):'';
-    let currentDay=-1;
-    const rows=this.records.map(r=>{
-      const s=r.stop,context=[r.area,r.subarea].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' · ');
-      const location=ItineraryModel.locationLabel(s,r),details=[s.time,context,location].filter(Boolean).join(' · '),parking=typeof s.stopInfo?.parking==='string'?s.stopInfo.parking.trim():'';
-      const heading=this.focus==null&&r.dayIndex!==currentDay?'<li class="map-day-heading"><h2>Day '+(r.dayIndex+1)+(t.days[r.dayIndex].title?' · '+esc(t.days[r.dayIndex].title):'')+'</h2></li>':'';
-      currentDay=r.dayIndex;
-      const directions=ItineraryModel.directions(s);
-      const title=r.point?'<button class="map-stop-name" data-map-select="'+r.key+'" aria-label="Show '+r.number+'. '+esc(s.label||'Stop')+' on map">'+esc(s.label||'Stop')+'</button>':'<strong class="map-stop-name">'+esc(s.label||'Stop')+'</strong>';
-      return heading+'<li class="map-stop" data-map-row="'+r.key+'"><span class="map-stop-number" aria-hidden="true">'+r.number+'</span><div class="map-stop-content">'+title+(details?'<p>'+esc(details)+'</p>':'')+(parking?'<p>Parking · '+esc(parking)+'</p>':'')+(!r.point?'<p class="map-unlocated">Location not saved</p>':'')+'<div class="map-stop-actions">'+(directions?'<a href="'+esc(directions)+'" target="_blank" rel="noopener">Directions '+cIcon('arrow')+'</a>':'')+'<button data-map-details="'+r.key+'">Details '+cIcon('down')+'</button></div></div></li>';
-    }).join('');
-    return '<div class="map-view"><nav class="map-chips" aria-label="Map day"><a class="map-chip'+(f==null?' on':'')+'" href="#'+esc(tripPath(t.id,'map'))+'"'+(f==null?' aria-current="page"':'')+'>Whole trip</a>'+chips+'</nav>'+(title?'<h1 class="map-heading">'+esc(title)+'</h1>':'')+
-      '<div class="map-layout"><section class="map-panel" aria-label="Stop map">'+(mapped.length?'<div id="mapEl" class="map-canvas" role="region" aria-label="Map of itinerary stops">'+this._schematicHTML()+'</div>':'<div class="map-no-locations">'+svg('map')+'<p>No saved stop locations'+(f==null?' for this trip':' for this day')+'.</p></div>')+
-      '<div class="map-legend"><p id="mapStatus" role="status">'+(mapped.length?mapped.length+' of '+this.records.length+' stops mapped · Online map':'Your stops and saved directions are below.')+'</p><button id="mapRetry" hidden>Retry map</button>'+(route?'<a class="map-route-link" href="'+esc(route)+'" target="_blank" rel="noopener">Open route in Maps '+cIcon('arrow')+'</a>':'')+'</div></section>'+
-      '<section class="map-stop-list" aria-label="Stops in itinerary order"><ol>'+rows+'</ol>'+(!rows?'<p class="map-empty-list">No stops for this day.</p>':'')+'</section></div></div>';
+    this.records=this._records();this.groups=MapView.groups(this.records);
+    this.legs=MapView.legs(this.records,this.groups);
+    const savedRoute=companionURL(t.days[this.focus]?.routeMapUrl);
+    const label=t.days.length?'Day '+(this.focus+1)+' of '+t.days.length:'';
+    return '<div class="map-view"><div class="map-trip-heading">'+tripHeading(t)+(label?tripDaySelector(t,this.focus)+'<div class="day-caption">'+(savedRoute?'<button type="button" id="mapDayInfo" class="day-counter" aria-label="Day information: '+label+'" aria-haspopup="dialog">'+label+'</button>':'<span class="day-counter">'+label+'</span>')+'</div>':'')+'</div>'+
+      '<div class="map-stage"><div class="map-plot">'+
+      (this.groups.length?'<div id="mapEl" class="map-canvas" role="region" aria-label="Map of itinerary stops">'+this._schematicHTML()+'</div>':
+      '<div class="map-no-locations">'+svg('map')+'<p>No saved stop locations for this day</p></div>')+
+      '<button type="button" class="map-map-button map-recenter" id="mapRecenter" aria-label="Recenter day route" hidden>'+recenterIcon+'</button></div>'+
+      '<div class="map-feedback"><span id="mapStatus" role="status">'+(this.legs.length?'Stop order · not roads':'')+'</span><button type="button" id="mapRetry" hidden>Retry map</button><a id="mapCredits" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a></div>'+
+      '<div class="map-card-area">'+this._card()+'</div></div></div>';
   }
   mount(){
-    if(!this.trip)return;this._mounted=true;
-    this.el.querySelectorAll('[data-map-select]').forEach(button=>button.onclick=()=>this._select(button.dataset.mapSelect,true));
-    this.el.querySelectorAll('[data-map-details]').forEach(button=>button.onclick=()=>{const r=this.records.find(row=>row.key===button.dataset.mapDetails);if(r)this.app.openStopDetails(this.trip,r.dayIndex,r.index);});
+    if(!this.trip)return;
+    this._mounted=true;
+    this.el.querySelector('#tripSwitch').onclick=()=>this.app.openTripSwitcher();
+    this.el.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>{
+      const i=Number(button.dataset.day);
+      if(i!==this.focus)this.app.router.go(tripPath(this.trip.id,'map/'+(i+1)),{mapDay:true,resetScroll:true});
+    });
+    centerTripDay(this.el);
+    const dayInfo=this.el.querySelector('#mapDayInfo');
+    if(dayInfo)dayInfo.onclick=()=>this.app.openDayInformation(this.trip,this.focus);
+    const details=this.el.querySelector('#mapStopDetails');
+    if(details){
+      details.onclick=()=>{const r=this.records[this.selected];this.app.openStopDetails(this.trip,r.dayIndex,r.index);};
+      this.el.querySelector('#mapPrev').onclick=()=>this._select(this.selected-1,true);
+      this.el.querySelector('#mapNext').onclick=()=>this._select(this.selected+1,true);
+    }
     this.el.querySelector('#mapRetry').onclick=()=>this._loadMap();
-    this._onOnline=()=>this._loadMap();
-    this._onOffline=()=>this._showSchematic('Offline');
+    this.el.querySelector('#mapRecenter').onclick=()=>this._fit(true);
+    this._onOnline=()=>this._loadMap();this._onOffline=()=>this._showSchematic('Offline');
     window.addEventListener('online',this._onOnline);window.addEventListener('offline',this._onOffline);
-    const strip=this.el.querySelector('.map-chips'),current=strip?.querySelector('.map-chip.on');if(strip&&current)strip.scrollLeft=Math.max(0,current.offsetLeft-strip.offsetLeft-(strip.clientWidth-current.offsetWidth)/2);
-    this._bindSchematic();this._loadMap();
+    this._bindSchematic();this._paintSelection();this._loadMap();
   }
   _alive(){return this._mounted&&this.el?.isConnected&&this.app.router.current===this;}
-  _status(message,retry=false){if(!this._alive())return;this.el.querySelector('#mapStatus').textContent=message;this.el.querySelector('#mapRetry').hidden=!retry;}
+  _status(message='',retry=false){
+    if(!this._alive())return;
+    this.el.querySelector('#mapStatus').textContent=[message,this.legs.length?'Stop order · not roads':''].filter(Boolean).join(' · ');
+    this.el.querySelector('#mapRetry').hidden=!retry;
+  }
+  _chooseGroup(group){
+    const position=group.records.findIndex(r=>r.index===this.selected);
+    this._select(group.records[(position+1)%group.records.length].index,false);
+  }
   _bindSchematic(){
     this._schematicResize?.disconnect();
     const plot=this.el.querySelector('.schematic-plot');
-    const layout=()=>{if(!plot?.isConnected)return;const rect=plot.getBoundingClientRect(),points=MapView.schematic(this.records,rect.width,rect.height);plot.querySelectorAll('[data-schematic-keys]').forEach((node,i)=>{node.style.left=points[i].x+'px';node.style.top=points[i].y+'px';});};
-    layout();this._schematicResize=plot&&typeof ResizeObserver==='function'?new ResizeObserver(layout):null;this._schematicResize?.observe(plot);
-    this.el.querySelectorAll('[data-schematic-keys]').forEach(button=>button.onclick=()=>{
-      const keys=button.dataset.schematicKeys.split(' '),key=keys.includes(this._selectedKey)?this._selectedKey:keys[0];this._select(key,false);
-      const row=this.el.querySelector('[data-map-row="'+key+'"]');row?.scrollIntoView({block:'nearest',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-    });
-    if(this._selectedKey)this._paintSelection(this._selectedKey);
+    if(!plot)return;
+    const nodes=[...plot.querySelectorAll('[data-pin]')],path=plot.querySelector('path');
+    const layout=()=>{
+      if(!plot.isConnected)return;
+      const {width,height}=plot.getBoundingClientRect(),points=MapView.project(this.groups,width,height);
+      plot.querySelector('svg').setAttribute('viewBox','0 0 '+width+' '+height);
+      points.forEach((p,i)=>{nodes[i].style.left=p.x+'px';nodes[i].style.top=p.y+'px';});
+      path.setAttribute('d',schematicPath(points,this.legs));
+    };
+    nodes.forEach((button,i)=>button.onclick=()=>this._chooseGroup(this.groups[i]));
+    layout();
+    this._schematicResize=typeof ResizeObserver==='function'?new ResizeObserver(layout):null;
+    this._schematicResize?.observe(plot);
   }
   _disposeMap(){
     clearTimeout(this._tilesTimer);this._resize?.disconnect();this._resize=null;
-    const map=this._map;this._map=null;map?.remove();this._tilesLayer=null;this._markers.clear();
+    const map=this._map;this._map=null;map?.remove();this._markers.clear();this._mappedByKey.clear();
   }
   _showSchematic(reason){
-    if(!this._alive())return;const el=this.el.querySelector('#mapEl');if(!el)return;
+    if(!this._alive())return;
+    const el=this.el.querySelector('#mapEl');if(!el)return;
+    const restoreFocus=el.contains(document.activeElement)||document.activeElement===this.el.querySelector('#mapRecenter')||document.activeElement===this.el.querySelector('#mapRetry');
     this._mapAttempt=(this._mapAttempt||0)+1;clearTimeout(this._loadTimer);this._loading=false;this._disposeMap();
-    el.innerHTML=this._schematicHTML();this._bindSchematic();
-    this._status(reason+' · '+this.records.filter(r=>r.point).length+' of '+this.records.length+' stops have saved coordinates',navigator.onLine!==false);
+    el.innerHTML=this._schematicHTML();
+    this.el.querySelector('#mapCredits').hidden=true;this.el.querySelector('#mapRecenter').hidden=true;
+    this._bindSchematic();this._paintSelection();
+    this._status(reason,navigator.onLine!==false);
+    if(restoreFocus)(el.querySelector('.selected')||el.querySelector('button'))?.focus({preventScroll:true});
   }
   _loadMap(){
     const el=this.el.querySelector('#mapEl');if(!el||this._loading||this._map)return;
     if(navigator.onLine===false){this._showSchematic('Offline');return;}
     this._loading=true;const attempt=this._mapAttempt=(this._mapAttempt||0)+1;
-    this._status('Loading online map · saved coordinates shown');
-    // The local view remains usable while the map library loads or on error.
+    this._status('Loading map');
     this._loadTimer=setTimeout(()=>{if(this._alive()&&attempt===this._mapAttempt)this._showSchematic('Online map unavailable');},5000);
     this.app.loadLeaflet().then(L=>{
       if(!this._alive()||attempt!==this._mapAttempt)return;
@@ -117,79 +191,113 @@ class MapView extends View {
       clearTimeout(this._loadTimer);this._mountMap(L,el);
     }).catch(()=>{if(this._alive()&&attempt===this._mapAttempt)this._showSchematic('Online map unavailable');}).finally(()=>{if(attempt===this._mapAttempt)this._loading=false;});
   }
+  _fit(userInitiated=false){
+    const map=this._map;if(!map)return;
+    const animate=userInitiated&&!AppMotion.reduced();
+    if(userInitiated)map.stop();
+    if(this.groups.length===1)map.setView(this.groups[0].point,14,{animate});
+    else map.fitBounds(this.groups.map(g=>g.point),{padding:[45,36],maxZoom:15,animate});
+  }
   _mountMap(L,el){
-    const mapped=this.records.filter(r=>r.point);if(!mapped.length)return;
+    if(!this.groups.length)return;
     const canvas=document.createElement('div');canvas.className='online-map-canvas';el.append(canvas);
-    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const map=L.map(canvas,{scrollWheelZoom:false,doubleClickZoom:false,zoomAnimation:!reduced,fadeAnimation:false,markerZoomAnimation:false});this._map=map;
-    // No route geometry is stored. The online view and local fallback both
-    // show supplied positions without suggesting a road route between them.
-    const points=mapped.map(r=>r.point);
-    if(points.every(p=>p[0]===points[0][0]&&p[1]===points[0][1]))map.setView(points[0],13,{animate:false});
-    else map.fitBounds(points,{padding:[36,36],maxZoom:15,animate:false});
-    this._tilesLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'});
-    let painted=false, failed=false, partial=null;
+    const map=L.map(canvas,{scrollWheelZoom:true,doubleClickZoom:false,zoomControl:false,attributionControl:false,zoomSnap:.25,zoomDelta:.5,
+      zoomAnimation:!AppMotion.reduced(),fadeAnimation:false,markerZoomAnimation:true});this._map=map;
+    this._fit();
+    const byKey=new Map(this.groups.map(g=>[g.key,g]));
+    const paths=this.legs.map(([a,b])=>[byKey.get(a).point,byKey.get(b).point]);
+    if(paths.length)L.polyline(paths,{className:'map-order-line',weight:3,dashArray:'6 6',interactive:false}).addTo(map);
+    for(const group of this.groups){
+      const icon=L.divIcon({className:'itinerary-map-marker',html:'<span class="map-pin-number">'+pinText(group)+'</span>',iconSize:[44,44],iconAnchor:[22,22]});
+      const marker=L.marker(group.point,{icon,keyboard:true,autoPanOnFocus:false}).addTo(map);
+      const node=marker.getElement();
+      node.setAttribute('aria-label',pinLabel(group));
+      node.addEventListener('keydown',event=>{
+        if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();this._chooseGroup(group);}
+      });
+      marker.on('click',()=>this._chooseGroup(group));
+      this._markers.set(group.key,marker);
+      group.records.forEach(r=>this._mappedByKey.set(r.key,marker));
+    }
+    this._paintSelection();
+    const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18});
+    let painted=false,failed=false,partial=null;
     const current=()=>this._alive()&&this._map===map;
     const paintStatus=()=>{
       if(!painted||partial===failed)return;
-      partial=failed;
-      this._status(mapped.length+' of '+this.records.length+' stops mapped · '+(failed?'Some map tiles unavailable':'Online map'));
+      partial=failed;this._status(failed?'Some map tiles unavailable':'');
     };
-    this._tilesLayer.on('loading',()=>{if(current())failed=false;});
-    this._tilesLayer.on('tileerror',()=>{if(current()){failed=true;paintStatus();}});
-    this._tilesLayer.on('tileload',()=>{
+    tiles.on('loading',()=>{if(current())failed=false;});
+    tiles.on('tileerror',()=>{if(current()){failed=true;paintStatus();}});
+    tiles.on('tileload',()=>{
       if(!current()||painted)return;
-      painted=true;
-      clearTimeout(this._tilesTimer);
+      painted=true;clearTimeout(this._tilesTimer);
+      const old=el.querySelector('.map-schematic');
+      const restoreFocus=old?.contains(document.activeElement);
       this._schematicResize?.disconnect();
-      el.querySelector('.map-schematic')?.remove();
       canvas.classList.add('ready');
+      old?.remove();
+      this.el.querySelector('#mapCredits').hidden=false;this.el.querySelector('#mapRecenter').hidden=false;
+      if(restoreFocus)(this._markerForSelected()||this._markers.values().next().value)?.getElement()?.focus({preventScroll:true});
       paintStatus();
     });
-    this._tilesLayer.on('load',()=>{
+    tiles.on('load',()=>{
       if(!current())return;
-      // Leaflet's load event also fires when all requests failed.
-      if(!painted){
-        // Leaflet still accesses its map after dispatching load; do not tear it
-        // down while that callback stack is still running.
-        queueMicrotask(()=>{if(current()&&!painted)this._showSchematic('Map tiles unavailable');});
-      }else paintStatus();
+      if(!painted)queueMicrotask(()=>{if(current()&&!painted)this._showSchematic('Map tiles unavailable');});
+      else paintStatus();
     });
     this._tilesTimer=setTimeout(()=>{if(current()&&!painted)this._showSchematic('Map tiles unavailable');},5000);
-    this._tilesLayer.addTo(map);if(this._map!==map)return;
-    mapped.forEach(r=>{
-      const s=r.stop,meta=[this.focus==null?'Day '+(r.dayIndex+1):'',s.time,r.area,r.subarea].filter(Boolean).join(' · ');
-      const icon=L.divIcon({className:'itinerary-map-marker',html:'<span class="map-pin-number">'+r.number+'</span>',iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-18]});
-      const marker=L.marker(r.point,{icon,title:r.number+'. '+(s.label||'Stop'),alt:r.number+'. '+(s.label||'Stop'),keyboard:true,riseOnHover:true}).addTo(map);
-      marker.bindPopup('<strong>'+r.number+'. '+esc(s.label||'Stop')+'</strong>'+(meta?'<p>'+esc(meta)+'</p>':''),{autoPan:false});
-      marker.on('click',()=>this._select(r.key,false));this._markers.set(r.key,marker);
-    });
-    if(this._selectedKey)this._select(this._selectedKey,false);
-    this._resize=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(this._alive())map.invalidateSize({animate:false,pan:false});}):null;
+    tiles.addTo(map);
+    this._resize=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
+      if(current())map.invalidateSize({animate:false,pan:false});
+    }):null;
     this._resize?.observe(el);
   }
-  _paintSelection(key){
-    const row=this.el.querySelector('[data-map-row="'+key+'"]');
-    this.el.querySelectorAll('[data-map-row]').forEach(node=>node.classList.toggle('selected',node===row));
-    this.el.querySelectorAll('[data-schematic-keys]').forEach(node=>{const on=node.dataset.schematicKeys.split(' ').includes(key);node.classList.toggle('selected',on);node.setAttribute('aria-pressed',String(on));});
-    const caption=this.el.querySelector('#schematicSelection'),record=this.records.find(r=>r.key===key);
-    if(caption&&record)caption.textContent=record.number+'. '+(record.stop.label||'Stop')+(record.stop.time?' · '+record.stop.time:'');
+  _markerForSelected(){return this._mappedByKey.get(this.records[this.selected]?.key);}
+  _paintSelection(){
+    const record=this.records[this.selected];if(!record)return;
+    const label=record.stop.label||'Stop',details=this.el.querySelector('#mapStopDetails');
+    const context=[record.area,record.subarea].filter((label,i,items)=>label&&items.indexOf(label)===i).join(' · ');
+    const place=context||ItineraryModel.locationLabel(record.stop,record);
+    details.querySelector('strong').textContent=label;
+    details.querySelector('.map-card-time').textContent=record.stop.time||'';
+    details.querySelector('.map-card-place').textContent=[place,record.point?'':'No saved pin'].filter(Boolean).join(' · ');
+    const target=this.el.querySelector('#mapDirections'),url=MapView.directions(record);
+    if(url){
+      target.href=url;target.setAttribute('aria-label','Directions to '+label);
+    }else target.removeAttribute('href');
+    target.hidden=!url;
+    this.el.querySelector('#mapNumber').textContent=record.number;
+    this.el.querySelector('#mapPrev').setAttribute('aria-disabled',String(this.selected===0));
+    this.el.querySelector('#mapNext').setAttribute('aria-disabled',String(this.selected===this.records.length-1));
+    this.el.querySelector('#mapAnnouncement').textContent='Stop '+record.number+' of '+this.records.length+': '+label;
+    this.el.querySelectorAll('[data-pin]').forEach(node=>{
+      const on=this.groups[Number(node.dataset.pin)].records.includes(record);
+      node.classList.toggle('selected',on);node.setAttribute('aria-pressed',String(on));
+    });
+    const active=this._markerForSelected();
+    for(const marker of this._markers.values()){
+      const on=active===marker,node=marker.getElement();
+      node?.classList.toggle('selected',on);node?.setAttribute('aria-pressed',String(on));marker.setZIndexOffset(on?1000:0);
+    }
   }
-  _select(key,fromList){
-    if(!this._alive())return;this._selectedKey=key;this._paintSelection(key);
-    const marker=this._markers.get(key),reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    for(const [id,pin]of this._markers){pin.getElement()?.classList.toggle('selected',id===key);pin.setZIndexOffset(id===key?1000:0);}
-    if(fromList)this.el.querySelector('.map-panel').scrollIntoView({block:'nearest',behavior:reduced?'instant':'smooth'});
-    if(!marker)return;
-    if(fromList)this._map.panTo(marker.getLatLng(),{animate:!reduced,duration:.15});
-    marker.openPopup();
+  _select(index,follow){
+    if(!this._alive()||index<0||index>=this.records.length||index===this.selected)return;
+    this.selected=index;this._paintSelection();
+    const marker=this._markerForSelected();
+    if(follow&&marker){
+      this._map.stop();this._map.panInside(marker.getLatLng(),{padding:[40,40],animate:!AppMotion.reduced(),duration:.22});
+    }
+    if(!AppMotion.reduced()){
+      const label=this.el.querySelector('#mapStopDetails');
+      this._cardMotion?.cancel();
+      this._cardMotion=label.animate?.([{opacity:.35},{opacity:1}],{duration:AppMotion.duration,easing:AppMotion.easing});
+    }
   }
   unmount(){
     this._mounted=false;this._mapAttempt=(this._mapAttempt||0)+1;clearTimeout(this._loadTimer);this._loading=false;
-    window.removeEventListener('online',this._onOnline);window.removeEventListener('offline',this._onOffline);this._schematicResize?.disconnect();this._disposeMap();
+    window.removeEventListener('online',this._onOnline);window.removeEventListener('offline',this._onOffline);
+    this._cardMotion?.cancel();this._schematicResize?.disconnect();this._disposeMap();
   }
 }
-
-/* Currency converter */
-
 export { MapView };

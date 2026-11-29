@@ -8,7 +8,15 @@ const { chromium, webkit, devices } = require('playwright');
 
 const root = path.resolve(process.env.PAGES_ARTIFACT || 'dist');
 const prefix = '/travel-itinerary/';
-const storage = require('./fixtures/full-backup-acceptance-fixture.json').storage;
+const storage = { ...require('./fixtures/full-backup-acceptance-fixture.json').storage };
+const trips = JSON.parse(storage.trips_v1);
+const mapStops = trips.bellora.days[2].timeline;
+Object.assign(mapStops[1], { lat:mapStops[0].lat, lon:mapStops[0].lon });
+delete mapStops[3].lat;
+delete mapStops[3].lon;
+delete mapStops[3].placeQuery;
+storage.trips_v1 = JSON.stringify(trips);
+const testTile = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+r2lYAAAAASUVORK5CYII=', 'base64');
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
   '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.md': 'text/plain' };
 
@@ -40,6 +48,7 @@ async function run(engine, base) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await context.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
+  await context.route('https://tile.openstreetmap.org/**', route => route.fulfill({contentType:'image/png',body:testTile}));
   await context.addInitScript(entries => {
     // Stub provider availability; real network loss is exercised separately.
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
@@ -128,6 +137,59 @@ async function run(engine, base) {
       await page.waitForURL('**/#/trip/bellora/' + route);
       await page.waitForFunction(tab => document.querySelector('#tabbar [aria-current="page"]')?.dataset.tab === tab, key);
     }
+    // Offline and online map use the same stop order and grouped controls.
+    await page.locator('#tabbar [data-tab="map"]').tap();
+    await page.getByText('Day 3 of 7', {exact:true}).waitFor();
+    await page.getByText('Offline', {exact:false}).first().waitFor();
+    const frame=await page.locator('.map-plot').boundingBox();
+    const bar=await page.locator('#tabbar').boundingBox();
+    const card=await page.locator('.map-card').boundingBox();
+    assert.ok(frame.height > page.viewportSize().height * .31 && frame.width >= page.viewportSize().width - 1 && card.y + card.height < bar.y, 'map fills the viewport above the compact card and original tab bar: '+JSON.stringify({frame,card,bar}));
+    const initialViewport=page.viewportSize();
+    await page.setViewportSize({width:320,height:568});
+    const shortCard=await page.locator('.map-card').boundingBox(),shortBar=await page.locator('#tabbar').boundingBox();
+    assert.ok(shortCard.y+shortCard.height<shortBar.y, 'card remains above the bar on a short 320px phone');
+    await page.setViewportSize(initialViewport);
+    const group=page.locator('.schematic-pin').filter({hasText:'1 · 2'});
+    await group.tap();
+    await page.getByRole('button', {name:/Bellora gardens/}).filter({has:page.locator('strong')}).waitFor();
+    assert.match(await page.locator('#mapDirections').getAttribute('href'), /maps\/dir\/\?api=1&destination=45%2C12/);
+    await page.getByRole('button', {name:'Next activity'}).tap();
+    await page.locator('#mapStopDetails').getByText('Lunch at the harbour').waitFor();
+    await page.getByRole('button', {name:'Next activity'}).tap();
+    await page.locator('#mapStopDetails').getByText('No saved pin').waitFor();
+    assert.equal(await page.locator('#mapDirections').isHidden(),true);
+    assert.equal(await page.locator('#mapNext').getAttribute('aria-disabled'),'true');
+    await page.getByRole('button', {name:'Previous activity'}).tap();
+    await page.locator('#mapStopDetails').getByText('Lunch at the harbour').waitFor();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'onLine', {configurable:true,get:()=>true});
+      dispatchEvent(new Event('online'));
+    });
+    await page.locator('.online-map-canvas.ready').waitFor();
+    assert.equal(await page.locator('.itinerary-map-marker').count(),2);
+    await page.locator('.itinerary-map-marker').filter({hasText:'1 · 2'}).tap();
+    await page.locator('#mapStopDetails').getByText('Morning market').waitFor();
+    const recenter=page.getByRole('button', {name:'Recenter day route'});
+    await page.evaluate(() => {
+      const view=__app.router.current;window.initialMapCenter=view._map.getCenter();
+      view._map.panBy([100,60],{animate:false});
+    });
+    await recenter.tap();
+    await page.waitForFunction(() => {
+      const map=__app.router.current._map;
+      return map.project(map.getCenter()).distanceTo(map.project(window.initialMapCenter)) <= 2;
+    });
+    await page.locator('#mapStopDetails').tap();
+    await page.getByRole('dialog',{name:'Morning market'}).waitFor();
+    await page.getByRole('dialog',{name:'Morning market'}).getByRole('button',{name:'Close'}).tap();
+    await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
+    await page.locator('[data-day="1"]').tap();
+    await page.waitForURL('**/#/trip/bellora/map/2');
+    await page.getByText('Day 2 of 7',{exact:true}).waitFor();
+    await page.locator('[data-day="2"]').tap();
+    await page.waitForURL('**/#/trip/bellora/map/3');
+
     await page.locator('#tabbar [data-tab="spend"]').tap();
     await page.getByRole('button', { name: /add expense/i }).first().tap();
     const dialog = page.getByRole('dialog', { name: 'Add expense' });
@@ -167,7 +229,7 @@ async function run(engine, base) {
       await page.getByText('Morning market', { exact: true }).first().waitFor();
     }
     assert.deepEqual(errors, [], engine + ' unexpected page errors');
-    console.log(engine + ': landing, saved day, day curtain, five tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
+    console.log(engine + ': landing, saved day, day curtain, grouped map controls, five tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
   } catch (error) {
     await screenshotError(page, engine);
     throw error;
