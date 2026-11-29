@@ -19,7 +19,7 @@ The interface is currently English. Arabic translations and RTL layout are not i
 
 ## First launch and itinerary import
 
-A normal launch opens the dedicated **Your trips** page, even when a last trip is stored. Select a trip to resume its saved day; the title return control goes back to Your trips. Explicit trip/day deep links remain direct. Choose **Choose from Files** to select a `.json` itinerary through the device's file picker, or use **Paste itinerary JSON**. On iPhone, the file control opens the Files picker. The app does not generate itineraries through an embedded AI service.
+A normal launch opens the dedicated **Your Trips** page, even when a last trip is stored. Select a trip to resume its saved day; the title return control goes back to Your Trips. Only the Trip tab shows the trip title and date banner. Explicit trip/day deep links remain direct. The cover illustrations are bundled, decorative, and never create itineraries. Tap **Import → Choose from Files** to select a `.json` itinerary through the device's file picker, or use **Paste itinerary JSON**. On iPhone, the file control opens the Files picker. The app does not generate itineraries through an embedded AI service.
 
 Use [AI_JSON_GUIDE.md](./AI_JSON_GUIDE.md) for the supported schema and a prompt you can provide to an AI of your choice. The guide's places, dates and bookings are fictional examples. Keep the itinerary as one downloadable JSON file.
 
@@ -27,7 +27,7 @@ The existing import and editing paths remain distinct:
 
 | Task | Where to go |
 | --- | --- |
-| Import a whole trip from a file | **Your trips** → **Import itinerary** / **Choose from Files** |
+| Import a whole trip from a file | **Your Trips → Import → Choose from Files** |
 | Paste a whole trip | **Paste itinerary JSON**, or the import sheet's text area |
 | Edit the current trip's JSON | **Essentials** → **Trip & data** → **Edit trip / JSON** |
 | Paste or edit one day only | Select the day → tap **Day N of M** in **Trip** or **Day N information** in **Essentials** → **Paste or edit this day's JSON** |
@@ -65,7 +65,7 @@ These files serve different purposes:
 | **Export itinerary JSON** | One trip's itinerary, stop metadata, accommodation, booking links and checklist definitions | Sharing or editing an itinerary; importing it as a trip |
 | **Back up all data** | All saved trips, expenses, visited status, daily and prep checklist progress, active trip/day, navigation state, appearance, converter choices, saved FX data and local ticket files | Moving or recovering the app's complete local state |
 
-**An itinerary export does not include expenses or saved checklist/visit progress.** Use **Back up all data** from **Your trips → Options** or **Essentials → Trip & data** before moving to another browser, device, app installation or origin.
+**An itinerary export does not include expenses or saved checklist/visit progress.** Use **Back up all data** from **Your Trips** or **Essentials → Trip & data** before moving to another browser, device, app installation or origin.
 
 To recover a full backup, choose **Restore a backup**, select the backup file and confirm **Restore backup**. The app validates the backup before applying it. **Restore replaces this app's saved data in the current browser/app context**; export a backup first if you want to keep that state. A full backup belongs in Restore, not in itinerary import.
 

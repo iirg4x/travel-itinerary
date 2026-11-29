@@ -6,7 +6,7 @@ html[data-theme="dark"] .map-route {--map-base:#142322;}
  min-height:calc(100dvh - var(--screen-top) - var(--tabbar-clearance));
  padding:0;min-width:0;
 }
-.map-trip-heading {position:relative;z-index:1;}
+.map-day-picker {position:relative;z-index:1;}
 .map-route .day-caption {margin-bottom:0;}
 .map-route .day-caption .day-counter {display:flex;align-items:center;}
 .map-stage {flex:1;display:flex;flex-direction:column;min-width:0;}

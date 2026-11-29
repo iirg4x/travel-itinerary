@@ -2,7 +2,7 @@ import { isoLocal } from './dates.js';
 import { View } from './router.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
-import { cIcon, companionRange, companionURL } from './trip-presenters.js';
+import { cIcon, companionURL } from './trip-presenters.js';
 import { esc, svg, toast } from './ui-primitives.js';
 
 /* Trip-wide information and existing device-local utilities, in one destination. */
@@ -105,7 +105,7 @@ class CompanionEssentialsView extends View {
  }
  render(){
   const t=this.trip;if(!t)return this.app.notFound();
-  return '<h1 class="sr-only">Essentials</h1><header class="essentials-header"><div><h2>'+esc(t.name)+'</h2><p>'+esc(companionRange(t,'month-first'))+'</p></div><button type="button" class="icon-btn" id="essentialsTrips" aria-label="Your trips">'+cIcon('list')+'</button></header>'+
+  return '<h1 class="sr-only">Essentials</h1>'+
    (this.idx!==null?'<section class="essentials-group essentials-day">'+this.action('essentialsDay','list','Day '+(this.idx+1)+' information',this.daySummary())+'</section>':'')+
    '<section class="essentials-group essentials-utilities" aria-label="Trip utilities">'+this.action('essentialsTickets','ticketStub','Saved tickets')+
    this.action('essentialsPrep','checklist','Pre-departure checklist')+
@@ -115,7 +115,6 @@ class CompanionEssentialsView extends View {
  mount(){
   if(!this.trip)return;
   const t=this.trip,$=selector=>this.el.querySelector(selector);
-  $('#essentialsTrips').onclick=()=>this.app.openTripSwitcher();
   const day=$('#essentialsDay');if(day)day.onclick=()=>this.app.openDayInformation(t,this.idx);
   $('#essentialsTickets').onclick=()=>this.app.openSavedTickets();
   $('#essentialsPrep').onclick=()=>this.openPreparation();
