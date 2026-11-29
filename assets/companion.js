@@ -22,36 +22,40 @@ class CompanionTripView extends View {
   const stops=d&&Array.isArray(d.timeline)?d.timeline:[];
   const next=stops.findIndex(s=>!s._visitId||!visits[s._visitId]),groups=ItineraryModel.groupDay(d,t);
   const selector=days.map((day,i)=>{
-   const date=t.dayDate(i);return '<button class="day-choice'+(i===this.idx?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+'" aria-current="'+(i===this.idx?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong><small>'+date.toLocaleDateString('en',{month:'short'})+'</small></button>';
+   const date=t.dayDate(i);return '<button type="button" class="day-choice'+(i===this.idx?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(i===this.idx?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong></button>';
   }).join('');
-  return '<header class="trip-header"><button class="trip-switch" id="tripSwitch" aria-label="Your trips" data-library-return><strong>'+esc(t.name)+cIcon('down')+'</strong><span>'+esc(companionRange(t))+'</span></button></header>'+
-   (days.length?'<div class="day-selector" aria-label="Choose day">'+selector+'</div><div class="day-caption"><div><h2>'+esc(t.dayDate(this.idx).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+'</h2><span>Day '+(this.idx+1)+' of '+days.length+'</span></div><div class="day-view-controls"><a class="day-map-link" href="#'+esc(tripPath(t.id,'map/'+(this.idx+1)))+'">'+svg('map')+'<span>Map</span></a></div></div>':'')+
+  const dateLabel=t.dayDate(this.idx).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  return '<header class="trip-header"><h1><button type="button" class="trip-switch" id="tripSwitch" aria-label="'+esc(t.name+', back to Your Trips')+'" data-library-return><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><strong>'+esc(t.name)+'</strong></button></h1><p class="trip-date-range">'+esc(companionRange(t,'month-first'))+'</p></header>'+
+   (days.length?'<div class="day-selector" aria-label="Choose day">'+selector+'</div><div class="day-caption"><button type="button" class="day-counter" id="dayTools" aria-haspopup="dialog" aria-label="'+esc('Day information: '+dateLabel+', day '+(this.idx+1)+' of '+days.length)+'">Day '+(this.idx+1)+' of '+days.length+'</button><div class="day-view-controls"><a class="day-map-link" aria-label="Show day on map" href="#'+esc(tripPath(t.id,'map/'+(this.idx+1)))+'">'+svg('map')+'</a></div></div>':'')+
    '<div class="companion-timeline itinerary-groups">'+groups.map((group,gi)=>{
     const areaTitle=ItineraryModel.heading(group.area,group.entries);
+    const onlySubgroup=group.subgroups.length===1?group.subgroups[0]:null;
+    const inlineLocality=areaTitle&&onlySubgroup?ItineraryModel.heading(onlySubgroup.subarea,onlySubgroup.entries,group.area):'';
     const first=group.entries[0]?.index,previous=groups[gi-1];
     const leg=previous&&previous.area&&group.area&&previous.area!==group.area?ItineraryModel.incomingLeg(d,t,first):null;
     const departure=leg?.leaveBy;
     const departureDate=departure&&departure.date!==isoLocal(t.dayDate(this.idx))?' · '+departure.date:'';
     const travel=leg?'<div class="itinerary-leg"><span>'+esc(leg.label)+'</span>'+(departure?'<span>Leave by '+esc(departure.time+departureDate+' · '+departure.timeZone)+'</span>':'')+'</div>':'';
     return travel+'<section class="itinerary-area'+(areaTitle?' has-area':'')+'"'+(areaTitle?' aria-labelledby="area-'+gi+'"':'')+'>'+
-     (areaTitle?'<h3 class="itinerary-area-title" id="area-'+gi+'">'+esc(areaTitle)+'</h3>':'')+
-     group.subgroups.map((subgroup,si)=>{
-      const subTitle=ItineraryModel.heading(subgroup.subarea,subgroup.entries,group.area);
+     (areaTitle?'<h3 class="itinerary-area-title" id="area-'+gi+'">'+esc(areaTitle)+(inlineLocality?'<span class="itinerary-inline-locality"><span aria-hidden="true">·</span> '+esc(inlineLocality)+'</span>':'')+'</h3>':'')+
+     group.subgroups.map(subgroup=>{
+      const subTitle=inlineLocality?'':ItineraryModel.heading(subgroup.subarea,subgroup.entries,group.area);
       return '<div class="itinerary-subarea'+(subTitle?' has-subarea':'')+'">'+(subTitle?'<h4 class="itinerary-subarea-title">'+esc(subTitle)+'</h4>':'')+
-       '<div class="itinerary-pois">'+subgroup.entries.map(({stop,index})=>this.renderStop(stop,index,next,visits,{area:group.area,subarea:subgroup.subarea})).join('')+'</div></div>';
+       '<div class="itinerary-pois">'+subgroup.entries.map(({stop,index})=>this.renderStop(stop,index,next,visits)).join('')+'</div></div>';
      }).join('')+'</section>';
    }).join('')+'</div>'+
-   (!stops.length?'<div class="companion-empty-day"><h2>No stops for this day</h2><p>Your imported information is available in Essentials.</p></div>':'')+
-   '<button class="day-tools-link" id="dayTools">Day information '+cIcon('chevron')+'</button>';
+   (!stops.length?'<div class="companion-empty-day"><h2>No stops for this day</h2><p>Your imported information is available in Essentials.</p></div>':'');
  }
- renderStop(s,i,next,visits,context){
+ renderStop(s,i,next,visits){
   const done=!!(s._visitId&&visits[s._visitId]),active=i===next;
-  const url=ItineraryModel.directions(s),rowKey=s._visitId?'visit:'+s._visitId:'index:'+i,detail=active?ItineraryModel.nextContext(s,this.trip):null;
+  const url=ItineraryModel.directions(s),rowKey=s._visitId?'visit:'+s._visitId:'index:'+i;
+  const label=esc(s.label||'Stop');
   const meta=(s.time?'<span class="stop-time">'+esc(s.time)+'</span>':'')+(active?'<span class="stop-status">Next</span>':'');
-  return '<article class="companion-stop'+(active?' next-stop':'')+(done?' visited':'')+'" data-stop="'+i+'" data-stop-key="'+esc(rowKey)+'"><span class="rail-dot" aria-hidden="true"></span><div class="stop-main"><button class="stop-title" data-details="'+i+'" aria-haspopup="dialog" aria-label="Details for '+esc(s.label||'Stop')+'"'+(meta?' aria-describedby="stop-meta-'+i+'"':'')+'><span class="stop-name">'+esc(s.label||'Stop')+'</span><span class="stop-meta" id="stop-meta-'+i+'">'+meta+cIcon('chevron')+'</span>'+'</button>'+
-   (detail?'<p class="next-stop-context"><span>'+esc(detail.label)+'</span> '+esc(detail.value)+'</p>':'')+
-   (active&&url?'<div class="stop-actions"><a class="direction-btn" href="'+esc(url)+'" target="_blank" rel="noopener" aria-label="Directions to '+esc(s.label||'Stop')+'">'+cIcon('arrow')+'Directions</a></div>':'')+
-   (this.app.renderStopTicket?.(this.trip.id,s,i)||'<button class="stop-ticket-button" data-stop-tickets="'+i+'" aria-label="Tickets for '+esc(s.label||'stop')+'" hidden></button>')+'</div><button class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+esc(s.label||'Stop')+'"><span class="visit-circle">'+(done?cIcon('check'):'')+'</span><span>'+(done?'Visited':'Mark visited')+'</span></button></article>';
+  const directions=active&&url
+   ? '<div class="stop-actions"><a class="direction-btn" href="'+esc(url)+'" target="_blank" rel="noopener" aria-label="Directions to '+label+'"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.17 3.25a.9.9 0 0 1 1.14 1.14l-5.85 16.08a.9.9 0 0 1-1.72-.05l-2.08-7.03-7.03-2.08a.9.9 0 0 1-.05-1.72Z"/></svg></a></div>' : '';
+  return '<article class="companion-stop'+(active?' next-stop':'')+(directions?' has-directions':'')+(done?' visited':'')+'" data-stop="'+i+'" data-stop-key="'+esc(rowKey)+'"><span class="rail-dot" aria-hidden="true"></span><div class="stop-main"><button type="button" class="stop-title" data-details="'+i+'" aria-haspopup="dialog" aria-label="Details for '+label+'"'+(meta?' aria-describedby="stop-meta-'+i+'"':'')+'>'+
+   (meta?'<span class="stop-meta" id="stop-meta-'+i+'">'+meta+'</span>':'')+'<span class="stop-label-line"><span class="stop-name">'+label+'</span>'+cIcon('chevron')+'</span></button>'+
+   (this.app.renderStopTicket?.(this.trip.id,s,i)||'<button class="stop-ticket-button" data-stop-tickets="'+i+'" aria-label="Tickets for '+label+'" hidden></button>')+'</div>'+directions+'<button type="button" class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+label+'"><span class="visit-circle">'+(done?cIcon('check'):'')+'</span><span>'+(done?'Visited':'Mark visited')+'</span></button></article>';
  }
  /* Mutation refresh has no entrance animation. Keyed row elements survive a
     regroup/reorder so the editor can apply one transform-only FLIP sequence. */
@@ -95,12 +99,12 @@ class CompanionTripView extends View {
   }
   const rails=[...this.el.querySelectorAll('.itinerary-area')].map(area=>{
    const rect=area.getBoundingClientRect(),rows=[...area.querySelectorAll('.companion-stop')];
-   const markers=rows.map(row=>{const position=row.getBoundingClientRect(),dot=row.querySelector('.rail-dot');return {dot,y:position.top-rect.top+29,x:dot?rect.left+7.5-position.left-dot.offsetLeft-dot.offsetWidth/2:0};});
+   const markers=rows.map(row=>{const position=row.getBoundingClientRect(),dot=row.querySelector('.rail-dot');return {dot,y:position.top-rect.top+(dot?dot.offsetTop+dot.offsetHeight/2:0),x:dot?rect.left+7.5-position.left-dot.offsetLeft-dot.offsetWidth/2:0};});
    const points=markers.map(marker=>marker.y),start=points.length?Math.min(...points):0,end=points.length?Math.max(...points):0;
    return {area,start,length:end-start,markers};
   });
   rails.forEach(({area,start,length,markers})=>{
-   area.style.setProperty('--rail-start',start+'px');area.style.setProperty('--rail-length',length+'px');area.style.setProperty('--rail-scale',String(length));
+   area.style.setProperty('--rail-start',start+'px');area.style.setProperty('--rail-length',length+'px');area.style.setProperty('--rail-visible',markers.length?'1':'0');
    // Subarea indentation moves the text horizontally; markers stay on the rail.
    markers.forEach(({dot,x})=>{if(dot)dot.style.transform=Math.abs(x)>.01?'translateX('+x+'px)':'';});
   });
@@ -117,7 +121,7 @@ class CompanionTripView extends View {
   if(typeof ResizeObserver==='function'){this._railObserver=new ResizeObserver(()=>this.layoutTimeline());this.el.querySelectorAll('.itinerary-area').forEach(area=>this._railObserver.observe(area));}
   else{this._railResize=()=>this.layoutTimeline();window.addEventListener('resize',this._railResize);}
   this.el.querySelector('#tripSwitch').onclick=()=>this.app.openTripSwitcher();
-  this.el.querySelector('#dayTools').onclick=()=>this.app.openDayInformation(this.trip,this.idx);
+  const dayTools=this.el.querySelector('#dayTools');if(dayTools)dayTools.onclick=()=>this.app.openDayInformation(this.trip,this.idx);
   this.el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>this.app.router.go(tripPath(this.trip.id,'day/'+(+b.dataset.day+1)),{resetScroll:true}));
   this.el.querySelectorAll('[data-details]').forEach(b=>b.onclick=()=>this.app.openStopDetails(this.trip,this.idx,+b.dataset.details));
   this.el.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>AppData.write(()=>{

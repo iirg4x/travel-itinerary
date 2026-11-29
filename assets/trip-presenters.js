@@ -25,9 +25,15 @@ function companionURL(value){ if(typeof value!=='string'||!/^https?:\/\//i.test(
 function companionVisits(id){const value=Storage.getJSON('visited_'+id,{});return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}
 function companionFee(value,currency){try{return new Intl.NumberFormat('en',{style:'currency',currency:currency||'EUR',maximumFractionDigits:2}).format(Number(value));}catch(e){return fmtMoney(value,currency);}}
 function tripPath(id,tail){return '/trip/'+encodeURIComponent(id)+'/'+tail;}
-function companionRange(t){
+function companionRange(t,style){
  const a=t.start,b=t.end;
  if(isNaN(a)||isNaN(b)) return '';
+ if(style==='month-first'){
+  const simple=date=>date.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  const full=date=>date.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  if(isoLocal(a)===isoLocal(b))return full(a);
+  return (a.getFullYear()===b.getFullYear()?simple(a):full(a))+' – '+full(b);
+ }
  const month=new Intl.DateTimeFormat('en',{month:'short'});
  return a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear()
   ? a.getDate()+'–'+b.getDate()+' '+month.format(b)+' '+b.getFullYear()
