@@ -16,6 +16,10 @@ function cIcon(name){
  bed:'<path d="M3 4v17M21 12v9M3 17h18M3 9h6v8M9 10h9a3 3 0 0 1 3 3v4"/>',
  food:'<path d="M4 3v6q3 4 6 0V3M7 3v18M18 3v18M18 3q-6 6 0 10"/>',
  train:'<rect x="5" y="2" width="14" height="17" rx="4"/><path d="M5 12h14M9 19l-3 3M15 19l3 3M9 6h6"/><circle cx="9" cy="15" r=".7"/><circle cx="15" cy="15" r=".7"/>',
+ car:'<path d="m4 12 2-6a2 2 0 0 1 2-1.5h8A2 2 0 0 1 18 6l2 6M4 12h16v7H4zm3 3h1m8 0h1M5 19v2m14-2v2"/>',
+ insurance:'<path d="M4 3h11l4 4v3M4 3v18h8M8 8h6m-6 4h2m5 0 4-1 4 1v3c0 3-2 5-4 6-2-1-4-3-4-6z"/>',
+ pin:'<path d="m15 3 6 6-3 1-4 4v4l-8-8h4l4-4zm-4 11-7 7"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M10 3h4l1 3 3 1 3 1v4l-3 1-1 3-1 3h-4l-1-3-3-1-3-1v-4l3-1 1-3z"/>',
  importFile:'<path d="M10 3h7l4 4v14H10M17 3v5h4M2 12h12m-4-4 4 4-4 4"/>',
  downloadFile:'<path d="M6 3h10l4 4v14H6zM16 3v5h4M13 10v7m-3-3 3 3 3-3"/>',
  ticketStub:'<path d="M4 5h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6V6a1 1 0 0 1 1-1Z"/>',
@@ -50,7 +54,7 @@ function companionDayIndex(app,t){
 }
 
 function tripHeading(t){
- return '<header class="trip-header"><h1><button type="button" class="trip-switch" id="tripSwitch" aria-label="'+esc(t.name+', back to Your Trips')+'" data-library-return><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><strong>'+esc(t.name)+'</strong></button></h1><p class="trip-date-range">'+esc(companionRange(t,'month-first'))+'</p></header>';
+ return '<header class="trip-header"><h1><button type="button" class="trip-switch" id="tripSwitch" aria-label="'+esc(t.name+', back to Your Trips')+'" data-library-return><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><strong>'+esc(t.name)+'</strong></button></h1><button type="button" class="trip-menu-trigger" id="tripMenuTrigger" aria-label="Trip &amp; data" aria-haspopup="dialog">'+cIcon('dots')+'</button><p class="trip-date-range">'+esc(companionRange(t,'month-first'))+'</p></header>';
 }
 function tripDaySelector(t,index){
  const tiles=t.days.map((day,i)=>{

@@ -1,3 +1,4 @@
+import { openAppSettings } from './trip-utilities.js';
 import { isoLocal } from './dates.js';
 import { View } from './router.js';
 import { AppData } from './storage-repository.js';
@@ -35,7 +36,7 @@ class TripLibraryView extends View {
  build(){const el=super.build();el.classList.add('companion-view','trip-library-view');return el;}
  render(){
   const trips=this.app.store.list();
-  return '<header class="trip-library-header"><h1>Your Trips</h1></header>'+
+  return '<header class="trip-library-header"><h1>Your Trips</h1><button type="button" class="library-settings" id="librarySettings" aria-label="App settings" aria-haspopup="dialog">'+cIcon('settings')+'</button></header>'+
    (trips.length?'<ul class="trip-library-list">'+trips.map(t=>'<li><a class="library-trip" data-trip="'+esc(t.id)+'" href="#'+esc(TripLibraryModel.path(this.app,t))+'">'+
     '<img class="library-cover" src="./assets/trip-covers/'+TripLibraryModel.cover(t)+'.webp" alt="" width="480" height="320" decoding="async">'+
     '<span class="library-trip-copy"><strong>'+esc(t.name||'Untitled trip')+'</strong><span>'+esc(TripLibraryModel.metadata(t))+'</span></span>'+cIcon('chevron')+'</a></li>').join('')+'</ul>':
@@ -52,8 +53,7 @@ class TripLibraryView extends View {
    '<button type="button" id="pasteTrip">'+cIcon('document')+'Paste itinerary JSON</button>'+
    '<button type="button" id="restoreBackup">'+cIcon('downloadFile')+'Restore a backup</button></div>'+
    '<input type="file" id="initialFile" accept=".json,application/json" hidden><p class="import-error" id="importError" role="alert"></p>'+
-   '<div class="menu-list library-device-actions"><button type="button" id="savedTickets">'+cIcon('ticketStub')+'Saved tickets</button>'+
-   '<button type="button" id="libraryTheme">'+svg('moon')+'Switch appearance</button></div>');
+   '<div class="menu-list library-device-actions"><button type="button" id="savedTickets">'+cIcon('ticketStub')+'Saved tickets</button></div>');
   const input=ui.$('#initialFile'),button=ui.$('#chooseFile'),error=ui.$('#importError');
   ui.$('#libraryClose').onclick=ui.close;
   button.onclick=()=>input.click();
@@ -70,9 +70,9 @@ class TripLibraryView extends View {
   ui.$('#pasteTrip').onclick=()=>this.app.openImport(id=>{if(id)this.open(id);});
   ui.$('#restoreBackup').onclick=()=>this.app.openRestore();
   ui.$('#savedTickets').onclick=()=>this.app.openSavedTickets();
-  ui.$('#libraryTheme').onclick=()=>{this.app.toggleTheme();ui.close();};
  }
  mount(){
+  this.el.querySelector('#librarySettings').onclick=()=>openAppSettings(this.app);
   const bar=document.getElementById('tabbar');
   bar.querySelector('#libraryNew').onclick=()=>this.app.openTripForm(null,id=>this.open(id));
   bar.querySelector('#libraryImport').onclick=()=>this.openImportMenu();

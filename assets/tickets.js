@@ -51,7 +51,7 @@ const TicketFiles = (() => {
  const nonempty=value=>typeof value==='string'&&value.length>0&&value.length<=2048;
  function metadata(record){
   if(!record||typeof record!=='object'||Array.isArray(record)||typeof record.id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(record.id)||!nonempty(record.tripId)||!nonempty(record.stopId)||!MIME.includes(record.type)||!Number.isSafeInteger(record.size)||record.size<=0||record.size>LIMITS.fileBytes||typeof record.name!=='string'||!record.name.trim()||record.name.length>200||typeof record.sha256!=='string'||!/^[a-f0-9]{64}$/.test(record.sha256)||typeof record.addedAt!=='string'||!Number.isFinite(Date.parse(record.addedAt)))throw Error('A ticket has invalid saved metadata.');
-  return {id:record.id,tripId:record.tripId,stopId:record.stopId,name:filename(record.name,record.type),type:record.type,size:record.size,sha256:record.sha256,addedAt:new Date(record.addedAt).toISOString()};
+  return {id:record.id,tripId:record.tripId,stopId:record.stopId,name:filename(record.name,record.type),type:record.type,size:record.size,sha256:record.sha256,addedAt:new Date(record.addedAt).toISOString(),...(record.scope==='trip'?{scope:'trip'}:{})};
  }
  async function validateBackup(raw,validateStorage){
   let value;try{value=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){throw Error('Choose a valid itinerary backup JSON file.');}
@@ -129,10 +129,10 @@ const TripTickets = (() => {
  async function read(recordId){if(!localStorage.getItem(GEN))return null;const gen=generation();return transaction('readonly',(store,result)=>{const request=store.get(gen+':'+recordId);request.onsuccess=()=>result(request.result||null);});}
  async function deleteGeneration(gen){if(gen===generation())return;await transaction('readwrite',store=>{const request=store.index('generation').openKeyCursor(gen);request.onsuccess=()=>{const cursor=request.result;if(cursor){store.delete(cursor.primaryKey);cursor.continue();}};});}
  async function list({tripId,stopId}={}){if(!localStorage.getItem(GEN))return [];const rows=await all(generation());return rows.filter(row=>(tripId==null||row.tripId===tripId)&&(stopId==null||row.stopId===stopId)).map(publicRecord).sort((a,b)=>a.addedAt.localeCompare(b.addedAt)||a.id.localeCompare(b.id));}
- async function add(app,tripId,dayIndex,stopIndex,file){
+ async function add(app,tripId,dayIndex,stopIndex,file,tripDocument=false){
   // Capture before file reads or queued work: an index must not silently target
   // another occurrence after an edit in this or another app window.
-  const captured=captureStop(app,tripId,dayIndex,stopIndex);
+  const captured=tripDocument?null:captureStop(app,tripId,dayIndex,stopIndex);
   return serial(async()=>{
    const validated=await TicketFiles.inspect(file),{blob,...infoFields}=validated,bytes=await blob.arrayBuffer();
    const info=await transaction('readwrite',(store,result,tx,abort)=>{
@@ -141,16 +141,24 @@ const TripTickets = (() => {
     const ready=store.get('__ticket_write_guard__');ready.onsuccess=()=>{
      const gen=generation(),request=store.index('generation').getAll(gen);request.onsuccess=()=>{try{
       if(request.result.length>=TicketFiles.LIMITS.count||request.result.reduce((sum,item)=>sum+item.size,0)+validated.size>TicketFiles.LIMITS.totalBytes)throw Error('Tickets on this device must total 50 MiB or less (up to 500 files).');
-      const previousRaw=localStorage.getItem('trips_v1'),trips=JSON.parse(previousRaw||'{}'),found=resolveStop(trips,captured),{trip,stop}=found;
-      let stopId=stop._visitId;const writes={};
-      if(typeof stopId!=='string'||!stopId||trip.days.flatMap(day=>day.timeline||[]).filter(item=>item._visitId===stopId).length!==1){
-       const previousId=stopId;stopId=id();stop._visitId=stopId;writes.trips_v1=JSON.stringify(trips);
-       const visitKey='visited_'+tripId;let visits;try{visits=JSON.parse(localStorage.getItem(visitKey)||'{}');}catch(_){visits=null;}
-       if(previousId&&visits&&typeof visits==='object'&&!Array.isArray(visits)&&Object.hasOwn(visits,previousId)&&visits[previousId])writes[visitKey]=JSON.stringify({...visits,[stopId]:visits[previousId]});
+      const previousRaw=localStorage.getItem('trips_v1'),trips=JSON.parse(previousRaw||'{}'),writes={};
+      let stopId;
+      if(captured){
+       const {trip,stop}=resolveStop(trips,captured);
+       stopId=stop._visitId;
+       if(typeof stopId!=='string'||!stopId||trip.days.flatMap(day=>day.timeline||[]).filter(item=>item._visitId===stopId).length!==1){
+        const previousId=stopId;stopId=id();stop._visitId=stopId;writes.trips_v1=JSON.stringify(trips);
+        const visitKey='visited_'+tripId;let visits;try{visits=JSON.parse(localStorage.getItem(visitKey)||'{}');}catch(_){visits=null;}
+        if(previousId&&visits&&typeof visits==='object'&&!Array.isArray(visits)&&Object.hasOwn(visits,previousId)&&visits[previousId])writes[visitKey]=JSON.stringify({...visits,[stopId]:visits[previousId]});
+       }
+      }else{
+       if(!Object.hasOwn(trips,tripId))throw Error('This trip no longer exists.');
+       // Keep a non-empty opaque reference for v2 backups opened in older builds.
+       stopId=id();
       }
       if(!localStorage.getItem(GEN))writes[GEN]=gen;
       // ArrayBuffer avoids WebKit's separate Blob-file staging path in IDB.
-      const record={...infoFields,bytes,id:id(),generation:gen,tripId,stopId,addedAt:new Date().toISOString()};record.key=gen+':'+record.id;const metadata=publicRecord(record),put=store.add(record);
+      const record={...infoFields,bytes,id:id(),generation:gen,tripId,stopId,addedAt:new Date().toISOString(),...(tripDocument?{scope:'trip'}:{})};record.key=gen+':'+record.id;const metadata=publicRecord(record),put=store.add(record);
       put.onsuccess=()=>{try{
        if(localStorage.getItem('trips_v1')!==previousRaw||generation()!==gen)throw Error('App data changed while saving the ticket. Reopen Tickets and try again.');
        if(Object.keys(writes).length)appData().commit(writes);result(metadata);
@@ -218,7 +226,7 @@ const TripTickets = (() => {
   await deleteGeneration(previous).catch(()=>{});
   announce();return {version:prepared.version,storage:{...prepared.storage,[GEN]:next},ticketCount:prepared.tickets.length};
  });}
- return Object.freeze({DB_NAME,DB_VERSION,GENERATION_KEY:GEN,LIMITS:TicketFiles.LIMITS,MIME:TicketFiles.MIME,busy:()=>pending>0,open,list,listAll:()=>list(),add,remove,deleteTrip,createObjectURL,exportFile,validateBackup,exportBackup,restoreBackup});
+ return Object.freeze({DB_NAME,DB_VERSION,GENERATION_KEY:GEN,LIMITS:TicketFiles.LIMITS,MIME:TicketFiles.MIME,busy:()=>pending>0,open,list,listAll:()=>list(),add,addDocument:(app,tripId,file)=>add(app,tripId,null,null,file,true),remove,deleteTrip,createObjectURL,exportFile,validateBackup,exportBackup,restoreBackup});
 })();
 
 export { TicketFiles, TripTickets };

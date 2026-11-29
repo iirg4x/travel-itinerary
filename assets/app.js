@@ -41,7 +41,7 @@ class App {
       ['/trip/:id/summary', OverviewView, 2],
       ['/trip/:id/map', MapView, 1], ['/trip/:id/map/:n', MapView, 1],
       ['/trip/:id/currency', CompactConverterView, 1], ['/trip/:id/spend', CompanionSpendingView, 1],
-      ['/trip/:id/essentials', CompanionEssentialsView, 1], ['/trip/:id/prep', CompanionEssentialsView, 1, {section:'prep'}]
+      ['/trip/:id/essentials', CompanionEssentialsView, 1], ['/trip/:id/prep', CompanionTripView, 1, {section:'prep'}]
     ];
     routes.forEach(([path, ViewType, level, params])=>{
       this.router.add(path, values=>new ViewType(this, params?{...values,...params}:values), level);

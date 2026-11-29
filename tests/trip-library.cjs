@@ -57,7 +57,7 @@ class CompactConverterView extends View{};
 class CompanionSpendingView extends View{};
 class CompanionEssentialsView extends View{};
 const defs=[];
-const routeApp={router:{add(path,factory,level){defs.push({path,factory,level});return this;}}};
+const routeApp={store:{get:()=>null},router:{add(path,factory,level){defs.push({path,factory,level});return this;}}};
 App.prototype._routes.call(routeApp);
 `);assert.equal(run('new Set(defs.map(d=>d.path)).size'),13);
 for(const [pattern,type] of [['/','TripLibraryView'],['/trips','TripLibraryView'],['/trip/:id/currency','CompactConverterView'],['/trip/:id/spend','CompanionSpendingView']]){

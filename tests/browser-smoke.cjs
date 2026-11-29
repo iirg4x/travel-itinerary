@@ -223,37 +223,68 @@ async function run(engine, base) {
     await page.evaluate(() => __app.router.go('/trip/bellora/day/3',{instant:true}));
 
     await page.locator('#tabbar [data-tab="essentials"]').tap();
-    const essentials=page.locator('.essentials-view'),utilities=essentials.getByRole('region',{name:'Trip utilities'});
-    const dayInfo=essentials.getByRole('button',{name:/Day 3 information/});
-    await dayInfo.waitFor();
-    assert.equal(await essentials.locator('.essentials-group').count(),3);
-    await page.emulateMedia({reducedMotion:'no-preference'});
-    await page.evaluate(()=>{
-      const animate=Element.prototype.animate;
-      window.essentialsSlides=[];
-      Element.prototype.animate=function(frames,timing){
-        if(this.matches('.sheet')&&Array.isArray(frames))window.essentialsSlides.push(frames.map(frame=>Object.keys(frame)));
-        return animate.call(this,frames,timing);
-      };
-    });
-    for(const [name,contents] of [['Pre-departure checklist','Check passport'],['Trip & data','Harbour House']]){
-      await utilities.getByRole('button',{name,exact:true}).tap();
-      const drawer=page.getByRole('dialog',{name,exact:true});
-      await drawer.getByText(contents,{exact:true}).waitFor();
-      await page.waitForFunction(()=>window.essentialsSlides.length>0);
-      assert.ok(await page.evaluate(()=>window.essentialsSlides.flat(2).every(key=>key==='transform')));
-      assert.equal(await page.getByRole('navigation',{name:'Main navigation'}).count(),0);
-      await drawer.getByRole('button',{name:'Close'}).tap();
-      await drawer.waitFor({state:'detached'});
-      await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
-      await page.evaluate(()=>window.essentialsSlides.length=0);
+    const essentials=page.locator('.essentials-view');
+    await essentials.getByRole('heading',{name:'Saved'}).waitFor();
+    await essentials.getByRole('button',{name:/Harbour House/}).waitFor();
+    assert.equal(await essentials.locator('.hub-feature').count(),1);
+    assert.equal(await essentials.getByRole('button',{name:'Appearance'}).count(),0);
+    const openAdd=async label=>{
+      await essentials.getByRole('button',{name:'Add',exact:true}).tap();
+      await page.getByRole('dialog',{name:'Add to Essentials'}).getByRole('button',{name:label,exact:true}).tap();
+    };
+    await openAdd('Write a note');
+    let editor=page.getByRole('dialog',{name:'Write a note'});
+    await editor.getByLabel('Title').fill('Weather reminder');
+    await editor.getByLabel('Note', {exact:true}).fill('Bring water and a layer.');
+    await editor.getByRole('button',{name:'Save',exact:true}).tap();
+    await editor.waitFor({state:'detached'});
+    await essentials.getByText('Bring water and a layer.',{exact:true}).waitFor();
+    await openAdd('Save booking');
+    editor=page.getByRole('dialog',{name:'Save booking'});
+    await editor.getByLabel('Title').fill('Rental confirmation');
+    await editor.getByLabel('Details').fill('Pickup desk');
+    await editor.getByLabel('Booking link (optional)').fill('https://example.com/fictional-booking');
+    await editor.getByRole('button',{name:'Save',exact:true}).tap();
+    await editor.waitFor({state:'detached'});
+    await essentials.getByRole('button',{name:/Rental confirmation/}).tap();
+    const booking=page.getByRole('dialog',{name:'Saved booking'});
+    assert.equal(await booking.getByRole('link',{name:'Open booking'}).getAttribute('href'),'https://example.com/fictional-booking');
+    await booking.getByRole('button',{name:'Close'}).tap();
+    await booking.waitFor({state:'detached'});
+    for(const [name,stop] of [['Insurance.png',''],['Day-ticket.png','0']]){
+      await openAdd('Attach document');
+      const attach=page.getByRole('dialog',{name:'Attach document'});
+      await attach.getByLabel('Link to').selectOption(stop);
+      await attach.locator('#hubFile').setInputFiles({name,mimeType:'image/png',buffer:testTile});
+      await attach.waitFor({state:'detached'});
     }
-    await page.emulateMedia({reducedMotion:'reduce'});
+    await essentials.getByRole('button',{name:/Insurance.png/}).waitFor();
+    await essentials.getByRole('button',{name:/Morning market.*Open ticket/}).tap();
+    const preview=page.getByRole('dialog',{name:'Ticket',exact:true});
+    await preview.getByRole('img',{name:'Day-ticket.png'}).waitFor();
+    await preview.getByRole('button',{name:'Close ticket'}).tap();
+    await preview.waitFor({state:'detached'});
+    assert.equal(await page.evaluate(async()=>{
+      const {TripTickets}=await import('./assets/tickets.js');
+      const backup=await TripTickets.validateBackup(await TripTickets.exportBackup(__app));
+      return backup.tickets.some(ticket=>ticket.name==='Insurance.png'&&ticket.scope==='trip'&&ticket.blob.size===ticket.size)&&
+        backup.tickets.some(ticket=>ticket.name==='Day-ticket.png'&&ticket.blob.size===ticket.size)&&
+        JSON.parse(backup.storage.trips_v1).bellora.quickAccess.notes[0].title==='Weather reminder';
+    }),true);
+    await page.locator('#tabbar [data-tab="trip"]').tap();
+    await page.getByRole('button',{name:'Trip & data'}).tap();
+    const tripData=page.getByRole('dialog',{name:'Trip & data'});
+    await tripData.getByRole('button',{name:'Trip preparation'}).tap();
+    const prep=page.getByRole('dialog',{name:'Trip preparation'});
+    await prep.getByRole('checkbox',{name:'Check passport'}).waitFor();
+    await prep.getByRole('button',{name:'Close'}).tap();
+    await prep.waitFor({state:'detached'});
+    await page.locator('#tripSwitch').tap();
     const theme=await page.locator('html').getAttribute('data-theme');
-    await essentials.getByRole('button',{name:/Appearance/}).tap();
-    const appearance=page.getByRole('dialog',{name:'Appearance'});
-    await appearance.getByRole('button',{name:theme==='dark'?'Light':'Dark',exact:true}).tap();
-    await appearance.waitFor({state:'detached'});
+    await page.getByRole('button',{name:'App settings'}).tap();
+    const appSettings=page.getByRole('dialog',{name:'App settings'});
+    await appSettings.getByRole('button',{name:theme==='dark'?'Light':'Dark',exact:true}).tap();
+    await appSettings.waitFor({state:'detached'});
     assert.equal(await page.locator('html').getAttribute('data-theme'),theme==='dark'?'light':'dark');
     await page.evaluate(() => __app.router.go('/trip/bellora/day/3',{instant:true}));
 

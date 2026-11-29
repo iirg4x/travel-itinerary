@@ -1,3 +1,4 @@
+import { openTripPreparation } from './trip-utilities.js';
 import { AppData } from './storage-repository.js';
 import { esc, svg, toast } from './ui-primitives.js';
 
@@ -63,8 +64,9 @@ function app_openTripForm(trip, onDone, onCancel){
   /* ── Per-trip action menu (edit / export / activate / delete) ── */
 function app_openTripMenu(trip){
     const ui=this.sheet(`
-      <h3>${esc(trip.name)}</h3>
+      <h3>Trip &amp; data</h3>
       <div class="menu-list">
+        <button data-a="prepare"><span class="mi">${svg('calendar')}</span>Trip preparation</button>
         <button data-a="edit"><span class="mi">${svg('pencil')}</span>Edit details</button>
         <button data-a="json"><span class="mi">${svg('code')}</span>Edit JSON</button>
         <button data-a="export"><span class="mi">${svg('upload')}</span>Export JSON</button>
@@ -76,7 +78,8 @@ function app_openTripMenu(trip){
     ui.sheet.querySelector('.menu-list').addEventListener('click', e=>{
       const b=e.target.closest('[data-a]'); if(!b) return;
       const a=b.dataset.a;
-      if(a==='edit'){ ui.close(); this.openTripForm(trip, ()=>this.router.resolve(), ()=>this.openTripMenu(trip)); }
+      if(a==='prepare'){ openTripPreparation(this,trip); }
+      else if(a==='edit'){ ui.close(); this.openTripForm(trip, ()=>this.router.resolve(), ()=>this.openTripMenu(trip)); }
       else if(a==='json'){ ui.close(); this.openJsonEditor(trip, ()=>this.router.resolve(), ()=>this.openTripMenu(trip)); }
       else if(a==='export'){ ui.close(); this.exportTrip(trip); }
       else if(a==='active'){ this.store.setActive(trip.id); ui.close(); toast(trip.name+' is now active'); this.router.resolve(); }

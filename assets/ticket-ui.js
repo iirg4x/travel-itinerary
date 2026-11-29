@@ -14,6 +14,7 @@ const TicketUI = (() => {
  const nativeLeases=new Set();
  const context=(app,record)=>{
   const trip=app.store.trips[record.tripId];
+  if(record.scope==='trip')return {linked:!!trip,text:[trip?.name,'Trip document'].filter(Boolean).join(' · ')};
   if(trip){for(let day=0;day<(trip.days||[]).length;day++){
    const stop=(trip.days[day].timeline||[]).find(item=>item._visitId===record.stopId);
    if(stop)return {linked:true,text:[trip.name,stop.label||'Stop','Day '+(day+1)].filter(Boolean).join(' · ')};
@@ -56,7 +57,7 @@ const TicketUI = (() => {
   if(record.type==='application/pdf'&&popup&&!popup.closed){
    try{popup.location.replace(lease.url);releaseNative(lease,popup);releaseSheet();return;}catch(_){try{popup.close();}catch(__){}}
   }
-  const ui=shell(app,record.type==='application/pdf'?'PDF ticket':'Ticket');
+  const ui=shell(app,record.scope==='trip'?'Document':record.type==='application/pdf'?'PDF ticket':'Ticket');
   ui.sheet.classList.add('ticket-preview-sheet');
   if(returnTo){const back=ui.$('#ticketClose');back.setAttribute('aria-label','Back to tickets');back.innerHTML=cIcon('chevron');back.classList.add('ticket-back');back.onclick=()=>{ui.close();returnTo();};}
   ui.$('#ticketContext').textContent=record.name;
