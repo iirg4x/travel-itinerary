@@ -1,13 +1,12 @@
 import { attachMapCardSwipe } from './map-card-swipe.js';
 import { ItineraryModel } from './itinerary-model.js';
-import { resolveMapLocations } from './map-locations.js';
+import { googleStopURL, resolveMapLocations } from './map-locations.js';
 import { connectBasemap } from './map-basemap.js';
 import { AppMotion } from './motion.js';
 import { View } from './router.js';
 import { cIcon, centerTripDay, companionURL, tripDaySelector, tripPath } from './trip-presenters.js';
 import { esc, svg } from './ui-primitives.js';
 
-const directionIcon='<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.17 3.25a.9.9 0 0 1 1.14 1.14l-5.85 16.08a.9.9 0 0 1-1.72-.05l-2.08-7.03-7.03-2.08a.9.9 0 0 1-.05-1.72Z"/></svg>';
 const recenterIcon='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 8V6a3 3 0 0 1 3-3h2m8 0h2a3 3 0 0 1 3 3v2m0 8v2a3 3 0 0 1-3 3h-2m-8 0H6a3 3 0 0 1-3-3v-2"/><circle cx="12" cy="12" r="2.5"/></svg>';
 const pinText=group=>group.records.length>3
   ? group.records[0].number+' +'+(group.records.length-1)
@@ -39,7 +38,7 @@ class MapView extends View {
     this.center=locations.center;
     return (day?.timeline||[]).map((stop,index)=>{
       const {point,source:pinSource,placeName}=locations.pins[index];
-      return {stop,dayIndex:this.focus,index,key:this.focus+':'+index,number:index+1,...places[index],point,pinSource,placeName};
+      return {stop,dayIndex:this.focus,index,key:this.focus+':'+index,number:index+1,...places[index],point,pinSource,placeName,town:day?.town,country:day?.country||this.trip?.country};
     });
   }
   // Use the shortest continuous longitude interval for both tile and offline
@@ -85,14 +84,7 @@ class MapView extends View {
     });
     return legs;
   }
-  static directions(record){
-    const s=record.stop,explicit=companionURL(s.directionsUrl)||companionURL(s.mapUrl);
-    if(explicit)return explicit;
-    const query=typeof s.placeQuery==='string'?s.placeQuery.trim():'';
-    const destination=record.pinSource==='recognized'?(query||record.placeName+' Switzerland'):(record.point?.join(',')||query);
-    const link='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(destination);
-    return destination&&link.length<=2048?link:'';
-  }
+  static directions(record){return googleStopURL(record.stop,record);}
   _schematicHTML(){
     const points=MapView.project(this.groups,400,280);
     return '<div class="map-schematic"><div class="schematic-plot" aria-label="Saved stop positions">'+
@@ -103,10 +95,8 @@ class MapView extends View {
   _card(){
     const r=this.records[this.selected];
     if(!r)return '<div class="map-card map-card-empty">No stops for this day</div>';
-    return '<div class="map-card"><button type="button" class="map-card-stop" id="mapStopDetails" aria-haspopup="dialog"><span class="map-card-time"></span><strong></strong><span class="map-card-place"></span></button>'+
-      '<div class="map-card-actions"><a class="map-map-button map-directions" id="mapDirections" target="_blank" rel="noopener" hidden>'+directionIcon+'</a>'+
-      '<div class="map-stepper"><button type="button" id="mapPrev" aria-label="Previous activity">'+cIcon('chevron')+'</button><span id="mapNumber"></span>'+
-      '<button type="button" id="mapNext" aria-label="Next activity">'+cIcon('chevron')+'</button></div></div><span class="map-announcement" id="mapAnnouncement" aria-live="polite"></span></div>';
+    return '<div class="map-card"><a class="map-card-stop" id="mapStopLink" draggable="false" aria-keyshortcuts="ArrowLeft ArrowRight" target="_blank" rel="noopener noreferrer"><span class="map-card-time"></span><strong></strong><span class="map-card-place"></span></a>'+
+      '<span class="map-card-count" id="mapNumber" aria-hidden="true"></span><span class="map-announcement" id="mapAnnouncement" aria-live="polite"></span></div>';
   }
   render(){
     const t=this.trip;if(!t)return this.app.notFound();
@@ -132,11 +122,12 @@ class MapView extends View {
     centerTripDay(this.el);
     const dayInfo=this.el.querySelector('#mapDayInfo');
     if(dayInfo)dayInfo.onclick=()=>this.app.openDayInformation(this.trip,this.focus);
-    const details=this.el.querySelector('#mapStopDetails');
+    const details=this.el.querySelector('#mapStopLink');
     if(details){
-      details.onclick=()=>{const r=this.records[this.selected];this.app.openStopDetails(this.trip,r.dayIndex,r.index);};
-      this.el.querySelector('#mapPrev').onclick=()=>this._select(this.selected-1,true);
-      this.el.querySelector('#mapNext').onclick=()=>this._select(this.selected+1,true);
+      details.onkeydown=event=>{
+        const direction=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;
+        if(direction){event.preventDefault();this._select(this.selected+direction,true);}
+      };
       this._disposeCardSwipe=attachMapCardSwipe(details.closest('.map-card'),details,{
         beforeDrag:()=>this._cardMotion?.cancel(),
         canStep:direction=>this.selected+direction>=0&&this.selected+direction<this.records.length,
@@ -265,20 +256,16 @@ class MapView extends View {
   _markerForSelected(){return this._mappedByKey.get(this.records[this.selected]?.key);}
   _paintSelection(){
     const record=this.records[this.selected];if(!record)return;
-    const label=record.stop.label||'Stop',details=this.el.querySelector('#mapStopDetails');
+    const label=record.stop.label||'Stop',details=this.el.querySelector('#mapStopLink');
     const context=[record.area,record.subarea].filter((label,i,items)=>label&&items.indexOf(label)===i).join(' · ');
     const place=context||ItineraryModel.locationLabel(record.stop,record);
     details.querySelector('strong').textContent=label;
     details.querySelector('.map-card-time').textContent=record.stop.time||'';
     details.querySelector('.map-card-place').textContent=[place,record.point?(record.pinSource==='recognized'?'Recognized place':''):'No saved pin'].filter(Boolean).join(' · ');
-    const target=this.el.querySelector('#mapDirections'),url=MapView.directions(record);
-    if(url){
-      target.href=url;target.setAttribute('aria-label','Directions to '+label);
-    }else target.removeAttribute('href');
-    target.hidden=!url;
-    this.el.querySelector('#mapNumber').textContent=record.number;
-    this.el.querySelector('#mapPrev').setAttribute('aria-disabled',String(this.selected===0));
-    this.el.querySelector('#mapNext').setAttribute('aria-disabled',String(this.selected===this.records.length-1));
+    const url=MapView.directions(record);
+    if(url){details.href=url;details.setAttribute('aria-label','Open '+label+' in Google Maps');}
+    else{details.removeAttribute('href');details.removeAttribute('aria-label');}
+    this.el.querySelector('#mapNumber').textContent=record.number+' / '+this.records.length;
     this.el.querySelector('#mapAnnouncement').textContent='Stop '+record.number+' of '+this.records.length+': '+label;
     this.el.querySelectorAll('[data-pin]').forEach(node=>{
       const on=this.groups[Number(node.dataset.pin)].records.includes(record);
@@ -299,7 +286,7 @@ class MapView extends View {
     }
     this._cardMotion?.cancel();
     if(fade&&!AppMotion.reduced()){
-      const label=this.el.querySelector('#mapStopDetails');
+      const label=this.el.querySelector('#mapStopLink');
       this._cardMotion=label.animate?.([{opacity:.35},{opacity:1}],{duration:AppMotion.duration,easing:AppMotion.easing});
     }
   }

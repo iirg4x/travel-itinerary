@@ -15,7 +15,7 @@ function app_sheet(innerHTML) {
   const handoff = (previous && !previous.departingForNavigation ? previous : null) || (pending && pending.returnRoute === location.hash ? pending : null);
   const previousFocus=handoff?handoff.returnFocus:invokedFocus;
   const previousFocusId = handoff ? handoff.returnFocusId : (previousFocus && previousFocus.id);
-  const previousFocusKey = handoff ? handoff.returnFocusKey : ['data-expense-id', 'data-details', 'data-visit'].map(attribute => ({ attribute, value: previousFocus && previousFocus.getAttribute && previousFocus.getAttribute(attribute) })).find(key => key.value != null);
+  const previousFocusKey = handoff ? handoff.returnFocusKey : ['data-expense-id', 'data-stop-title', 'data-visit'].map(attribute => ({ attribute, value: previousFocus && previousFocus.getAttribute && previousFocus.getAttribute(attribute) })).find(key => key.value != null);
   const returnRoute = handoff ? handoff.returnRoute : location.hash;
   const focusToken = {};
   app._sheetFocusToken = focusToken;

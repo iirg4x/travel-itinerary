@@ -80,4 +80,36 @@ function resolveMapLocations(day={},trip={}){
   const center=storedPoint(day)||localName(day?.town,inSwissContext)?.point||null;
   return {pins,center};
 }
-export { coordinatePair, coordinatesInLink, pairText, resolveMapLocations };
+// Keep the user's saved Google destination when it is a Maps URL, not an
+// arbitrary website. All fallbacks are built locally and open only on a tap.
+function savedGoogleMap(value){
+  if(typeof value!=='string')return '';
+  try{
+    const url=new URL(value),host=url.hostname,path=url.pathname;
+    if(!['https:','http:'].includes(url.protocol)||url.username||url.password||url.port)return '';
+    const regular=['google.com','www.google.com','www.google.ch'].includes(host)&&/^\/maps(?:\/|$)/.test(path);
+    const legacy=['maps.google.com','maps.google.ch'].includes(host)&&(path==='/'||/^\/maps(?:\/|$)/.test(path));
+    const short=host==='maps.app.goo.gl'&&/^\/[A-Za-z0-9]+\/?$/.test(path)||host==='goo.gl'&&/^\/maps\/[A-Za-z0-9]+\/?$/.test(path);
+    if(regular||legacy||short){url.protocol='https:';return url.href.length<=2048?url.href:'';}
+  }catch{}
+  return '';
+}
+function googleStopURL(stop,{point,placeName,pinSource,area,subarea,town,country}={}){
+  if(!stop)return '';
+  const saved=savedGoogleMap(stop.directionsUrl)||savedGoogleMap(stop.mapUrl);
+  if(saved)return saved;
+  const coordinates=explicitPoint(stop)||(pinSource==='recognized'?null:point);
+  const loc=stop.location,phrase=(...values)=>values.find(value=>typeof value==='string'&&value.trim())?.trim()||'';
+  const query=coordinates?.join(',')||phrase(stop.placeQuery,loc?.address,typeof loc==='string'?loc:loc?.name,placeName,stop.label);
+  if(!query)return '';
+  const locality=phrase(subarea,town,area),region=phrase(stop.country,loc?.country,country,pinSource==='recognized'?'Switzerland':'');
+  const parts=[query];
+  if(!coordinates)for(const hint of [locality,region]){
+    const key=normalizeName(hint);
+    if(key&&!(' '+normalizeName(parts.join(' '))+' ').includes(' '+key+' '))parts.push(hint);
+  }
+  const search=value=>'https://www.google.com/maps/search/?'+new URLSearchParams({api:'1',query:value});
+  const result=search(parts.join(', ').slice(0,260));
+  return result.length<=2048?result:search(query.slice(0,160));
+}
+export { coordinatePair, coordinatesInLink, googleStopURL, pairText, resolveMapLocations };

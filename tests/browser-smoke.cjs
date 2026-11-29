@@ -53,8 +53,18 @@ async function run(engine, base) {
     serviceWorkers: webKit ? 'block' : 'allow' });
   const page = await context.newPage();
   const errors = [];
+  const openGoogle=async(target,options)=>{
+    const opened=context.waitForEvent('page',{timeout:4000});
+    await target.tap(options);
+    const popup=await opened;
+    await popup.waitForURL('https://www.google.com/maps/**');
+    const url=popup.url();await popup.close();
+    assert.equal(await page.getByRole('dialog').count(),0);
+    return new URL(url);
+  };
   page.on('pageerror', error => errors.push(error.stack||error.message));
   await context.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
+  await context.route('https://www.google.com/maps/**',route=>route.fulfill({contentType:'text/html',body:'<title>Mock Google Maps</title>'}));
   let mapTilesWorking=false;
   await context.route('https://tile.openstreetmap.org/**', route => mapTilesWorking?route.fulfill({contentType:'image/png',body:testTile}):route.abort());
   await context.addInitScript(entries => {
@@ -77,6 +87,7 @@ async function run(engine, base) {
     await importMenu.getByRole('button',{name:'Choose from Files'}).waitFor();
     await importMenu.getByRole('button',{name:'Paste itinerary JSON'}).waitFor();
     await importMenu.getByRole('button',{name:'Restore a backup'}).waitFor();
+    assert.equal(await importMenu.getByText(/saved tickets/i).count(),0);
     assert.equal(await libraryBar.count(),0);
     await importMenu.getByRole('button',{name:'Close'}).tap();
     await libraryBar.waitFor();
@@ -223,58 +234,29 @@ async function run(engine, base) {
     await page.evaluate(() => __app.router.go('/trip/bellora/day/3',{instant:true}));
 
     assert.deepEqual(await page.locator('#tabbar [data-tab]').evaluateAll(links=>links.map(link=>link.dataset.tab)),['trip','map','spend','convert']);
-    await page.evaluate(()=>__app.router.go('/trip/bellora/essentials'));
-    const essentials=page.locator('.essentials-view');
-    await essentials.getByRole('heading',{name:'Saved'}).waitFor();
-    assert.equal(await page.locator('#tabbar').isVisible(),false,'old Essentials link remains available without a tab bar');
-    await essentials.getByRole('button',{name:/Harbour House/}).waitFor();
-    assert.equal(await essentials.locator('.hub-feature').count(),1);
-    assert.equal(await essentials.getByRole('button',{name:'Appearance'}).count(),0);
-    const openAdd=async label=>{
-      await essentials.getByRole('button',{name:'Add',exact:true}).tap();
-      await page.getByRole('dialog',{name:'Add to Essentials'}).getByRole('button',{name:label,exact:true}).tap();
-    };
-    await openAdd('Write a note');
-    let editor=page.getByRole('dialog',{name:'Write a note'});
-    await editor.getByLabel('Title').fill('Weather reminder');
-    await editor.getByLabel('Note', {exact:true}).fill('Bring water and a layer.');
-    await editor.getByRole('button',{name:'Save',exact:true}).tap();
-    await editor.waitFor({state:'detached'});
-    await essentials.getByText('Bring water and a layer.',{exact:true}).waitFor();
-    await openAdd('Save booking');
-    editor=page.getByRole('dialog',{name:'Save booking'});
-    await editor.getByLabel('Title').fill('Rental confirmation');
-    await editor.getByLabel('Details').fill('Pickup desk');
-    await editor.getByLabel('Booking link (optional)').fill('https://example.com/fictional-booking');
-    await editor.getByRole('button',{name:'Save',exact:true}).tap();
-    await editor.waitFor({state:'detached'});
-    await essentials.getByRole('button',{name:/Rental confirmation/}).tap();
-    const booking=page.getByRole('dialog',{name:'Saved booking'});
-    assert.equal(await booking.getByRole('link',{name:'Open booking'}).getAttribute('href'),'https://example.com/fictional-booking');
-    await booking.getByRole('button',{name:'Close'}).tap();
-    await booking.waitFor({state:'detached'});
-    for(const [name,stop] of [['Insurance.png',''],['Day-ticket.png','0']]){
-      await openAdd('Attach document');
-      const attach=page.getByRole('dialog',{name:'Attach document'});
-      await attach.getByLabel('Link to').selectOption(stop);
-      await attach.locator('#hubFile').setInputFiles({name,mimeType:'image/png',buffer:testTile});
-      await attach.waitFor({state:'detached'});
-    }
-    await essentials.getByRole('button',{name:/Insurance.png/}).waitFor();
-    await essentials.getByRole('button',{name:/Morning market.*Open ticket/}).tap();
-    const preview=page.getByRole('dialog',{name:'Ticket',exact:true});
-    await preview.getByRole('img',{name:'Day-ticket.png'}).waitFor();
-    await preview.getByRole('button',{name:'Close ticket'}).tap();
-    await preview.waitFor({state:'detached'});
-    assert.equal(await page.evaluate(async()=>{
+    await page.evaluate(()=>__app.router.go('/trip/bellora/essentials',{instant:true}));
+    await page.locator('.trip-view h1').getByText('Bellora',{exact:false}).waitFor();
+    assert.equal(await page.locator('[data-stop-tickets],.direction-btn').count(),0);
+    const tripStop=page.locator('.companion-stop[data-stop="0"]');
+    const tripTarget=tripStop.getByRole('link',{name:/in Google Maps$/});
+    assert.equal(new URL(await tripTarget.getAttribute('href')).searchParams.get('query'),'45,12');
+    const tripUrl=await openGoogle(tripStop,{position:{x:8,y:12}});
+    assert.equal(tripUrl.searchParams.get('query'),'45,12');
+    await page.getByRole('button',{name:'Edit itinerary'}).tap();
+    await tripStop.getByRole('button',{name:/^Edit /}).tap();
+    const stopEditor=page.getByRole('dialog',{name:'Edit stop'});
+    await stopEditor.waitFor();await stopEditor.getByRole('button',{name:'Cancel'}).tap();
+    await stopEditor.waitFor({state:'detached'});
+    await page.getByRole('button',{name:'Finish editing'}).tap();
+    await tripTarget.waitFor();
+    assert.equal(await page.evaluate(async bytes=>{
       const {TripTickets}=await import('./assets/tickets.js');
+      const trip=__app.store.get('bellora');
+      await TripTickets.add(__app,trip.id,2,0,new File([new Uint8Array(bytes)],'Archived.png',{type:'image/png'}));
       const backup=await TripTickets.validateBackup(await TripTickets.exportBackup(__app));
-      return backup.tickets.some(ticket=>ticket.name==='Insurance.png'&&ticket.scope==='trip'&&ticket.blob.size===ticket.size)&&
-        backup.tickets.some(ticket=>ticket.name==='Day-ticket.png'&&ticket.blob.size===ticket.size)&&
-        JSON.parse(backup.storage.trips_v1).bellora.quickAccess.notes[0].title==='Weather reminder';
-    }),true);
-    await essentials.getByRole('link',{name:'Trip',exact:true}).tap();
-    await page.waitForURL('**/#/trip/bellora/day/3');
+      return backup.tickets.some(file=>file.name==='Archived.png'&&file.blob.size===bytes.length);
+    },[...testTile]),true,'older local files are preserved in full backups');
+    assert.equal(await page.locator('[data-stop-tickets],.stop-ticket-button').count(),0);
     await page.getByRole('button',{name:'Trip & data'}).tap();
     const tripData=page.getByRole('dialog',{name:'Trip & data'});
     await tripData.getByRole('button',{name:'Trip preparation'}).tap();
@@ -296,7 +278,7 @@ async function run(engine, base) {
     await page.evaluate(() => __app.router.go('/trip/release-map-names/map/1',{instant:true}));
     await page.locator('#outlet .online-map-canvas[data-coverage="atlas"]').waitFor();
     assert.equal(await page.locator('#outlet .itinerary-map-marker').count(),2);
-    assert.match(await page.locator('#mapDirections').getAttribute('href'),/destination=Geneva%20Airport$/);
+    assert.match(await page.locator('#mapStopLink').getAttribute('href'),/query=Geneva\+Airport(?:%2C\+Switzerland)?$/);
     assert.equal(await page.evaluate(()=>Object.hasOwn(JSON.parse(localStorage.trips_v1)['release-map-names'].days[0].timeline[0],'lat')),false);
     await page.locator('#outlet [data-day="1"]').tap();
     await page.getByRole('button',{name:'Add a pin'}).tap();
@@ -306,7 +288,7 @@ async function run(engine, base) {
     await page.locator('#outlet .online-map-canvas[data-coverage="atlas"]').waitFor();
     await pinEditor.waitFor({state:'hidden'});
     assert.equal(await page.locator('#outlet .itinerary-map-marker').count(),1);
-    assert.match(await page.locator('#mapDirections').getAttribute('href'),/destination=46.2%2C6.1$/);
+    assert.match(await page.locator('#mapStopLink').getAttribute('href'),/query=46.2%2C6.1$/);
     await page.evaluate(() => __app.router.go('/trip/bellora/day/3',{instant:true}));
     // Offline and online map use the same stop order and grouped controls.
     await page.locator('#tabbar [data-tab="map"]').tap();
@@ -326,29 +308,29 @@ async function run(engine, base) {
     await page.emulateMedia({reducedMotion:'no-preference'});
     const swipeMapCard=async (dx,dy)=>{
       await page.evaluate(({dx,dy})=>{
-        const card=document.querySelector('.map-card'),label=card.querySelector('#mapStopDetails');
+        const card=document.querySelector('.map-card'),label=card.querySelector('#mapStopLink');
         const box=label.getBoundingClientRect(),x=box.x+box.width/2,y=box.y+box.height/2;
         const init={pointerId:27,pointerType:'touch',button:0,isPrimary:true,bubbles:true,cancelable:true};
         label.dispatchEvent(new PointerEvent('pointerdown',{...init,clientX:x,clientY:y}));
         card.dispatchEvent(new PointerEvent('pointermove',{...init,clientX:x+dx,clientY:y+dy}));
-        // Touch starts with implicit capture on the inner button. Moving it
+        // Touch starts with implicit capture on the inner link. Moving it
         // to the card emits a bubbling loss event from the old target.
         label.dispatchEvent(new PointerEvent('lostpointercapture',{...init,clientX:x+dx,clientY:y+dy}));
         card.dispatchEvent(new PointerEvent('pointerup',{...init,clientX:x+dx,clientY:y+dy}));
       },{dx,dy});
       await page.waitForFunction(()=>{
-        const label=document.querySelector('#mapStopDetails');
+        const label=document.querySelector('#mapStopLink');
         return label.getAnimations().length===0&&!label.style.transform;
       });
     };
     await swipeMapCard(130,0);
-    assert.equal(await page.locator('#mapNumber').textContent(),'1','no wrapping at the beginning');
+    assert.equal(await page.locator('#mapNumber').textContent(),'1 / 4','no wrapping at the beginning');
     await swipeMapCard(-28,95);
-    assert.equal(await page.locator('#mapNumber').textContent(),'1','vertical touches do not select stops');
+    assert.equal(await page.locator('#mapNumber').textContent(),'1 / 4','vertical touches do not select stops');
     await swipeMapCard(-120,0);
-    await page.locator('#mapStopDetails').getByText('Bellora gardens').waitFor();
+    await page.locator('#mapStopLink').getByText('Bellora gardens').waitFor();
     await swipeMapCard(120,0);
-    await page.locator('#mapStopDetails').getByText('Morning market').waitFor();
+    await page.locator('#mapStopLink').getByText('Morning market').waitFor();
     await page.emulateMedia({reducedMotion:'reduce'});
     const initialViewport=page.viewportSize();
     await page.setViewportSize({width:320,height:568});
@@ -361,29 +343,31 @@ async function run(engine, base) {
     await page.setViewportSize(initialViewport);
     const group=page.locator('.itinerary-map-marker').filter({hasText:'1 · 2'});
     await group.tap();
-    await page.getByRole('button', {name:/Bellora gardens/}).filter({has:page.locator('strong')}).waitFor();
-    assert.match(await page.locator('#mapDirections').getAttribute('href'), /maps\/dir\/\?api=1&destination=45%2C12/);
-    await page.getByRole('button', {name:'Next activity'}).tap();
-    await page.locator('#mapStopDetails').getByText('Lunch at the harbour').waitFor();
-    await page.getByRole('button', {name:'Next activity'}).tap();
-    await page.locator('#mapStopDetails').getByText('No saved pin').waitFor();
-    assert.equal(await page.locator('#mapDirections').isHidden(),true);
-    assert.equal(await page.locator('#mapNext').getAttribute('aria-disabled'),'true');
-    await page.getByRole('button', {name:'Previous activity'}).tap();
-    await page.locator('#mapStopDetails').getByText('Lunch at the harbour').waitFor();
+    await page.getByRole('link', {name:/Bellora gardens/}).filter({has:page.locator('strong')}).waitFor();
+    assert.match(await page.locator('#mapStopLink').getAttribute('href'), /maps\/search\/\?api=1&query=45%2C12/);
+    await swipeMapCard(-120,0);
+    await page.locator('#mapStopLink').getByText('Lunch at the harbour').waitFor();
+    await swipeMapCard(-120,0);
+    await page.locator('#mapStopLink').getByText('No saved pin').waitFor();
+    assert.equal(new URL(await page.locator('#mapStopLink').getAttribute('href')).hostname,'www.google.com');
+    assert.equal(await page.locator('#mapNext,#mapPrev,#mapDirections').count(),0);
+    await swipeMapCard(-120,0);
+    assert.equal(await page.locator('#mapNumber').textContent(),'4 / 4','no wrapping at the end');
+    await swipeMapCard(120,0);
+    await page.locator('#mapStopLink').getByText('Lunch at the harbour').waitFor();
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'onLine', {configurable:true,get:()=>true});
       dispatchEvent(new Event('online'));
     });
     await page.getByRole('button',{name:'Retry map'}).waitFor();
     assert.equal(await page.locator('.online-map-canvas[data-coverage="atlas"]').isVisible(),true);
-    await page.locator('#mapStopDetails').getByText('Lunch at the harbour').waitFor();
+    await page.locator('#mapStopLink').getByText('Lunch at the harbour').waitFor();
     mapTilesWorking=true;
     await page.getByRole('button',{name:'Retry map'}).tap();
     await page.locator('.online-map-canvas[data-coverage="live"]').waitFor();
     assert.equal(await page.locator('.itinerary-map-marker').count(),2);
     await page.locator('.itinerary-map-marker').filter({hasText:'1 · 2'}).tap();
-    await page.locator('#mapStopDetails').getByText('Morning market').waitFor();
+    await page.locator('#mapStopLink').getByText('Morning market').waitFor();
     const recenter=page.getByRole('button', {name:'Recenter day route'});
     await page.evaluate(() => {
       __app.router.current._map.panBy([100,60],{animate:false});
@@ -395,9 +379,11 @@ async function run(engine, base) {
       const routeCenter=points[0].add(points[1]).divideBy(2);
       return map.project(map.getCenter()).distanceTo(routeCenter)<=2&&view.groups.every(group=>map.getBounds().contains(group.point));
     });
-    await page.locator('#mapStopDetails').tap();
-    await page.getByRole('dialog',{name:'Morning market'}).waitFor();
-    await page.getByRole('dialog',{name:'Morning market'}).getByRole('button',{name:'Close'}).tap();
+    const mapURL=await openGoogle(page.locator('.map-card'),{position:{x:6,y:6}});
+    assert.equal(mapURL.searchParams.get('query'),'45,12');
+    await page.locator('#mapStopLink').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.locator('#mapStopLink').getByText('Bellora gardens').waitFor();
     await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
     await page.locator('[data-day="1"]').tap();
     await page.waitForURL('**/#/trip/bellora/map/2');

@@ -52,8 +52,7 @@ class TripLibraryView extends View {
    '<div class="menu-list"><button type="button" id="chooseFile">'+cIcon('folder')+'Choose from Files</button>'+
    '<button type="button" id="pasteTrip">'+cIcon('document')+'Paste itinerary JSON</button>'+
    '<button type="button" id="restoreBackup">'+cIcon('downloadFile')+'Restore a backup</button></div>'+
-   '<input type="file" id="initialFile" accept=".json,application/json" hidden><p class="import-error" id="importError" role="alert"></p>'+
-   '<div class="menu-list library-device-actions"><button type="button" id="savedTickets">'+cIcon('ticketStub')+'Saved tickets</button></div>');
+   '<input type="file" id="initialFile" accept=".json,application/json" hidden><p class="import-error" id="importError" role="alert"></p>');
   const input=ui.$('#initialFile'),button=ui.$('#chooseFile'),error=ui.$('#importError');
   ui.$('#libraryClose').onclick=ui.close;
   button.onclick=()=>input.click();
@@ -69,7 +68,6 @@ class TripLibraryView extends View {
   };
   ui.$('#pasteTrip').onclick=()=>this.app.openImport(id=>{if(id)this.open(id);});
   ui.$('#restoreBackup').onclick=()=>this.app.openRestore();
-  ui.$('#savedTickets').onclick=()=>this.app.openSavedTickets();
  }
  mount(){
   this.el.querySelector('#librarySettings').onclick=()=>openAppSettings(this.app);

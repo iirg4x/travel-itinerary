@@ -6,9 +6,9 @@ Every destination, hotel, date, coordinate, price, and booking example below is 
 
 ## About the app you're generating for
 
-The app is a static, installable travel companion with five tabs: **Trip**, **Map**, **Spending**, **Converter**, and **Essentials**. Trip presents the selected day's ordered stops, visited controls, directions, and stop details. **Essentials** shows available tickets, bookings, documents, and pinned notes. The preparation checklist and trip tools are in the Trip header menu.
+The app is a static, installable travel companion with four tabs: **Trip**, **Map**, **Spending**, and **Converter**. Tap a stop in the timeline or on the Map stop card to open it in Google Maps. Swipe the Map card to switch stops. Preparation and trip management are in the Trip header menu.
 
-Trip data lives locally on the device. There are no accounts or backend sync. An itinerary JSON file contains the trip plan, including checklist definitions, but **not expenses, checklist completion, visited progress, app selections, or local ticket attachments/references**. The app's separately labelled **full backup and restore** flow handles that local state. Do not invent a backup file from this itinerary schema.
+Trip data lives locally on the device. There are no accounts or backend sync. An itinerary JSON file contains the trip plan, including checklist definitions, but **not expenses, checklist completion, visited progress, app selections, or local files from older releases**. The app's separately labelled **full backup and restore** flow handles that local state. Do not invent a backup file from this itinerary schema.
 
 From **Your Trips → Import**, **Choose from Files** opens the file picker for a `.json` itinerary. Whole-trip file import, whole-trip JSON paste, and single-day JSON paste are separate flows:
 
@@ -81,7 +81,7 @@ Only include parking information that has been checked for the actual destinatio
 
 Use a number for the entry fee, or the existing `{ "chf": number, "note": string }` shape when the amount needs context. The historical key name `chf` is retained for compatibility; the app displays both forms in the trip's `baseCurrency`. Do not rename this key to the selected currency code.
 
-Omit `fee` when the price is unknown or the stop does not need a cost callout. The app accepts `0` for free entry, but there is no need to mark every free public place. Never guess a real ticket price.
+Omit `fee` when the price is unknown or the stop does not need a cost callout. The app accepts `0` for free entry, but there is no need to mark every free public place. Never guess an entry price.
 
 ### `hours` — only for **non-obvious** operating times
 
@@ -105,7 +105,7 @@ Omit `fee` when the price is unknown or the stop does not need a cost callout. T
 |---|---|
 | "Use Bellora gardens' east entrance to avoid the stairway" | "It's beautiful" |
 | "Check the Orven ridge conditions before leaving" | "Bring a camera" |
-| "Collect the Bellora museum ticket before joining the entry line" | "Have fun" |
+| "Arrive 15 minutes before the Bellora museum entry time" | "Have fun" |
 | "Keep the saved booking ready at the entrance" | "Make a reservation" without naming what needs booking |
 
 ### Rule of thumb
@@ -164,7 +164,7 @@ The following is a fictional one-day trip. `jsonc` comments explain optional val
       "lon": 12.0,
       "tags": ["🌿 Gardens", "🚶 Old town"],
       "routeMapUrl": "",
-      "checklist": ["Save garden tickets", "Bring a water bottle"],
+      "checklist": ["Confirm garden booking", "Bring a water bottle"],
       "costs": [{ "n": "Garden entry", "c": 12 }],
       "timeline": [
         {
@@ -177,13 +177,13 @@ The following is a fictional one-day trip. `jsonc` comments explain optional val
           "note": "Follow the shaded garden path",
           "stopInfo": {
             "parking": "East gate car park",
-            "fee": { "chf": 12, "note": "Fictional adult ticket" },
+            "fee": { "chf": 12, "note": "Fictional adult admission" },
             "hours": "10:00–18:00",
             "duration": "2 hours",
             "tip": "Use the east entrance"
           },
           "bookLink": {
-            "label": "Garden tickets",
+            "label": "Garden booking",
             "url": "https://example.com/bellora-gardens"
           }
         },
@@ -244,18 +244,18 @@ The following is a fictional one-day trip. `jsonc` comments explain optional val
 
 ### `bookLink` — Klook preference
 
-For real ticket recommendations under this guide, use Klook when an appropriate listing is available; do not invent a listing. The app itself accepts HTTP(S) booking links and does not enforce a provider. Use another verified provider when the user asks for it. The fictional documentation example uses a placeholder:
+Booking links are optional HTTP(S) metadata retained in itinerary JSON; the in-app stop tap goes to Google Maps instead. The fictional documentation example uses a placeholder:
 
 ```json
 {
   "bookLink": {
-    "label": "Bellora garden tickets",
+    "label": "Bellora garden booking",
     "url": "https://example.com/bellora-gardens"
   }
 }
 ```
 
-Only include a ticket link when it is relevant. Never imply that a linked booking has already been purchased unless the user has confirmed that.
+Only include a booking link when it is relevant. Never imply that a linked booking has already been purchased unless the user has confirmed that.
 
 ## Hotels — accommodation in Essentials
 
@@ -308,7 +308,7 @@ Tailor item definitions to the trip and keep each `id` stable when editing an ex
       "items": [
         {
           "id": "save-bookings",
-          "text": "Save Bellora accommodation and ticket bookings",
+          "text": "Confirm Bellora accommodation and activities",
           "hint": "Keep the confirmations available on the device"
         },
         {
@@ -439,7 +439,7 @@ This example is fictional. Its names, coordinates, transport details, and times 
         "tip": "Check trail conditions before leaving"
       },
       "bookLink": {
-        "label": "Orven shuttle tickets",
+        "label": "Orven shuttle booking",
         "url": "https://example.com/orven-shuttle"
       }
     },
@@ -488,14 +488,14 @@ This is also fictional. The fee uses the legacy `chf` key, but the containing tr
       "kind": "highlight",
       "note": "Follow the shaded paths before heading to the harbour",
       "stopInfo": {
-        "fee": { "chf": 12, "note": "Fictional adult ticket" },
+        "fee": { "chf": 12, "note": "Fictional adult admission" },
         "hours": "10:00–18:00",
         "duration": "2 hours",
         "parking": "East gate car park",
         "tip": "Keep the saved booking ready at the entrance"
       },
       "bookLink": {
-        "label": "Garden tickets",
+        "label": "Garden booking",
         "url": "https://example.com/bellora-gardens"
       }
     },
@@ -564,7 +564,7 @@ A day follows the **Day** schema: provide its `title`, intended `date`, and orde
 - [ ] Highlights are selective; the final overnight stop uses `kind: "sleep"` when appropriate.
 - [ ] `placeQuery` identifies a useful map destination; vague activities omit it.
 - [ ] Coordinates are decimal degrees, supplied as a pair, and verified for real fixed-location stops.
-- [ ] Booking URLs are relevant HTTP(S) links; no invented confirmations or ticket listings.
+- [ ] Booking URLs are relevant HTTP(S) links; no invented confirmations or booking listings.
 - [ ] Tags describe the day; hotel stays are ordered; prices are not fabricated.
 - [ ] Prep item IDs remain stable when editing; checklist definitions do not include completion state.
 - [ ] `costs`, if supplied, use per-person amounts in `baseCurrency`.

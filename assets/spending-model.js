@@ -1,7 +1,7 @@
 /* Pure itinerary spending calculations. No storage, UI or network access. */
 const SpendingModel = (() => {
   'use strict';
-  const labels = Object.freeze({ tickets:'Tickets', food:'Food', groceries:'Groceries', fuel:'Fuel', parking:'Parking', hotel:'Hotel', flight:'Flight', transport:'Transport', shopping:'Shopping', other:'Other' });
+  const labels = Object.freeze({ tickets:'Activities', food:'Food', groceries:'Groceries', fuel:'Fuel', parking:'Parking', hotel:'Hotel', flight:'Flight', transport:'Transport', shopping:'Shopping', other:'Other' });
   const digitsCache = new Map();
   const ratioScale = 1000000000000000n;
   const ownRecords = records => (Array.isArray(records) ? records : []).filter(record => record && typeof record === 'object' && !Array.isArray(record));

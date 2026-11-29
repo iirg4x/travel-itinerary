@@ -1,7 +1,7 @@
 import { AppMotion } from './motion.js';
 
 const CATS = {
-  tickets:{icon:'ticket',label:'Tickets'}, food:{icon:'food',label:'Food'}, groceries:{icon:'cart',label:'Groceries'},
+  tickets:{icon:'star',label:'Activities'}, food:{icon:'food',label:'Food'}, groceries:{icon:'cart',label:'Groceries'},
   fuel:{icon:'fuel',label:'Fuel'}, parking:{icon:'parking',label:'Parking'}, hotel:{icon:'bed',label:'Hotel'},
   flight:{icon:'plane',label:'Flight'}, transport:{icon:'train',label:'Transport'}, shopping:{icon:'bag',label:'Shopping'}, other:{icon:'dots',label:'Other'}
 };
@@ -39,7 +39,6 @@ const ICONS = {
   file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 16.5h6"/>',
   compass:'<circle cx="12" cy="12" r="9"/><polygon points="15.6 8.4 13.4 13.4 8.4 15.6 10.6 10.6"/>',
   bulb:'<path d="M9.5 18h5"/><path d="M10 21h4"/><path d="M15 14c.2-1 .7-1.8 1.5-2.6A4.7 4.7 0 0 0 18 8 6 6 0 0 0 6 8c0 1.2.5 2.4 1.5 3.4.8.8 1.3 1.6 1.5 2.6"/>',
-  ticket:'<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5.5v13"/>',
   food:'<path d="M5 3v6a2 2 0 0 0 4 0V3"/><path d="M7 9v12"/><path d="M17 3c-1.5 0-3 1.6-3 4v5h3"/><path d="M17 3v18"/>',
   cart:'<circle cx="9.5" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2.5 3.5h2.2l2.2 11a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L21 7H6"/>',
   fuel:'<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h12"/><path d="M4 12h10"/><path d="M14 8h2.5a2 2 0 0 1 2 2v6a1.8 1.8 0 0 0 3.5 0V9l-3-3"/>',

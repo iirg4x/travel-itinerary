@@ -91,11 +91,10 @@ class DayDetailView extends View {
     const tl = d.timeline.map((s,j)=>{
       const label = s.placeQuery ? `<a class="dest" href="${gmaps(s.placeQuery)}" target="_blank" rel="noopener">${esc(s.label)}</a>` : esc(s.label);
       const note = s.note ? `<div class="tl-note">${esc(s.note)}</div>` : '';
-      const book = s.bookLink ? `<a class="booknow" href="${esc(s.bookLink.url)}" target="_blank" rel="noopener">${svg('ticket')} ${esc(s.bookLink.label)}</a>` : '';
       const editBtns = ed ? `<div class="stop-edit"><button class="mini-btn" data-edit-stop="${j}">Edit</button><button class="mini-btn del" data-del-stop="${j}">Delete</button></div>` : '';
       return `<div class="tl-item ${esc(s.kind||'normal')}">
         <div class="tl-time">${esc(s.time||'')}</div><div class="tl-dot"></div>
-        <div class="tl-body"><div class="tl-label">${label}</div>${note}${book}${this._pills(s.stopInfo)}${editBtns}</div></div>`;
+        <div class="tl-body"><div class="tl-label">${label}</div>${note}${this._pills(s.stopInfo)}${editBtns}</div></div>`;
     }).join('');
     const addStop = ed ? `<button class="add-stop-btn" id="addStopBtn">＋ Add stop</button>` : '';
 

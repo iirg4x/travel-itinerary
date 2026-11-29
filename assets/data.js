@@ -75,7 +75,6 @@ function app_applyBackupStorage(storage) {
   this._sessionLastDays = new Map();
   this._converterStates?.clear();
   this._converterDefaultTo?.clear();
-  this._tripTicketRecords?.clear();
   // Reading positions belong to the previous data, not the restored backup.
   if (this.router) {
     this.router._scrollPositions?.clear();

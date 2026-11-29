@@ -3,8 +3,9 @@ import { Storage } from './storage.js';
 import { TripTickets } from './tickets.js';
 import { esc, svg, toast } from './ui-primitives.js';
 
-/* Private full backups include local ticket bytes; trip exports stay unchanged. */
+/* Private full backups preserve files from previous releases. */
 'use strict';
+const backupMessage=(error,fallback)=>error.message?.replace(/\btickets?\b/gi,label=>(label[0]==='T'?'Saved':'saved')+(/s$/i.test(label)?' files':' file'))||fallback;
 function app_exportBackup() {
   if (this._backupExportPromise) return this._backupExportPromise;
   this._backupExportPromise = (async () => {
@@ -14,7 +15,7 @@ function app_exportBackup() {
       toast('Full backup exported');
       return backup;
     } catch (error) {
-      toast(error.message || 'Could not export this backup.');
+      toast(backupMessage(error,'Could not export this backup.'));
       return null;
     } finally { this._backupExportPromise = null; }
   })();
@@ -26,7 +27,7 @@ async function app_restoreBackup(raw) {
 };
 function app_openRestore() {
   const ui = this.sheet(`<h3>Restore a backup</h3>
-    <p class="hint">Restore trips, spending, progress and saved tickets. This replaces this app’s saved data on this device.</p>
+    <p class="hint">Restore trips, spending and progress. This replaces this app’s saved data on this device.</p>
     <button class="btn block" id="restoreChoose">${svg('folder')} Choose backup from Files</button>
     <input id="restoreFile" type="file" accept="application/json,.json" hidden>
     <p id="restoreStatus" class="hint" role="status"></p>
@@ -48,9 +49,9 @@ function app_openRestore() {
       if (token !== request || !ui.isCurrent()) return;
       prepared = candidate;
       const trips = Object.keys(JSON.parse(candidate.storage.trips_v1)).length;
-      status(file.name + ' · ' + trips + (trips === 1 ? ' trip' : ' trips') + ' · ' + candidate.tickets.length + (candidate.tickets.length === 1 ? ' ticket' : ' tickets') + (candidate.version === 1 ? '. This older backup contains no tickets.' : ''));
+      status(file.name + ' · ' + trips + (trips === 1 ? ' trip' : ' trips') + (candidate.version === 1 ? '. This older backup does not contain saved files.' : ''));
       ui.$('#restoreGo').disabled = false;
-    } catch (error) { if (token === request) status(error.message || 'Could not read this backup.'); }
+    } catch (error) { if (token === request) status(backupMessage(error,'Could not read this backup.')); }
     finally { event.target.value = ''; }
   };
   ui.$('#restoreCancel').onclick = () => { if (!busy) ui.close(); };
@@ -67,7 +68,7 @@ function app_openRestore() {
       const destination = Storage.get('last_route') || (id ? '/trip/' + encodeURIComponent(id) + '/overview' : '/trips');
       this.router.go(destination);
       toast('Backup restored');
-    } catch (error) { status(error.message || 'Restore failed.'); }
+    } catch (error) { status(backupMessage(error,'Restore failed.')); }
     finally {
       busy = false; delete ui.sheet.dataset.dismissLocked;
       if (ui.isCurrent()) {
@@ -82,25 +83,23 @@ function app_openRestore() {
 
 function app_openDeleteTrip(trip) {
   const ui=this.sheet(`<h3>Delete ${esc(trip.name)}?</h3>
-    <p class="hint">This removes the itinerary, spending, progress and preferences on this device. Kept tickets remain in Saved tickets and future full backups as unlinked files.</p>
+    <p class="hint">This removes the itinerary, spending, progress and preferences on this device.</p>
     <p class="hint" id="deleteTripStatus" role="status"></p>
-    <div class="menu-list"><button id="deleteTripKeep">Delete trip, keep tickets</button><button class="danger" id="deleteTripPurge">Delete trip and tickets</button><button id="deleteTripCancel">Cancel</button></div>`);
+    <div class="menu-list"><button class="danger" id="deleteTripGo">Delete trip</button><button id="deleteTripCancel">Cancel</button></div>`);
   let busy=false;
-  const run=async keepTickets=>{
+  const run=async()=>{
     if(busy)return;
     busy=true;ui.sheet.dataset.dismissLocked='true';
     const buttons=[...ui.sheet.querySelectorAll('button')];buttons.forEach(button=>button.disabled=true);
     try{
-      await TripTickets.deleteTrip(this,trip.id,{keepTickets});
+      await TripTickets.deleteTrip(this,trip.id,{keepTickets:true});
       this._sessionLastDays?.delete(trip.id);this._converterStates?.delete(trip.id);
       this._converterDefaultTo?.delete(trip.id);this._spendingStates?.delete(trip.id);
-      this._tripTicketRecords?.delete(trip.id);
       delete ui.sheet.dataset.dismissLocked;ui.close();this.router.go('/trips');toast('Trip deleted');
-    }catch(error){ui.$('#deleteTripStatus').textContent=error.message||'Could not delete this trip.';}
+    }catch(error){ui.$('#deleteTripStatus').textContent=backupMessage(error,'Could not delete this trip.');}
     finally{busy=false;delete ui.sheet.dataset.dismissLocked;buttons.forEach(button=>button.disabled=false);}
   };
-  ui.$('#deleteTripKeep').onclick=()=>run(true);
-  ui.$('#deleteTripPurge').onclick=()=>run(false);
+  ui.$('#deleteTripGo').onclick=run;
   ui.$('#deleteTripCancel').onclick=()=>ui.close();ui.focus?.('#deleteTripCancel');return ui;
 };
 
