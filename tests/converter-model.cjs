@@ -50,6 +50,14 @@ function test(name, fn) { fn(); passed++; console.log('PASS '+name); }
     assert.doesNotMatch(html,/<select\b/);
     assert.equal(run("spendingCurrencyChoices('EUR','ZZZ').some(option=>option.value==='ZZZ')"),true);
   });
+  test('regional choices preserve every supported code once, with imported codes under Other',()=>{
+    const {choices,expected}=JSON.parse(run("JSON.stringify({choices:spendingCurrencyChoices('CHF','ZZZ','ZZZ'),expected:Object.keys(FX_FALLBACK)})"));
+    assert.deepEqual(choices.filter(option=>option.region!=='Other').map(option=>option.value).sort(),expected.sort());
+    assert.deepEqual(choices.filter(option=>option.region==='Other').map(option=>option.value),['ZZZ']);
+    for(const [code,region] of [['AED','Middle East'],['CHF','Europe'],['USD','Americas'],['JPY','Asia'],['ZAR','Africa'],['AUD','Oceania']]){
+      assert.equal(choices.find(option=>option.value===code).region,region);
+    }
+  });
   test('restored pair is read fresh while entered amount survives tab visits',()=>{run("testConverter.state.amount='123,45'");assert.equal(run("new CompactConverterView(converterApp,{id:'fictional'}).state.amount"),'123,45');assert.equal(run("new CompactConverterView(converterApp,{id:'fictional'}).from"),'ZZZ');});
   test('reference converter has two selectors, one result and a phone-order bare keypad',()=>{
     const html=run('testConverter.render()');

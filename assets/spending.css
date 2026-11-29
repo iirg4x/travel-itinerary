@@ -82,6 +82,8 @@ html[data-theme="dark"] .spending-view {
 .spend-text-button[hidden]{display:none;}
 
 .spend-day-choices {display:grid;}
+.spend-choice-region + .spend-choice-region {margin-top:13px;}
+.spend-choice-region h4 {margin:8px 0 2px;color:var(--text-muted);font-size:var(--text-small);font-weight:650;line-height:1.25;}
 .spending-view #spendWholeTrip,.expense-filter-chip,.spend-day-choice {-webkit-tap-highlight-color:transparent;user-select:none;}
 .spend-day-choice {display:block;width:100%;min-height:44px;padding:8px 0;text-align:left;border:0;background:none;color:var(--text);font:inherit;}
 .spend-day-choice + .spend-day-choice {border-top:1px solid var(--border);}

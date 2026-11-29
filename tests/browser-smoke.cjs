@@ -303,10 +303,17 @@ async function run(engine, base) {
     await page.waitForURL('**/#/trip/bellora/currency');
     const amount=page.getByRole('textbox',{name:'From amount'});
     const from=page.locator('#converterFrom'),to=page.locator('#converterTo');
+    const regionalCurrencies=async dialog=>{
+      const names=['Middle East','Europe','Asia','Americas','Africa','Oceania'];
+      assert.deepEqual(await dialog.locator('.spend-choice-region h4').allTextContents(),names);
+      assert.equal(await dialog.getByRole('region',{name:'Middle East',exact:true}).getByRole('button',{name:'AED',exact:true}).count(),1);
+      assert.equal(await dialog.getByRole('region',{name:'Europe',exact:true}).getByRole('button',{name:'CHF',exact:true}).count(),1);
+    };
     const chooseCurrency=async(trigger,dialogName,code)=>{
       await trigger.tap();
       const dialog=page.getByRole('dialog',{name:dialogName,exact:true});
       await dialog.locator('.spend-day-choices').waitFor();
+      await regionalCurrencies(dialog);
       assert.equal(await dialog.locator('select').count(),0);
       assert.equal(await dialog.getByRole('button',{name:(await trigger.innerText()).trim(),exact:true}).getAttribute('aria-current'),'true');
       await dialog.getByRole('button',{name:code,exact:true}).tap();
@@ -688,6 +695,8 @@ async function run(engine, base) {
     const home=await page.evaluate(()=>__app.router.current.trip.homeCurrency);
     await page.getByRole('button',{name:/^Display currency:/}).tap();
     const currencies=page.getByRole('dialog',{name:'Display currency'});
+    await currencies.locator('.spend-day-choices').waitFor();
+    await regionalCurrencies(currencies);
     await currencies.getByRole('button',{name:'CHF',exact:true}).tap();
     await page.getByRole('button',{name:'Display currency: CHF'}).waitFor();
     assert.equal(await page.evaluate(()=>__app.router.current.trip.homeCurrency),home);

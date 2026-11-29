@@ -60,12 +60,12 @@ function svg(name, cls){
   return `<svg class="ic${cls?' '+cls:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 }
 const CURRENCY_GROUPS = [
-  { label:'★ Most used', items:['AED','USD','EUR','GBP','CHF','JPY'] },
-  { label:'Asia / Pacific', items:['AUD','CNY','HKD','IDR','INR','KRW','MYR','NZD','PHP','SGD','THB','TWD','VND'] },
-  { label:'Middle East', items:['BHD','EGP','ILS','JOD','KWD','OMR','QAR','SAR'] },
-  { label:'Europe', items:['CZK','DKK','HUF','NOK','PLN','RUB','SEK','TRY'] },
-  { label:'Americas', items:['BRL','CAD','MXN'] },
-  { label:'Africa & South Asia', items:['BDT','LKR','NPR','PKR','ZAR'] }
+  { label:'Middle East', items:['AED','SAR','QAR','OMR','KWD','BHD','JOD','ILS','TRY'] },
+  { label:'Europe', items:['EUR','GBP','CHF','CZK','DKK','HUF','NOK','PLN','RUB','SEK'] },
+  { label:'Asia', items:['JPY','CNY','HKD','IDR','INR','KRW','MYR','PHP','SGD','THB','TWD','VND','BDT','LKR','NPR','PKR'] },
+  { label:'Americas', items:['USD','CAD','BRL','MXN'] },
+  { label:'Africa', items:['EGP','ZAR'] },
+  { label:'Oceania', items:['AUD','NZD'] }
 ];
 const CURRENCIES = CURRENCY_GROUPS.reduce((a,g)=>a.concat(g.items),[]);
 const FX_FALLBACK = { CHF:1, USD:1.13, EUR:1.07, GBP:0.89, JPY:175, AED:4.67, AUD:1.73, CAD:1.55, CNY:8.12, HKD:8.85, INR:95, KRW:1530, SGD:1.52, THB:41, TWD:36, NZD:1.86, NOK:12.7, SEK:12.4, DKK:7.98, MXN:22.5, BRL:6.4, ZAR:21, TRY:39, RUB:113, SAR:4.24, EGP:56, QAR:4.62, OMR:0.43, KWD:0.35, BHD:0.42, JOD:0.80, PHP:65, MYR:5.05, IDR:18000, VND:28500, ILS:4.15, NPR:152, LKR:340, PKR:318, BDT:138, PLN:4.60, CZK:26.5, HUF:408 };
