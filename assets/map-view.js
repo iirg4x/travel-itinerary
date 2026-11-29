@@ -1,4 +1,5 @@
 import { ItineraryModel } from './itinerary-model.js';
+import { connectBasemap } from './map-basemap.js';
 import { AppMotion } from './motion.js';
 import { View } from './router.js';
 import { cIcon, centerTripDay, companionURL, tripDaySelector, tripHeading, tripPath } from './trip-presenters.js';
@@ -104,14 +105,15 @@ class MapView extends View {
     const t=this.trip;if(!t)return this.app.notFound();
     this.records=this._records();this.groups=MapView.groups(this.records);
     this.legs=MapView.legs(this.records,this.groups);
+    this.center=ItineraryModel.coordinates(t.days[this.focus]);
     const savedRoute=companionURL(t.days[this.focus]?.routeMapUrl);
     const label=t.days.length?'Day '+(this.focus+1)+' of '+t.days.length:'';
     return '<div class="map-view"><div class="map-trip-heading">'+tripHeading(t)+(label?tripDaySelector(t,this.focus)+'<div class="day-caption">'+(savedRoute?'<button type="button" id="mapDayInfo" class="day-counter" aria-label="Day information: '+label+'" aria-haspopup="dialog">'+label+'</button>':'<span class="day-counter">'+label+'</span>')+'</div>':'')+'</div>'+
       '<div class="map-stage"><div class="map-plot">'+
-      (this.groups.length?'<div id="mapEl" class="map-canvas" role="region" aria-label="Map of itinerary stops">'+this._schematicHTML()+'</div>':
+      ((this.groups.length||this.center)?'<div id="mapEl" class="map-canvas" role="region" aria-label="Map of itinerary stops">'+this._schematicHTML()+'</div>':
       '<div class="map-no-locations">'+svg('map')+'<p>No saved stop locations for this day</p></div>')+
       '<button type="button" class="map-map-button map-recenter" id="mapRecenter" aria-label="Recenter day route" hidden>'+recenterIcon+'</button></div>'+
-      '<div class="map-feedback"><span id="mapStatus" role="status">'+(this.legs.length?'Stop order · not roads':'')+'</span><button type="button" id="mapRetry" hidden>Retry map</button><a id="mapCredits" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a></div>'+
+      '<div class="map-feedback"><span id="mapStatus" role="status">'+(this.legs.length?'Stop order · not roads':'')+'</span><button type="button" id="mapRetry" hidden>Retry map</button><span class="map-credits"><a id="mapAtlasCredits" href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener" hidden>Natural Earth</a><a id="mapCredits" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a></span></div>'+
       '<div class="map-card-area">'+this._card()+'</div></div></div>';
   }
   mount(){
@@ -133,7 +135,7 @@ class MapView extends View {
     }
     this.el.querySelector('#mapRetry').onclick=()=>this._loadMap();
     this.el.querySelector('#mapRecenter').onclick=()=>this._fit(true);
-    this._onOnline=()=>this._loadMap();this._onOffline=()=>this._showSchematic('Offline');
+    this._onOnline=()=>this._loadMap();this._onOffline=()=>this._basemap?.setOnline(false);
     window.addEventListener('online',this._onOnline);window.addEventListener('offline',this._onOffline);
     this._bindSchematic();this._paintSelection();this._loadMap();
   }
@@ -165,7 +167,7 @@ class MapView extends View {
     this._schematicResize?.observe(plot);
   }
   _disposeMap(){
-    clearTimeout(this._tilesTimer);this._resize?.disconnect();this._resize=null;
+    this._basemap?.dispose();this._basemap=null;this._resize?.disconnect();this._resize=null;
     const map=this._map;this._map=null;map?.remove();this._markers.clear();this._mappedByKey.clear();
   }
   _showSchematic(reason){
@@ -174,34 +176,37 @@ class MapView extends View {
     const restoreFocus=el.contains(document.activeElement)||document.activeElement===this.el.querySelector('#mapRecenter')||document.activeElement===this.el.querySelector('#mapRetry');
     this._mapAttempt=(this._mapAttempt||0)+1;clearTimeout(this._loadTimer);this._loading=false;this._disposeMap();
     el.innerHTML=this._schematicHTML();
-    this.el.querySelector('#mapCredits').hidden=true;this.el.querySelector('#mapRecenter').hidden=true;
+    this.el.querySelector('#mapCredits').hidden=true;this.el.querySelector('#mapAtlasCredits').hidden=true;
+    this.el.querySelector('#mapRecenter').hidden=true;
     this._bindSchematic();this._paintSelection();
     this._status(reason,navigator.onLine!==false);
     if(restoreFocus)(el.querySelector('.selected')||el.querySelector('button'))?.focus({preventScroll:true});
   }
   _loadMap(){
-    const el=this.el.querySelector('#mapEl');if(!el||this._loading||this._map)return;
-    if(navigator.onLine===false){this._showSchematic('Offline');return;}
+    const el=this.el.querySelector('#mapEl');
+    if(!el||this._loading)return;
+    if(this._basemap){this._basemap.setOnline(navigator.onLine!==false);return;}
+    if(this._map)return;
     this._loading=true;const attempt=this._mapAttempt=(this._mapAttempt||0)+1;
-    this._status('Loading map');
-    this._loadTimer=setTimeout(()=>{if(this._alive()&&attempt===this._mapAttempt)this._showSchematic('Online map unavailable');},5000);
+    this._status(navigator.onLine===false?'Loading offline map':'Loading map');
+    this._loadTimer=setTimeout(()=>{if(this._alive()&&attempt===this._mapAttempt)this._showSchematic('Map unavailable');},5000);
     this.app.loadLeaflet().then(L=>{
       if(!this._alive()||attempt!==this._mapAttempt)return;
-      if(navigator.onLine===false){this._showSchematic('Offline');return;}
       clearTimeout(this._loadTimer);this._mountMap(L,el);
-    }).catch(()=>{if(this._alive()&&attempt===this._mapAttempt)this._showSchematic('Online map unavailable');}).finally(()=>{if(attempt===this._mapAttempt)this._loading=false;});
+    }).catch(()=>{if(this._alive()&&attempt===this._mapAttempt)this._showSchematic('Map unavailable');}).finally(()=>{if(attempt===this._mapAttempt)this._loading=false;});
   }
   _fit(userInitiated=false){
     const map=this._map;if(!map)return;
     const animate=userInitiated&&!AppMotion.reduced();
     if(userInitiated)map.stop();
-    if(this.groups.length===1)map.setView(this.groups[0].point,14,{animate});
+    if(!this.groups.length&&this.center)map.setView(this.center,12,{animate});
+    else if(this.groups.length===1)map.setView(this.groups[0].point,14,{animate});
     else map.fitBounds(this.groups.map(g=>g.point),{padding:[45,36],maxZoom:15,animate});
   }
   _mountMap(L,el){
-    if(!this.groups.length)return;
+    if(!this.groups.length&&!this.center)return;
     const canvas=document.createElement('div');canvas.className='online-map-canvas';el.append(canvas);
-    const map=L.map(canvas,{scrollWheelZoom:true,doubleClickZoom:false,zoomControl:false,attributionControl:false,zoomSnap:.25,zoomDelta:.5,
+    const map=L.map(canvas,{scrollWheelZoom:true,doubleClickZoom:false,zoomControl:false,attributionControl:false,minZoom:2,maxZoom:18,zoomSnap:.25,zoomDelta:.5,
       zoomAnimation:!AppMotion.reduced(),fadeAnimation:false,markerZoomAnimation:true});this._map=map;
     this._fit();
     const byKey=new Map(this.groups.map(g=>[g.key,g]));
@@ -220,34 +225,23 @@ class MapView extends View {
       group.records.forEach(r=>this._mappedByKey.set(r.key,marker));
     }
     this._paintSelection();
-    const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18});
-    let painted=false,failed=false,partial=null;
     const current=()=>this._alive()&&this._map===map;
-    const paintStatus=()=>{
-      if(!painted||partial===failed)return;
-      partial=failed;this._status(failed?'Some map tiles unavailable':'');
-    };
-    tiles.on('loading',()=>{if(current())failed=false;});
-    tiles.on('tileerror',()=>{if(current()){failed=true;paintStatus();}});
-    tiles.on('tileload',()=>{
-      if(!current()||painted)return;
-      painted=true;clearTimeout(this._tilesTimer);
-      const old=el.querySelector('.map-schematic');
-      const restoreFocus=old?.contains(document.activeElement);
-      this._schematicResize?.disconnect();
-      canvas.classList.add('ready');
-      old?.remove();
-      this.el.querySelector('#mapCredits').hidden=false;this.el.querySelector('#mapRecenter').hidden=false;
-      if(restoreFocus)(this._markerForSelected()||this._markers.values().next().value)?.getElement()?.focus({preventScroll:true});
-      paintStatus();
-    });
-    tiles.on('load',()=>{
+    this._basemap=connectBasemap(L,map,({live,local,partial,message,retry,failed})=>{
       if(!current())return;
-      if(!painted)queueMicrotask(()=>{if(current()&&!painted)this._showSchematic('Map tiles unavailable');});
-      else paintStatus();
+      if(failed){queueMicrotask(()=>{if(current())this._showSchematic(message);});return;}
+      if(live||local){
+        const old=el.querySelector('.map-schematic'),restoreFocus=old?.contains(document.activeElement);
+        this._schematicResize?.disconnect();
+        canvas.classList.add('ready');old?.remove();
+        this.el.querySelector('#mapRecenter').hidden=false;
+        if(restoreFocus)(this._markerForSelected()||this._markers.values().next().value)?.getElement()?.focus({preventScroll:true});
+      }
+      canvas.dataset.coverage=live?(partial?'partial':'live'):local?'atlas':'pending';
+      this.el.querySelector('#mapCredits').hidden=!live;
+      this.el.querySelector('#mapAtlasCredits').hidden=!local||(live&&!partial);
+      this._status(message,retry);
     });
-    this._tilesTimer=setTimeout(()=>{if(current()&&!painted)this._showSchematic('Map tiles unavailable');},5000);
-    tiles.addTo(map);
+    this._basemap.setOnline(navigator.onLine!==false);
     this._resize=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
       if(current())map.invalidateSize({animate:false,pan:false});
     }):null;
