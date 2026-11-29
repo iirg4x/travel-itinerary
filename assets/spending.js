@@ -172,9 +172,10 @@ class CompanionSpendingView extends View {
     const selected=periods.find(period=>period.value===s.period);
     const category=categories.find(item=>item.key===s.category)?.label||'All categories';
     const currency=s.activityCurrency||this.trip.homeCurrency;
-    const chip=(id,label,value)=>`<button type="button" class="expense-filter-chip" id="${id}" aria-haspopup="dialog" aria-label="${label}: ${esc(value)}"><span>${esc(value)}</span>${cIcon('down')}</button>`;
+    const dayCaption=selected.date?selected.shortLabel+' · '+selected.dateLabel.slice(0,-5):selected.label;
+    const chip=(id,label,value,visible=value)=>`<button type="button" class="expense-filter-chip" id="${id}" aria-haspopup="dialog" aria-label="${label}: ${esc(value)}"><span>${esc(visible)}</span>${cIcon('down')}</button>`;
     return `<div class="expenses-ledger"><label class="spend-search expenses-search">${cIcon('search')}<span class="sr-only">Search expenses</span><input id="spendSearch" type="search" placeholder="Search expenses" value="${esc(s.search)}" autocomplete="off"></label>
-      <div class="expense-filter-bar" aria-label="Expense filters">${chip('spendCategoryFilter','Expense category',category)}${chip('spendDateFilter','Expense date',selected.label)}<button type="button" id="spendClear" class="spend-text-button"${active?'':' disabled'}>Reset</button></div>
+      <div class="expense-filter-bar" aria-label="Expense filters">${chip('spendCategoryFilter','Expense category',category)}${chip('spendDateFilter','Expense date',selected.label,dayCaption)}<button type="button" id="spendClear" class="spend-text-button"${active?'':' disabled'}>Reset</button></div>
       <div class="expense-currency-bar">${chip('spendDisplayCurrency','Display currency',currency)}</div><span id="spendResultCount" class="sr-only" aria-live="polite">${filtered.length} expense${filtered.length===1?'':'s'}</span><div id="expList">${this.activityLedger(records,filtered)}</div></div>`;
   }
 

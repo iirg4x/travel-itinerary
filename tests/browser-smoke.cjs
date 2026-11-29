@@ -550,6 +550,7 @@ async function run(engine, base) {
     await page.getByText('No matching expenses',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Reset',exact:true}).tap();
     await page.getByRole('button',{name:/^Expense date: Day 3/}).waitFor();
+    assert.match(await page.locator('#spendDateFilter').innerText(),/^Day 3 · \d+ \w{3}$/);
     await page.getByRole('button',{name:'Expense category: All categories'}).waitFor();
     const home=await page.evaluate(()=>__app.router.current.trip.homeCurrency);
     await page.getByRole('button',{name:/^Display currency:/}).tap();

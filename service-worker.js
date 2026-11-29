@@ -3,7 +3,7 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v109-fdb1f948541376ccd2f4587a';
+const SHELL_CACHE = 'swiss-shell-v109-03b54f6fd10a9a9ff8401bf9';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "dcfe8cdea1a5cde79a8150a8e75b6f4ee7127fdeb9f700dbf4680b400440f836",
   "./index.html": "dcfe8cdea1a5cde79a8150a8e75b6f4ee7127fdeb9f700dbf4680b400440f836",
@@ -11,7 +11,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./AI_JSON_GUIDE.md": "14aa8c851b114a69631f485198170ed5b404e85b472af7dd0e86973f53077932",
   "./assets/legacy.css": "7d82264d694ab10013c1a74076879713e66f8449c5f476e162e62b4c65754201",
   "./assets/companion.css": "315bf04da1720f5b7d25497578663ec23d9eced4e3039cc559c0eb88b359c000",
-  "./assets/spending.css": "d337b971996770f0d33f1e7d7e9d27325fb6b100cc67529f252cb439ebb26503",
+  "./assets/spending.css": "8f04dc764048f4330871d9c96b37b04c3e280c02ad5b2f878ba8f02b290c8f5c",
   "./assets/expense-editor.css": "4b9c3d0e8b7b6f04c737897610774f54020b845f32b8f25006ee456f21c60ead",
   "./assets/currency-converter.css": "1300db569c8b2a49bb7200964e8a483aab7264d294509ebd995ac1f21c85f315",
   "./assets/app-scale.css": "17423f9d5f4590b44f8a5ef5c2671068cdc51a56a5be7079bee43dc17bcaf467",
@@ -56,7 +56,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/map-basemap.js": "b9d634c8c6d6235d2c0d3f600302165b6b2785e8a3c9bbd979ba361543ac93da",
   "./assets/atlas/overview.json": "bfa1b266f91b0be1b84cfc451865a1ca841c1b4e516f6c5a62adb339127ba47d",
   "./assets/spending-model.js": "fe49c866b1ab2926a93f077070f0b561f67cbe090ac228b6df53d35d5d785741",
-  "./assets/spending.js": "cb07094a7abcd611892f8db521c2c44c2e08ebf781b566f131f6698bbb24953d",
+  "./assets/spending.js": "d2b1f6dbdad2ad2d6b5e9551e203469f55f8f6ca20614a0d7a7af86dda19f93a",
   "./assets/expense-editor.js": "8521b355c589f23a4df17e93f757cf8182c127d549e913b5074fdec84b8b1fe9",
   "./assets/currency-converter.js": "631b8f06db0ed6e3b1bc5eba27063d3c311dcb61cebab918d42c6705eacba296",
   "./assets/trip-editor.js": "8ce48e7e9d7e63d006cc0a995d2725776880a9c17cb689db3b6089c54c269237",
