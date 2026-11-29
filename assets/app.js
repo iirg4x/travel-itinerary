@@ -1,8 +1,7 @@
-import { CompanionTripView, app__tabs, app_applyChrome, app_openCompanionTools, app_openDayInformation, app_openStopDetails, app_tabItems } from './companion.js';
+import { CompanionTripView, app__tabs, app_applyChrome, app_openCompanionTools, app_openDayInformation, app_tabItems } from './companion.js';
 import { CompactConverterView, app_openCurrencyConverter } from './currency-converter.js';
 import { app_applyBackupStorage, app_deleteDayWithProgress, app_deleteStop, app_importTripJSON, app_openImport, app_replaceDayJSON } from './data.js';
 import { app_openDayShare } from './day-sharing.js';
-import { CompanionEssentialsView } from './essentials.js';
 import { FX } from './exchange-rates.js';
 import { app_openExpenseSheet } from './expense-editor.js';
 import { MapView } from './map-view.js';
@@ -16,7 +15,6 @@ import { Storage } from './storage.js';
 import { TabNavigation } from './tab-navigation.js';
 import { syncThemeColor } from './theme.js';
 import { app_exportBackup, app_openDeleteTrip, app_openRestore, app_restoreBackup } from './ticket-transfer.js';
-import { app_addStopTicket, app_attachTicketDetails, app_mountTripTickets, app_openSavedTickets, app_openStopTickets, app_openTicketFile, app_renderStopTicket, app_unmountTripTickets } from './ticket-ui.js';
 import { app_openDayJsonEditor, app_openJsonEditor, app_openTripForm, app_openTripMenu } from './trip-dialogs.js';
 import { app_openDayForm, app_openGroupStops, app_openMoveStop, app_openNewTripEditor, app_openStopForm, app_refreshDayRoute } from './trip-editor.js';
 import { TripLibraryModel, TripLibraryView, app_openTripSwitcher } from './trip-library.js';
@@ -41,7 +39,7 @@ class App {
       ['/trip/:id/summary', OverviewView, 2],
       ['/trip/:id/map', MapView, 1], ['/trip/:id/map/:n', MapView, 1],
       ['/trip/:id/currency', CompactConverterView, 1], ['/trip/:id/spend', CompanionSpendingView, 1],
-      ['/trip/:id/essentials', CompanionEssentialsView, 2], ['/trip/:id/prep', CompanionTripView, 1, {section:'prep'}]
+      ['/trip/:id/essentials', CompanionTripView, 1], ['/trip/:id/prep', CompanionTripView, 1, {section:'prep'}]
     ];
     routes.forEach(([path, ViewType, level, params])=>{
       this.router.add(path, values=>new ViewType(this, params?{...values,...params}:values), level);
@@ -188,16 +186,13 @@ class App {
     throw new Error("That isn't valid JSON");
   }
   _tabs(...args){return app__tabs.apply(this,args);}
-  addStopTicket(...args){return app_addStopTicket.apply(this,args);}
   applyBackupStorage(...args){return app_applyBackupStorage.apply(this,args);}
   applyChrome(...args){return app_applyChrome.apply(this,args);}
-  attachTicketDetails(...args){return app_attachTicketDetails.apply(this,args);}
   deleteDayWithProgress(...args){return app_deleteDayWithProgress.apply(this,args);}
   deleteStop(...args){return app_deleteStop.apply(this,args);}
   exportBackup(...args){return app_exportBackup.apply(this,args);}
   exportSpendPDF(...args){return app_exportSpendPDF.apply(this,args);}
   importTripJSON(...args){return app_importTripJSON.apply(this,args);}
-  mountTripTickets(...args){return app_mountTripTickets.apply(this,args);}
   openCompanionTools(...args){return app_openCompanionTools.apply(this,args);}
   openCurrencyConverter(...args){return app_openCurrencyConverter.apply(this,args);}
   openDayForm(...args){return app_openDayForm.apply(this,args);}
@@ -212,22 +207,16 @@ class App {
   openMoveStop(...args){return app_openMoveStop.apply(this,args);}
   openNewTripEditor(...args){return app_openNewTripEditor.apply(this,args);}
   openRestore(...args){return app_openRestore.apply(this,args);}
-  openSavedTickets(...args){return app_openSavedTickets.apply(this,args);}
-  openStopDetails(...args){return app_openStopDetails.apply(this,args);}
   openStopForm(...args){return app_openStopForm.apply(this,args);}
-  openStopTickets(...args){return app_openStopTickets.apply(this,args);}
-  openTicketFile(...args){return app_openTicketFile.apply(this,args);}
   openTripForm(...args){return app_openTripForm.apply(this,args);}
   openTripMenu(...args){return app_openTripMenu.apply(this,args);}
   openTripSwitcher(...args){return app_openTripSwitcher.apply(this,args);}
   refreshDayRoute(...args){return app_refreshDayRoute.apply(this,args);}
-  renderStopTicket(...args){return app_renderStopTicket.apply(this,args);}
   replaceDayJSON(...args){return app_replaceDayJSON.apply(this,args);}
   resetSpendingOverview(...args){return app_resetSpendingOverview.apply(this,args);}
   restoreBackup(...args){return app_restoreBackup.apply(this,args);}
   sheet(...args){return app_sheet.apply(this,args);}
   tabItems(...args){return app_tabItems.apply(this,args);}
-  unmountTripTickets(...args){return app_unmountTripTickets.apply(this,args);}
 }
 
 export { App };

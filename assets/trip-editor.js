@@ -123,7 +123,7 @@ function tripEditorFocusControl(root,node){
 function tripEditorCaptureFocus(root){
  const control=tripEditorFocusControl(root,document.activeElement);if(!control)return null;
  const row=control.closest('[data-stop-key]');
- const selector=control.hasAttribute('data-visit')?'[data-visit]':control.hasAttribute('data-details')?'[data-details]':control.dataset.editorAction?'[data-editor-action="'+CSS.escape(control.dataset.editorAction)+'"]':null;
+ const selector=control.hasAttribute('data-visit')?'[data-visit]':control.hasAttribute('data-stop-title')?'[data-stop-title]':control.dataset.editorAction?'[data-editor-action="'+CSS.escape(control.dataset.editorAction)+'"]':null;
  return {control,id:control.id,row,key:row?.dataset.stopKey,selector};
 }
 function tripEditorRestoreFocus(root,focus,focusKey){

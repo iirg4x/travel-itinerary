@@ -1,6 +1,5 @@
 /* Flat native controls; the viewport owns keyboard placement, never autofocus. */
-.expense-sheet { --sheet-pad-top:0px; --sheet-pad-inline:18px; --sheet-pad-bottom:16px; --sheet-scroll-top:60px; }
-.expense-sheet .sheet-grip { margin:8px auto 0; }
+.expense-sheet { --sheet-pad-top:0px;--sheet-handle-height:22px; --sheet-pad-inline:18px; --sheet-pad-bottom:16px; --sheet-scroll-top:60px; }
 .expense-sheet .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .expense-sheet-header { position:sticky; top:0; z-index:2; display:grid; grid-template-columns:minmax(44px,1fr) minmax(0,max-content) minmax(44px,1fr); align-items:center; gap:8px; min-height:48px; padding:0; background:var(--card); }
 .expense-sheet-header h2 { font-size:var(--type-control); font-weight:var(--weight-medium); text-align:center; letter-spacing:-.2px; line-height:1.25; margin:0; overflow-wrap:anywhere; }

@@ -22,10 +22,8 @@ function cIcon(name){
  settings:'<path d="M9.31 5.00L10.02 2.71L13.98 2.71L14.69 5.00L16.72 6.17L19.06 5.64L21.04 9.06L19.41 10.83L19.41 13.17L21.04 14.94L19.06 18.36L16.72 17.83L14.69 19.00L13.98 21.29L10.02 21.29L9.31 19.00L7.28 17.83L4.94 18.36L2.96 14.94L4.59 13.17L4.59 10.83L2.96 9.06L4.94 5.64L7.28 6.17Z"/><circle cx="12" cy="12" r="3.25"/>',
  importFile:'<path d="M10 3h7l4 4v14H10M17 3v5h4M2 12h12m-4-4 4 4-4 4"/>',
  downloadFile:'<path d="M6 3h10l4 4v14H6zM16 3v5h4M13 10v7m-3-3 3 3 3-3"/>',
- ticketStub:'<path d="M4 5h16a1 1 0 0 1 1 1v3a3 3 0 0 0 0 6v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a3 3 0 0 0 0-6V6a1 1 0 0 1 1-1Z"/>',
  checklist:'<path d="m2 6 2 2 4-4M11 6h11m-11 6h11m-11 6h11M2 15l2 2 4-4"/>',
  archive:'<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v12h14V8m-9 4h4"/>',
- ticket:'<path d="m2 7 10-5 10 5H2ZM4 21h16M6 9v9M12 9v9M18 9v9"/>',
  folder:'<path d="M2 6h8l2 3h10v12H2zM2 6V3h8l2 3h10v3"/>'
  };
  return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.document)+'</svg>';

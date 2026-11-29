@@ -66,7 +66,7 @@ async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
     const backup=candidate();pending.resolve(backup);assert.strictEqual(await first,backup);assert.equal(x.calls.downloads.length,1);assert.match(x.calls.downloads[0].name,/^itinerary-backup-2027-03-04\.json$/);assert.deepEqual(JSON.parse(x.calls.downloads[0].body),backup);assert.equal(x.calls.toasts.filter(t=>t==='Full backup exported').length,1);assert.equal(x.app._backupExportPromise,null);
   });
   await test('export failure creates no artifact or success toast and permits retry',async()=>{
-    const x=setup({exportBackup:async()=>{throw Error('Ticket bytes unavailable');}});assert.equal(await x.app.exportBackup(),null);assert.equal(x.calls.downloads.length,0);assert.deepEqual(x.calls.toasts,['Ticket bytes unavailable']);assert.equal(x.app._backupExportPromise,null);
+    const x=setup({exportBackup:async()=>{throw Error('Ticket bytes unavailable');}});assert.equal(await x.app.exportBackup(),null);assert.equal(x.calls.downloads.length,0);assert.deepEqual(x.calls.toasts,['Saved file bytes unavailable']);assert.equal(x.app._backupExportPromise,null);
     x.api.exportBackup=async()=>candidate();assert(await x.app.exportBackup());assert.equal(x.calls.downloads.length,1);
   });
   await test('persistent restore failure leaves in-memory state untouched',async()=>{
@@ -94,13 +94,13 @@ async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
     const pending=deferred(),x=setup({validateBackup:()=>pending.promise}),ui=x.app.openRestore();const reading=x.choose(ui,x.file());await turn();ui.$('#restoreCancel').onclick();const previous=ui.$('#restoreStatus').textContent;pending.resolve(candidate());await reading;await turn();assert.equal(ui.active,false);assert.equal(ui.$('#restoreGo').disabled,true);assert.equal(ui.$('#restoreStatus').textContent,previous);await ui.$('#restoreGo').onclick();assert.equal(x.calls.restores.length,0);assert.equal(x.calls.routes.length,0);assert.equal(ui.$('#restoreFile').value,'');
   });
   await test('an older asynchronous file selection cannot replace a newer validated choice',async()=>{
-    const old=deferred(),latest=candidate(2,2),x=setup({validateBackup:raw=>raw==='old'?old.promise:Promise.resolve(latest)}),ui=x.app.openRestore();const reading=x.choose(ui,x.file('old.json','old'));await turn();await x.choose(ui,x.file('latest.json','new'));assert.match(ui.$('#restoreStatus').textContent,/^latest.json/);old.resolve(candidate(2,5));await reading;assert.match(ui.$('#restoreStatus').textContent,/latest.json.*2 tickets/);await ui.$('#restoreGo').onclick();assert.strictEqual(x.calls.restores[0],latest);
+    const old=deferred(),latest=candidate(2,2),x=setup({validateBackup:raw=>raw==='old'?old.promise:Promise.resolve(latest)}),ui=x.app.openRestore();const reading=x.choose(ui,x.file('old.json','old'));await turn();await x.choose(ui,x.file('latest.json','new'));assert.match(ui.$('#restoreStatus').textContent,/^latest.json/);old.resolve(candidate(2,5));await reading;assert.match(ui.$('#restoreStatus').textContent,/^latest.json · 1 trip$/);await ui.$('#restoreGo').onclick();assert.strictEqual(x.calls.restores[0],latest);
   });
   await test('a stale validation failure cannot overwrite a newer successful status',async()=>{
     const old=deferred(),x=setup({validateBackup:raw=>raw==='old'?old.promise:Promise.resolve(candidate())}),ui=x.app.openRestore();const reading=x.choose(ui,x.file('old.json','old'));await turn();await x.choose(ui,x.file('latest.json','new'));old.reject(Error('Old file failed'));await reading;assert.match(ui.$('#restoreStatus').textContent,/^latest.json/);assert.equal(ui.$('#restoreGo').disabled,false);
   });
-  await test('version 1 confirmation explicitly says the older backup contains no tickets',async()=>{
-    const x=setup({validateBackup:async()=>candidate(1,0)}),ui=x.app.openRestore();await x.choose(ui,x.file('legacy.json'));assert.match(ui.$('#restoreStatus').textContent,/0 tickets\. This older backup contains no tickets\./);assert.equal(x.calls.restores.length,0);
+  await test('version 1 confirmation warns that older backups have no saved files',async()=>{
+    const x=setup({validateBackup:async()=>candidate(1,0)}),ui=x.app.openRestore();await x.choose(ui,x.file('legacy.json'));assert.match(ui.$('#restoreStatus').textContent,/This older backup does not contain saved files\./);assert.equal(x.calls.restores.length,0);
   });
   await test('96 MiB envelope is enforced before reading or validating oversized files',async()=>{
     const x=setup(),ui=x.app.openRestore(),tooLarge=x.file('large.json','not read',96*1024*1024+1);await x.choose(ui,tooLarge);assert.equal(tooLarge.reads,0);assert.equal(x.calls.validations.length,0);assert.equal(ui.$('#restoreGo').disabled,true);assert.match(ui.$('#restoreStatus').textContent,/96 MiB maximum/);assert.equal(ui.$('#restoreFile').value,'');

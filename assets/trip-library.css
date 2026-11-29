@@ -23,7 +23,6 @@
 .tabbar .library-bar-action {border:0;background:transparent;min-height:44px;cursor:pointer;}
 .tabbar .library-bar-primary {color:var(--accent-dark);}
 .tabbar .library-bar-action .tab-selection {min-height:44px;}
-.library-device-actions {margin-top:15px;}
 .trip-library-empty {padding:22px 4px;max-width:340px;}
 .trip-library-empty>div>.ic {width:32px;height:32px;color:var(--accent);margin-bottom:12px;}
 .trip-library-empty h2 {margin:0 0 7px;font-size:var(--text-intro);font-weight:var(--weight-strong);line-height:1.25;}

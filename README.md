@@ -4,16 +4,15 @@ A self-hosted travel companion with four trip tabs: **Trip**, **Map**, **Spendin
 
 ## Using the app
 
-- **Trip:** choose a day, read stops under main-area and optional subarea headings, open directions, and mark or unmark a visit. **Map** shows the selected day; **Edit** provides stop editing and **Group stops** for assigning several adjacent stops together. Stop details can include opening hours, parking, entry fees, duration, notes and booking links.
+- **Trip:** choose a day, read stops under main-area and optional subarea headings, tap a stop to open Google Maps, and mark or unmark a visit. **Map** shows the selected day; **Edit** provides stop editing and **Group stops** for assigning several adjacent stops together.
 - **Map:** shows the selected day and keeps the same date as Trip. Stops with known locations appear as pins; the activity card includes unpinned stops too. The bundled geographic overview works without street tiles.
-Existing Essentials bookmarks still open saved documents, bookings and notes. They remain included in backups.
 - **Spending:** starts on the selected itinerary day, with adjacent-day arrows and matching totals, categories and Activity. **Whole trip** remains a secondary period for all expenses, including prepaid, undated and out-of-range entries. New expenses start on the selected day; existing expense dates are unchanged. Original currencies remain visible alongside converted totals.
 - **Converter:** tap either amount to edit it; the other updates using the selected currencies. Each card has a native currency picker, and the borderless keypad includes backspace and Clear for the active amount. The keypad sits in the lower portrait thumb area; short screens and enlarged text scroll instead of clipping. It uses the same rate table as Spending, remembers the pair and never creates an expense. Unavailable conversions show an inline error.
 - **Share a day:** open **Day information → Share this day**. Review the snapshot, then Share, Copy or Save. It contains only stop names, valid times and rebuilt coordinate-only map links; notes, bookings, expenses and other hidden fields are excluded. The full itinerary JSON export is separate and can contain private plan information.
 - **Spending report:** open Spending options, then **Export spending report**. The report uses the browser's print/save-as-PDF flow and includes a return control.
 - **Trip preparation and data:** open the ellipsis in the Trip header. Appearance is under **Your Trips → App settings**. Full backup remains on the Your Trips action bar.
 
-Tap a bottom tab or swipe horizontally on the bottom bar to move to a neighboring tab. Content slides in the corresponding direction; a short canceled swipe returns to the current view. Swiping the map or page keeps its normal behavior. Reduced Motion switches views immediately. Tap Spending again to leave Activity, filters or options and return to its overview. Unsaved expense changes require confirmation before leaving. Modal drawers slide the tab bar out of reach and lock the background through their exit animation; their own content stays scrollable. The bar returns only after the modal has left, and remains inert until its entrance finishes. Route and Activity windows use directional slides; stationary backdrop and currency-result changes use opacity only. Root and inner-scroller overscroll are contained where supported, without intercepting map/pinch/tab gestures or changing history. Safari and iOS can reserve browser/system gestures that a PWA cannot disable reliably.
+Tap a bottom tab or swipe horizontally on the bottom bar to move to a neighboring tab. Content slides in the corresponding direction; a short canceled swipe returns to the current view. Swiping the map or page keeps its normal behavior. Reduced Motion switches views immediately. Tap Spending again to leave Activity, filters or options and return to its overview. Unsaved expense changes require confirmation before leaving. Modal drawers slide the tab bar out of reach and lock the background through their exit animation; only the inner drawer content scrolls. Drag the handle to move the drawer with your finger; release a short drag to settle back, or pull down farther to close. The bar returns only after the modal has left, and remains inert until its entrance finishes. Route and Activity windows use directional slides; stationary backdrop and currency-result changes use opacity only. Root and inner-scroller overscroll are contained where supported, without intercepting map/pinch/tab gestures or changing history. Safari and iOS can reserve browser/system gestures that a PWA cannot disable reliably.
 
 The interface is currently English. Arabic translations and RTL layout are not implemented.
 
@@ -34,7 +33,7 @@ The existing import and editing paths remain distinct:
 
 A single-day paste is a day object, not a complete trip or backup. Existing hash links to trips, days, maps, spending, currency and prep remain supported; the Trip tab is the main itinerary view.
 
-The Map tab shows one day at a time. Pins sharing the same saved coordinates are grouped; tapping a grouped pin again cycles through its activities. Swipe left or right on the stop card, or use its arrows, to move between activities, including stops without coordinates. The dashed line shows stop order, not a road route. When a day includes a saved navigation route, open it from **Day information**. When detailed tiles are unavailable, the bundled Natural Earth overview still shows land, lakes and major towns, along with the same pins and activity controls. The overview is not for turn-by-turn navigation. If the overview cannot load either, the pins-only schematic remains available.
+The Map tab shows one day at a time. Pins sharing the same saved coordinates are grouped; tapping a grouped pin again cycles through its activities. Swipe left or right on the stop card to move between activities, including stops without coordinates. Tap the card to open the current stop in Google Maps. The dashed line shows stop order, not a road route. When a day includes a saved navigation route, open it from **Day information**. When detailed tiles are unavailable, the bundled Natural Earth overview still shows land, lakes and major towns, along with the same pins and activity controls. The overview is not for turn-by-turn navigation. If the overview cannot load either, the pins-only schematic remains available.
 
 Existing untagged trips can show source-supported place headings without reimporting or rewriting their data. Explicit area/subarea fields take precedence; limited recognized regional aliases and shared named places supply conservative fallbacks. Unknown or ambiguous locations stay unresolved. The app does not upload itinerary names for geocoding or invent coordinates. The Map tab accepts saved numeric coordinates, explicit coordinates in supported map links, and a small local index of recognized Swiss place names (© [swisstopo](https://www.swisstopo.admin.ch/en/landscape-model-swissnames3d)). It does not write inferred pins into trip data. Unknown or ambiguous stops can be pinned in Edit stop → Place, travel & notes → Map coordinates (latitude, longitude).
 
@@ -46,16 +45,6 @@ At a change of main area, an explicit incoming travel time appears as an estimat
 
 A Leave by time appears only when the destination has an exact clock and valid date, and the relevant day/stop time zones are supplied. Ambiguous daylight-saving times or missing zones leave only the duration. Reordering a leg away from its original preceding stop makes the estimate inapplicable until explicitly updated. No itinerary order or content is changed automatically.
 
-## Tickets and vouchers on this device
-
-Open a stop's details and use **Add ticket** to choose a PDF, PNG, JPEG or WebP file from Files. A paperclip on that stop opens its saved file directly; multiple files open the stop's ticket list. These files are local to this app installation, with no upload or server.
-
-Limits are **10 MiB per file, 50 MiB total and 500 files**. File type, size and integrity are checked. Images open inside the app; PDFs use the browser's native reader, with an explicit Open PDF/Save file fallback. Native file and reader behavior varies by device. If the browser cannot display a file, the Save file action remains available.
-
-**Saved tickets** in the trip-name switcher lists all files. If a stop, day or trip is deleted, its files remain there as **Unlinked ticket** until you save or explicitly delete them. The same utility remains on the empty trip shelf when files exist. Reordering/moving a stop keeps its ticket association.
-
-Tickets and their references never enter itinerary JSON or **Share this day**. Private **Back up all data** files (version 2) include exact ticket bytes, including unlinked files. Restore still accepts older version 1 backups, but it explicitly shows that they contain no tickets before confirmation. A restore replaces existing tickets along with the other saved data. Export a full backup first if you need the current files; individual tickets can also be saved and reattached through Files.
-
 ## Itinerary export versus full backup
 
 These files serve different purposes:
@@ -63,7 +52,7 @@ These files serve different purposes:
 | File | Includes | Use it for |
 | --- | --- | --- |
 | **Export itinerary JSON** | One trip's itinerary, stop metadata, accommodation, booking links and checklist definitions | Sharing or editing an itinerary; importing it as a trip |
-| **Back up all data** | All saved trips, expenses, visited status, daily and prep checklist progress, active trip/day, navigation state, appearance, converter choices, saved FX data and local ticket files | Moving or recovering the app's complete local state |
+| **Back up all data** | All saved trips, expenses, visited status, daily and prep checklist progress, active trip/day, navigation state, appearance, converter choices, saved FX data and local files from older releases | Moving or recovering the app's complete local state |
 
 **An itinerary export does not include expenses or saved checklist/visit progress.** Use **Back up all data** from **Your Trips** before moving to another browser, device, app installation or origin.
 
@@ -91,7 +80,7 @@ Other browsers may offer their own install action. Installation and print/downlo
 
 ## Local storage and offline use
 
-Itineraries and progress are stored in `localStorage` in the current browser/app context. Ticket binary data is stored separately in IndexedDB; a local generation pointer makes full restores publish only after all files have been staged. Existing storage names and trip IDs remain compatible:
+Itineraries and progress are stored in `localStorage` in the current browser/app context. Binary files from older releases is stored separately in IndexedDB; a local generation pointer makes full restores publish only after all files have been staged. Existing storage names and trip IDs remain compatible:
 
 | Data | Storage keys |
 | --- | --- |
@@ -99,11 +88,11 @@ Itineraries and progress are stored in `localStorage` in the current browser/app
 | Expenses and checklists | `expenses_<id>`, `prep_<id>_<item>`, `chk_<id>_<dayIndex>` |
 | Last day and converter choices | `lastday_<id>`, `conv_from_<id>`, `conv_to_<id>` |
 | FX and visited stops | `fx_cache`, `visited_<id>` |
-| Active ticket-file generation | `tickets_generation_v1` (private local pointer, recreated on restore) |
+| Active legacy file generation | `tickets_generation_v1` (private local pointer, recreated on restore) |
 
 After the complete app shell has been cached, itinerary viewing, local editing, visited controls and expense entry can work offline. Currency conversion uses saved rates or built-in estimates when fresh rates are unavailable. Converted totals can change when rates refresh; original expense amounts and currencies are retained.
 
-**Road map tiles and external directions/booking destinations require internet.** A tile failure leaves the bundled Natural Earth overview visible, with land, lakes, major towns, and the same pins and controls. If the overview also cannot load, a labeled pins-only schematic remains available. The activity card includes stops without coordinates, and the dashed line is stop order, not road routing. No tiles are prefetched or downloaded for offline use. Clearing site/app data removes local records and ticket files; browser storage can also be evicted. Exported full backups are separate files you can keep. A private full-backup file must be at most 96 MiB to open through the app’s Files restore flow.
+**Road map tiles and external directions/booking destinations require internet.** A tile failure leaves the bundled Natural Earth overview visible, with land, lakes, major towns, and the same pins and controls. If the overview also cannot load, a labeled pins-only schematic remains available. The activity card includes stops without coordinates, and the dashed line is stop order, not road routing. No tiles are prefetched or downloaded for offline use. Clearing site/app data removes local records and previous files; browser storage can also be evicted. Exported full backups are separate files you can keep. A private full-backup file must be at most 96 MiB to open through the app’s Files restore flow.
 
 ## Privacy and external requests
 
@@ -150,7 +139,7 @@ The app uses native JavaScript modules. `assets/boot.js` is the only runtime ent
 | Tab slides or gesture behavior | `assets/navigation-motion.js`, `assets/tab-navigation.js`, `assets/motion.js` |
 | Modal focus, scroll lock, keyboard or safe areas | `assets/sheet-dialog.js`, `assets/overlay-scroll.js` |
 | Trip persistence and cross-window writes | `assets/trip-store.js`, `assets/storage-repository.js` |
-| JSON import, day replacement, and backup validation | `assets/data.js`, `assets/backup-schema.js`; ticket-aware transfer is in `assets/ticket-transfer.js` |
+| JSON import, day replacement, and backup validation | `assets/data.js`, `assets/backup-schema.js`; compatible full-backup transfer is in `assets/ticket-transfer.js` |
 | Map, exchange rates, spending, or itinerary editing | `assets/map-view.js`, `assets/exchange-rates.js`, `assets/spending.js`, `assets/trip-editor.js` |
 | Published assets and deployment | `scripts/release.cjs`, `service-worker.js`, `.github/workflows/pages.yml` |
 

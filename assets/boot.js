@@ -3,7 +3,6 @@ import { AppMotion } from './motion.js';
 import { TabMotion } from './navigation-motion.js';
 import { OverlayScroll } from './overlay-scroll.js';
 import { installUpdates } from './register.js';
-import { TicketUI } from './ticket-ui.js';
 
 function installInputModality(){
  document.documentElement.dataset.inputModality='pointer';
@@ -16,7 +15,6 @@ installInputModality();
 AppMotion.connectTransitionCapture(TabMotion.capture);
 TabMotion.connectInertPolicy(OverlayScroll);
 OverlayScroll.installEvents();
-TicketUI.installTicketLifecycle();
 const app = new App();
 window.__app = app;
 app.start();

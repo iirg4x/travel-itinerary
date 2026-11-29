@@ -1,5 +1,7 @@
 import { AppMotion } from './motion.js';
 import { OverlayScroll } from './overlay-scroll.js';
+import { attachSheetDrag } from './sheet-drag.js';
+import { syncThemeColor } from './theme.js';
 import { h, uid } from './ui-primitives.js';
 
 /* One sheet owns focus and motion at a time, including during replacement. */
@@ -15,7 +17,7 @@ function app_sheet(innerHTML) {
   const handoff = (previous && !previous.departingForNavigation ? previous : null) || (pending && pending.returnRoute === location.hash ? pending : null);
   const previousFocus=handoff?handoff.returnFocus:invokedFocus;
   const previousFocusId = handoff ? handoff.returnFocusId : (previousFocus && previousFocus.id);
-  const previousFocusKey = handoff ? handoff.returnFocusKey : ['data-expense-id', 'data-details', 'data-visit'].map(attribute => ({ attribute, value: previousFocus && previousFocus.getAttribute && previousFocus.getAttribute(attribute) })).find(key => key.value != null);
+  const previousFocusKey = handoff ? handoff.returnFocusKey : ['data-expense-id', 'data-stop-title', 'data-visit'].map(attribute => ({ attribute, value: previousFocus && previousFocus.getAttribute && previousFocus.getAttribute(attribute) })).find(key => key.value != null);
   const returnRoute = handoff ? handoff.returnRoute : location.hash;
   const focusToken = {};
   app._sheetFocusToken = focusToken;
@@ -29,7 +31,7 @@ function app_sheet(innerHTML) {
   const inheritedBackdrop=retained.length?previous?.handoffBackdrop?.():null;
   const back = inheritedBackdrop || h('<div class="sheet-backdrop"></div>');
   if(!inheritedBackdrop)back.style.opacity='0';
-  const sheet = h('<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="sheet-scroll"><div class="sheet-grip"></div>' + innerHTML + '</div></div>');
+  const sheet = h('<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="sheet-handle" aria-hidden="true"><div class="sheet-grip"></div></div><div class="sheet-scroll">' + innerHTML + '</div></div>');
   const heading = sheet.querySelector('h1,h2,h3');
   if (heading) { heading.id = heading.id || 'sheet-title-' + uid(); sheet.setAttribute('aria-labelledby', heading.id); }
   else sheet.setAttribute('aria-label', 'Trip details');
@@ -41,7 +43,7 @@ function app_sheet(innerHTML) {
 
   let phase='opening', animations=[], motionToken=0, navigationExit=false;
   let ownsBackdrop=true,backdropAnimation=null;
-  let waiting=true, queuedFocus=null;
+  let waiting=true, queuedFocus=null, disposeDrag=null;
   let resolveClosed;
   const ownClosed = new Promise(resolve => { resolveClosed = resolve; });
   // A second rapid route must also wait for the first route's still-visible
@@ -88,6 +90,7 @@ function app_sheet(innerHTML) {
     freezeBackdrop();ownsBackdrop=false;return back;
   };
   const removeListeners = () => {
+    disposeDrag?.();disposeDrag=null;
     document.removeEventListener('keydown', keydown);
     window.removeEventListener('popstate', pop);
     sheet.removeEventListener('input', markDirty);
@@ -103,6 +106,7 @@ function app_sheet(innerHTML) {
     cancelMotion();
     removeListeners();
     freezeBackdrop();if(ownsBackdrop)back.remove();sheet.remove();
+    syncThemeColor();
     if(typeof OverlayScroll!=='undefined')OverlayScroll.release(sheet);
     const predecessors=retained;retained=[];
     predecessors.forEach(item=>item.close({immediate:true,restoreFocus:false,keepScrollLock:true}));
@@ -182,7 +186,25 @@ function app_sheet(innerHTML) {
     else finish(options);
     return closed;
   };
-  const requestClose = () => { if (sheet.dataset.dirty !== 'true' || confirm('Discard your unsaved changes?')) close(); };
+  const requestClose = () => {
+    if(sheet.dataset.dismissLocked==='true'||(sheet.dataset.dirty==='true'&&!confirm('Discard your unsaved changes?')))return false;
+    close();return true;
+  };
+  const handle=sheet.querySelector('.sheet-handle');
+  disposeDrag=attachSheetDrag(handle,{
+    canStart:()=>!waiting&&phase==='open'&&isCurrent()&&sheet.dataset.dismissLocked!=='true',
+    start:cancelMotion,
+    move:distance=>{sheet.style.transform='translateY('+distance+'px)';},
+    release:dismiss=>{
+      if(phase!=='open'||!isCurrent())return;
+      if(dismiss&&requestClose())return;
+      const from=getComputedStyle(sheet).transform;
+      sheet.style.removeProperty('transform');
+      const restored=animate([{transform:from},{transform:'translateY(0)'}],160),token=motionToken;
+      restored?.then(()=>{if(phase==='open'&&token===motionToken)cancelMotion();});
+    },
+    height:()=>sheet.getBoundingClientRect().height-((parseFloat(getComputedStyle(sheet).getPropertyValue('--sheet-edge-bleed'))||0))
+  });
   // A changed hash is admitted by Router before it closes this sheet.
   const pop = () => {if(location.hash===returnRoute)requestClose();};
   const markDirty = () => { if (isCurrent() && sheet.dataset.autosave !== 'true') sheet.dataset.dirty = 'true'; };
@@ -212,6 +234,7 @@ function app_sheet(innerHTML) {
   const open=()=>{
     if(phase!=='opening' || app._activeSheet!==ui)return;
     waiting=false;sheet.inert=false;sheet.style.removeProperty('visibility');
+    sheet.dataset.edgePainted='true';syncThemeColor();
     if(!back.isConnected)sheet.before(back);
     focus(queuedFocus||sheet);
     retained.forEach(item=>item.coverWith(sheet.offsetHeight,AppMotion.duration));

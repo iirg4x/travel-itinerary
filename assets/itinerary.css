@@ -47,7 +47,6 @@
 .itinerary-subarea-title {margin:1px 0 3px var(--trip-rail-inset);color:var(--text-muted);font-size:.8125rem;font-weight:600;line-height:1.35;overflow-wrap:anywhere;}
 .itinerary-pois {padding-inline-start:var(--trip-rail-inset);}
 .itinerary-groups .companion-stop {display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"main visit";align-items:center;gap:0 3px;min-height:50px;margin:0;padding:1px 0 1px 11px;border:0;border-radius:12px;background:transparent;}
-.itinerary-groups .companion-stop.has-directions {grid-template-columns:minmax(0,1fr) 44px 44px;grid-template-areas:"main directions visit";}
 .itinerary-groups .companion-stop:before {display:none;}
 .itinerary-groups .companion-stop.next-stop {min-height:54px;background:var(--trip-next);}
 .itinerary-groups .rail-dot {left:-15px;top:22px;width:7px;height:7px;border:0;background:var(--trip-dot);box-shadow:none;pointer-events:none;}
@@ -67,13 +66,8 @@
 .itinerary-groups .visit-toggle {margin:0;align-self:center;}
 .itinerary-groups .visit-circle {width:18px;height:18px;border:0;background:var(--trip-completion);}
 .itinerary-groups .visit-circle .ic {width:13px;height:13px;}
-.itinerary-groups .stop-actions {grid-area:directions;justify-content:center;margin:0;}
-.itinerary-groups .direction-btn {width:44px;height:44px;min-height:44px;position:relative;isolation:isolate;justify-content:center;padding:0;border:0;}
-.itinerary-groups .direction-btn:before {content:"";position:absolute;inset:7px;z-index:-1;border-radius:8px;background:color-mix(in srgb,var(--trip-next) 82%,var(--accent));}
-.itinerary-groups .direction-btn .ic {width:17px;height:17px;}
 .itinerary-groups .stop-editor-actions {grid-column:1 / -1;}
 .trip-is-editing .stop-label-line>.ic {display:none;}
-.trip-is-editing .itinerary-groups .companion-stop.has-directions {grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"main visit";}
 .itinerary-leg {display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;margin:16px 0 0;padding:0;font-size:var(--text-small);line-height:1.5;color:var(--text-muted);overflow-wrap:anywhere;}
 .itinerary-leg>span:first-child {font-weight:600;}
 .trip-view .itinerary-leg + .itinerary-area {margin-top:8px;}
@@ -90,3 +84,9 @@
 .trip-view .trip-header h1 {padding-inline-end:44px;}
 .trip-menu-trigger {position:absolute;inset:0 -4px auto auto;display:grid;place-items:center;width:44px;height:44px;color:var(--accent);border:0;border-radius:10px;}
 .trip-menu-trigger .ic {width:21px;height:21px;}
+
+/* Stretch navigation across the row, leaving the visit control above it. */
+.trip-view .companion-stop {position:relative;}
+.trip-view a.stop-title {text-decoration:none;}
+.trip-view a.stop-title::after {content:"";position:absolute;inset:0;}
+.trip-view .visit-toggle {position:relative;z-index:1;}
