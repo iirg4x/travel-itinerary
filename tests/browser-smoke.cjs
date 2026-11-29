@@ -302,9 +302,23 @@ async function run(engine, base) {
     await page.locator('#tabbar [data-tab="convert"]').tap();
     await page.waitForURL('**/#/trip/bellora/currency');
     const amount=page.getByRole('textbox',{name:'From amount'});
-    const from=page.getByLabel('From currency'),to=page.getByLabel('To currency');
-    await from.selectOption('CHF');
-    await to.selectOption('AED');
+    const from=page.locator('#converterFrom'),to=page.locator('#converterTo');
+    const chooseCurrency=async(trigger,dialogName,code)=>{
+      await trigger.tap();
+      const dialog=page.getByRole('dialog',{name:dialogName,exact:true});
+      await dialog.locator('.spend-day-choices').waitFor();
+      assert.equal(await dialog.locator('select').count(),0);
+      assert.equal(await dialog.getByRole('button',{name:(await trigger.innerText()).trim(),exact:true}).getAttribute('aria-current'),'true');
+      await dialog.getByRole('button',{name:code,exact:true}).tap();
+      await dialog.waitFor({state:'detached'});
+      await trigger.getByText(code,{exact:true}).waitFor();
+    };
+    await chooseCurrency(from,'From currency','CHF');
+    await chooseCurrency(to,'To currency','AED');
+    await to.tap();
+    await page.getByRole('button',{name:'Close to currency'}).tap();
+    await page.getByRole('dialog',{name:'To currency',exact:true}).waitFor({state:'detached'});
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'converterTo');
     await page.getByRole('button',{name:'Clear',exact:true}).tap();
     assert.equal(await amount.inputValue(),'');
     const keypad=page.getByRole('group',{name:'Number keypad'});
@@ -324,8 +338,8 @@ async function run(engine, base) {
     assert.equal(await amount.inputValue(),reverse);
     await amount.fill('100');
     assert.equal(await result.inputValue(),await page.evaluate(()=>__app.fx.convert(100,'CHF','AED').toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})));
-    assert.equal(await from.inputValue(),'CHF');
-    assert.equal(await to.inputValue(),'AED');
+    assert.equal(await from.innerText(),'CHF');
+    assert.equal(await to.innerText(),'AED');
     assert.equal(await page.locator('#tabbar [data-tab="convert"]').getAttribute('aria-current'),'page');
     await page.waitForFunction(()=>{
       const card=document.querySelector('.converter-card-output').getBoundingClientRect();

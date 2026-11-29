@@ -19,21 +19,7 @@
  position:absolute;inset:1px 7px auto auto;min-width:52px;min-height:44px;
  padding:3px 8px;color:var(--accent);font-size:.875rem;font-weight:650;border-radius:8px;
 }
-.converter-currency {
- position:relative;display:flex;align-items:center;min-height:44px;min-width:0;
- border-radius:7px;text-align:left;
-}
-.converter-currency-value {display:grid;gap:3px;max-width:100%;pointer-events:none;}
-.converter-code {display:flex;align-items:center;gap:7px;min-width:0;font-size:1.45rem;font-weight:740;line-height:1.14;}
-.converter-code [data-code] {overflow-wrap:anywhere;}
-.converter-code .ic {height:15px;width:15px;flex:none;}
-[data-currency-name] {font-size:.8125rem;color:var(--text-muted);line-height:1.22;overflow-wrap:anywhere;}
-[data-currency-name]:empty {display:none;}
-.converter-view .converter-currency select {
- position:absolute;inset:0;width:100%;min-width:0;height:100%;min-height:44px;
- opacity:0;margin:0;padding:0;border:0;cursor:pointer;font-size:max(var(--type-control),16px);
-}
-.converter-view option {background:var(--card);color:var(--text);}
+.converter-card > .currency-choice-chip {justify-self:start;}
 .converter-quantity {min-width:0;container-type:inline-size;text-align:right;}
 .converter-view .converter-amount,.converter-view .converter-result {
  display:block;width:100%;min-width:0;min-height:44px;margin:0;padding:3px 0;border:0;
@@ -62,7 +48,7 @@
 .converter-credit .ic {width:14px;height:14px;}
 .converter-error {margin:7px 2px 0;color:var(--error-text);font-size:.8125rem;overflow-wrap:anywhere;}
 html[data-input-modality="keyboard"] .converter-view :is(.converter-amount,.converter-result):focus,
-html[data-input-modality="keyboard"] .converter-currency:has(select:focus) {
+html[data-input-modality="keyboard"] .converter-view .currency-choice-chip:focus {
  outline:2px solid var(--accent);outline-offset:3px;
 }
 html[data-keyboard-open="true"] .converter-keypad {display:none;}
