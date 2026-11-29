@@ -59,16 +59,16 @@ function setupPage({ editing = false, focus = false, ticketBusy = false, control
 }
 (async () => {
   await test('complete install precaches all 45 local assets without skipWaiting', async () => {
-    const w = setupWorker(); await w.fire('install'); assert.equal(w.stores.get('swiss-shell-v89').size, 45); assert.equal(w.state.skip, 0); assert(w.state.fetched.every(x => x.startsWith('https://example.test/travel-itinerary/')));
+    const w = setupWorker(); await w.fire('install'); assert.equal(w.stores.get('swiss-shell-v90').size, 45); assert.equal(w.state.skip, 0); assert(w.state.fetched.every(x => x.startsWith('https://example.test/travel-itinerary/')));
   });
   await test('missing script rejects install and preserves the old shell', async () => {
-    const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); w.state.fail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v69')); assert(!w.stores.has('swiss-shell-v89'));
+    const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); w.state.fail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v69')); assert(!w.stores.has('swiss-shell-v90'));
   });
   await test('cache quota failure removes the incomplete new cache', async () => {
-    const w = setupWorker(); await w.cache('swiss-shell-v74').put('./index.html', new Response('old')); w.state.putFail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v74')); assert(!w.stores.has('swiss-shell-v89'));
+    const w = setupWorker(); await w.cache('swiss-shell-v74').put('./index.html', new Response('old')); w.state.putFail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v74')); assert(!w.stores.has('swiss-shell-v90'));
   });
   await test('HTML fallback masquerading as JavaScript rejects install', async () => {
-    const w = setupWorker(); w.state.html = '/assets/legacy.js'; await assert.rejects(w.fire('install')); assert(!w.stores.has('swiss-shell-v89'));
+    const w = setupWorker(); w.state.html = '/assets/legacy.js'; await assert.rejects(w.fire('install')); assert(!w.stores.has('swiss-shell-v90'));
   });
   await test('incomplete new cache cannot activate or remove old cache', async () => {
     const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); await assert.rejects(w.fire('activate')); assert(w.stores.has('swiss-shell-v69')); assert.equal(w.state.claim, 0);
