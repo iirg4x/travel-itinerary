@@ -112,7 +112,7 @@ const TabMotion=(()=>{
   return animate(state,state.offset,-state.direction*state.width,true);
  }
  async function whenEnds(){while(active)await active.done;}
- return Object.freeze({capture,slide,begin,update,cancel,commit,whenEnds,setBarVisible,connectInertPolicy,isMoving:()=>!!moving()});
+ return Object.freeze({capture,slide,begin,update,cancel,commit,whenEnds,setBarVisible,connectInertPolicy,finish:()=>finish(active),isMoving:()=>!!moving()});
 })();
 
 export { TabMotion };

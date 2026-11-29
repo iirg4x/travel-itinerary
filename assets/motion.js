@@ -115,6 +115,45 @@ const AppMotion = (() => {
   while((pending=[...activeFades].filter(s=>s.element===element||element?.contains(s.element)||s.element.contains(element))).length)await Promise.all(pending.map(s=>s.done));
  }
  function finishFade(element){cancelFade(element);}
+ /* Reveal the live layout, never a duplicate view. The clip brings the rail
+    down with the content, while the entries ease into their final size. */
+ function curtain(element,entrySelector){
+  if(reduced()||!element?.animate)return;
+  const rect=element.getBoundingClientRect(),height=rect.height;
+  const edge=Math.min(height,Math.max(0,window.innerHeight-rect.top)+48);
+  if(height<=0||rect.top>=window.innerHeight)return;
+  const rows=[...element.querySelectorAll(entrySelector)];
+  const entries=(rows.length?rows:[element])
+   .map(node=>({node,y:Math.max(0,node.getBoundingClientRect().top-rect.top)}))
+   .filter(({y})=>y<edge);
+  const reach=240,settleDuration=155,total=reach+settleDuration;
+  const clip=distance=>'inset(-8px -16px '+(height-distance)+'px -16px)';
+  const animations=[element.animate([
+   {clipPath:clip(0),offset:0},
+   {clipPath:clip(edge+8),offset:reach/total},
+   {clipPath:clip(edge+8),offset:1}
+  ],{duration:total})];
+  for(const {node,y} of entries){
+   animations.push(node.animate([
+    {opacity:0,scale:'.975',transformOrigin:'left top'},
+    {opacity:1,scale:'1',transformOrigin:'left top'}
+   ],{delay:reach*y/(edge+8),duration:settleDuration,easing,fill:'backwards'}));
+  }
+  const startScroll=window.scrollY;
+  let finished=false;
+  const finish=()=>{
+   if(finished)return;
+   finished=true;
+   element.removeEventListener('focusin',finish);
+   window.removeEventListener('scroll',onScroll);
+   animations.forEach(animation=>animation.cancel());
+  };
+  const onScroll=()=>{if(window.scrollY!==startScroll)finish();};
+  element.addEventListener('focusin',finish);
+  window.addEventListener('scroll',onScroll,{passive:true});
+  const done=Promise.all(animations.map(animation=>animation.finished.catch(()=>{}))).then(finish);
+  return {finish,done};
+ }
  function reveal(element,open){
   const from=element.hidden?0:element.getBoundingClientRect().height,previous=reveals.get(element);
   previous?.cancel();element.hidden=false;element.inert=!open;element.style.height='auto';
@@ -123,7 +162,7 @@ const AppMotion = (() => {
   const animation=element.animate([{height:from+'px'},{height:to+'px'}],{duration,easing});reveals.set(element,animation);
   animation.finished.catch(()=>{}).then(()=>{if(reveals.get(element)!==animation)return;reveals.delete(element);element.hidden=!open;element.style.removeProperty('height');element.style.removeProperty('overflow');});
  }
- return Object.freeze({connectTransitionCapture,duration,easing,reduced,capture,fadeSwap,fadeContent:(element,commit)=>fadeSwap(element,commit,true),cancelFade,finishFade,whenFadeEnds,reveal,isFading:element=>fades.has(element)});
+ return Object.freeze({connectTransitionCapture,duration,easing,reduced,capture,fadeSwap,fadeContent:(element,commit)=>fadeSwap(element,commit,true),cancelFade,finishFade,whenFadeEnds,curtain,reveal,isFading:element=>fades.has(element)});
 })();
 
 export { AppMotion };

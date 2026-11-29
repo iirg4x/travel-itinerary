@@ -61,6 +61,68 @@ async function run(engine, base) {
     await page.locator('#closeDayInfo').tap();
     await page.getByRole('navigation', {name:'Main navigation'}).waitFor();
 
+    // Day taps reveal the timeline, not the surrounding Trip chrome. Sample
+    // all animations in the click task so the assertion cannot miss a frame.
+    const sampleDay = day => page.evaluate(day => {
+      const choice = document.querySelector('[data-day="' + day + '"]');
+      choice.focus();
+      const header = document.querySelector('.trip-header').getBoundingClientRect();
+      choice.click();
+      const viewport = document.querySelector('#outlet');
+      const timeline = viewport.querySelector('.companion-timeline');
+      const clip = timeline.getAnimations()[0];
+      const rows = Array.from(timeline.querySelectorAll('.companion-stop'));
+      const motions = rows.flatMap(row => row.getAnimations());
+      const delays = motions.map(motion => motion.effect.getTiming().delay);
+      let intermediate = null;
+      if (clip && motions.length > 1) {
+        const t = (delays[0] + delays[1]) / 2;
+        for (const motion of [clip, ...motions]) {
+          motion.pause();
+          motion.currentTime = t;
+        }
+        intermediate = rows.slice(0, 2).map(row => {
+          const style = getComputedStyle(row);
+          return { opacity: Number(style.opacity), scale: Number(style.scale) };
+        });
+        for (const motion of [clip, ...motions]) motion.play();
+      }
+      const nextHeader = viewport.querySelector('.trip-header').getBoundingClientRect();
+      return { clip: !!clip?.effect.getKeyframes()[0].clipPath, delays, intermediate,
+        headerMoved: nextHeader.x !== header.x || nextHeader.y !== header.y,
+        slides: viewport.getAnimations().length + document.querySelectorAll('.tab-motion-stage').length,
+        focused: document.activeElement?.dataset.day === String(day) };
+    }, day);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const curtain = await sampleDay(0);
+    await page.waitForURL('**/#/trip/bellora/day/1');
+    assert.equal(curtain.clip, true);
+    assert.ok(curtain.delays.length >= 2 && curtain.delays[1] > curtain.delays[0]);
+    assert.ok(curtain.intermediate[0].opacity > 0 && curtain.intermediate[0].opacity < 1);
+    assert.ok(curtain.intermediate[0].scale > .975 && curtain.intermediate[0].scale < 1);
+    assert.equal(curtain.intermediate[1].opacity, 0);
+    assert.equal(curtain.headerMoved, false);
+    assert.equal(curtain.slides, 0);
+    assert.equal(curtain.focused, true);
+    assert.equal((await sampleDay(1)).clip, true, 'a second choice can interrupt the reveal');
+    await page.waitForURL('**/#/trip/bellora/day/2');
+    await page.waitForFunction(() => !document.querySelector('.companion-timeline').getAnimations({subtree:true}).length);
+    assert.equal((await sampleDay(1)).clip, false, 'tapping the selected day does not replay the reveal');
+    const tabSlide = await page.evaluate(() => {
+      document.querySelector('#tabbar [data-tab="convert"]').click();
+      return document.querySelectorAll('.tab-motion-stage').length;
+    });
+    assert.equal(tabSlide, 1, 'tab switches still slide');
+    await page.waitForFunction(() => !document.querySelector('.tab-motion-stage'));
+    await page.locator('#tabbar [data-tab="trip"]').tap();
+    await page.waitForURL('**/#/trip/bellora/day/2');
+    await page.waitForFunction(() => !document.querySelector('.tab-motion-stage'));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const reducedDay = await sampleDay(2);
+    await page.waitForURL('**/#/trip/bellora/day/3');
+    assert.equal(reducedDay.clip, false);
+    assert.equal(reducedDay.delays.length, 0);
+
     for (const [key, route] of [['map', 'map/3'], ['spend', 'spend'], ['convert', 'currency'], ['essentials', 'essentials'], ['trip', 'day/3']]) {
       await page.locator('#tabbar [data-tab="' + key + '"]').tap();
       await page.waitForURL('**/#/trip/bellora/' + route);
@@ -105,7 +167,7 @@ async function run(engine, base) {
       await page.getByText('Morning market', { exact: true }).first().waitFor();
     }
     assert.deepEqual(errors, [], engine + ' unexpected page errors');
-    console.log(engine + ': landing, saved day, five tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
+    console.log(engine + ': landing, saved day, day curtain, five tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
   } catch (error) {
     await screenshotError(page, engine);
     throw error;

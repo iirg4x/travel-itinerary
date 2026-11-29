@@ -60,6 +60,7 @@ class CompanionTripView extends View {
  /* Mutation refresh has no entrance animation. Keyed row elements survive a
     regroup/reorder so the editor can apply one transform-only FLIP sequence. */
  refresh({preserveScroll=true}={}){
+  this._dayReveal?.finish();
   const y=window.scrollY,stripX=this.el.querySelector('.day-selector')?.scrollLeft||0;
   const active=document.activeElement,focusId=active&&active.id;
   const focusVisit=active&&active.getAttribute('data-visit');
@@ -110,7 +111,14 @@ class CompanionTripView extends View {
   });
   this._railFrame=this._editorMotionDriver||this._editorMotion?.some(motion=>motion.playState==='running'||motion.pending)?requestAnimationFrame(()=>this.layoutTimeline()):0;
  }
- unmount(){this.app.unmountTripTickets?.(this);this._editorMotionDriver=null;this._editorMotion?.forEach(motion=>motion.cancel());this._railObserver?.disconnect();if(this._railFrame)cancelAnimationFrame(this._railFrame);if(this._railResize)window.removeEventListener('resize',this._railResize);}
+ unmount(){this._dayReveal?.finish();this.app.unmountTripTickets?.(this);this._editorMotionDriver=null;this._editorMotion?.forEach(motion=>motion.cancel());this._railObserver?.disconnect();if(this._railFrame)cancelAnimationFrame(this._railFrame);if(this._railResize)window.removeEventListener('resize',this._railResize);}
+
+ revealDay(){
+  const timeline=this.el.querySelector('.companion-timeline:not(:empty),.companion-empty-day');
+  this._dayReveal=AppMotion.curtain(timeline,
+   '.itinerary-area-title,.itinerary-subarea-title,.itinerary-leg,.companion-stop');
+  return this._dayReveal?.done;
+ }
 
  mount(){
   if(!this.trip)return;
@@ -122,7 +130,9 @@ class CompanionTripView extends View {
   else{this._railResize=()=>this.layoutTimeline();window.addEventListener('resize',this._railResize);}
   this.el.querySelector('#tripSwitch').onclick=()=>this.app.openTripSwitcher();
   const dayTools=this.el.querySelector('#dayTools');if(dayTools)dayTools.onclick=()=>this.app.openDayInformation(this.trip,this.idx);
-  this.el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>this.app.router.go(tripPath(this.trip.id,'day/'+(+b.dataset.day+1)),{resetScroll:true}));
+  this.el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
+   if(+b.dataset.day!==this.idx)this.app.router.go(tripPath(this.trip.id,'day/'+(+b.dataset.day+1)),{resetScroll:true,dayPicker:true});
+  });
   this.el.querySelectorAll('[data-details]').forEach(b=>b.onclick=()=>this.app.openStopDetails(this.trip,this.idx,+b.dataset.details));
   this.el.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>AppData.write(()=>{
    const restoreFocus=document.activeElement===b,visitIndex=b.dataset.visit;
