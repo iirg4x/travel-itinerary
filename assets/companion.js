@@ -55,7 +55,7 @@ class CompanionTripView extends View {
   const tag=editing?'button':url?'a':'div';
   const attributes=editing?' type="button" aria-label="Edit '+label+'"':url?' href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Open '+label+' in Google Maps"':'';
   const title='<'+tag+' class="stop-title" data-stop-title="'+i+'"'+attributes+(s.time||active?' aria-describedby="stop-meta-'+i+'"':'')+'>'+
-   ('<span class="stop-meta" id="stop-meta-'+i+'">'+meta+'</span>')+'<span class="stop-label-line"><span class="stop-name">'+label+'</span>'+(!editing&&url?cIcon('arrow'):'')+'</span></'+tag+'>';
+   ('<span class="stop-meta" id="stop-meta-'+i+'">'+meta+'</span>')+'<span class="stop-name">'+label+'</span></'+tag+'>';
   return '<article class="companion-stop'+(active?' next-stop':'')+(done?' visited':'')+'" data-stop="'+i+'" data-stop-key="'+esc(rowKey)+'"><span class="rail-dot" aria-hidden="true"></span><div class="stop-main">'+title+'</div><button type="button" class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+label+'"><span class="visit-circle">'+cIcon('check')+'</span><span>'+(done?'Visited':'Mark visited')+'</span></button></article>';
  }
  // A visit updates existing DOM; replacing the rail nodes would snap their
