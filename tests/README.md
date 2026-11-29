@@ -57,3 +57,21 @@ This fixture describes raw test storage. It is not a full-backup export or a who
 ## What these checks do not establish
 
 Passing model checks does not verify rendered layouts, touch/focus behavior, the native Files picker, browser print/PDF controls, actual service-worker lifecycle behavior or iPhone Home Screen storage. Browser and target-device checks remain separate requirements, including an existing installation update and full backup/restore into a fresh installation.
+
+## Release checks
+
+From the repository root with Node.js 22 or later:
+
+```bash
+npm ci
+# After changing app assets or service-worker logic:
+node scripts/release.cjs --write
+npm test
+node scripts/release.cjs --build dist
+npx playwright install chromium webkit
+npm run test:browser
+```
+
+For an additional build, use a new output directory (and set `PAGES_ARTIFACT` before running browser smoke) or remove the previous generated `dist` directory. The generated manifest must be committed with the app changes. The Pages workflow builds and tests the allowlisted artifact on pull requests, pushes to main and manual runs. Only a successful main-branch build can deploy. On GitHub, set the **Release checks** job as a required status check in the main-branch ruleset if protection is enabled; the workflow itself cannot set repository protection.
+
+Browser smoke uses synthetic trip data and checks the built artifact from a scoped HTTP origin. It covers the library, saved day, five tabs, expense drawer, and a network-disabled Chromium reload. It cannot establish native iPhone keyboard, Files, VoiceOver, or Home Screen behavior. Before publishing changes to those surfaces, also run the installed-iPhone checklist: update over the previous release with a draft open; confirm update deferral and preserved data; reopen the expense drawer with the keyboard closed and open; verify background scrolling stays locked, focus returns on dismiss, and the tab bar never appears over the drawer. Test a cold launch in Airplane Mode, then resume online.

@@ -48,7 +48,7 @@ class CompanionTripView extends View {
   const selector=days.map((day,i)=>{
    const date=t.dayDate(i);return '<button class="day-choice'+(i===this.idx?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+'" aria-current="'+(i===this.idx?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong><small>'+date.toLocaleDateString('en',{month:'short'})+'</small></button>';
   }).join('');
-  return '<header class="trip-header"><button class="trip-switch" id="tripSwitch" aria-label="Switch trip"><strong>'+esc(t.name)+cIcon('down')+'</strong><span>'+esc(companionRange(t))+'</span></button></header>'+
+  return '<header class="trip-header"><button class="trip-switch" id="tripSwitch" aria-label="Your trips" data-library-return><strong>'+esc(t.name)+cIcon('down')+'</strong><span>'+esc(companionRange(t))+'</span></button></header>'+
    (days.length?'<div class="day-selector" aria-label="Choose day">'+selector+'</div><div class="day-caption"><div><h2>'+esc(t.dayDate(this.idx).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'}))+'</h2><span>Day '+(this.idx+1)+' of '+days.length+'</span></div><div class="day-view-controls"><a class="day-map-link" href="#'+esc(tripPath(t.id,'map/'+(this.idx+1)))+'">'+svg('map')+'<span>Map</span></a></div></div>':'')+
    '<div class="companion-timeline itinerary-groups">'+groups.map((group,gi)=>{
     const areaTitle=ItineraryModel.heading(group.area,group.entries);
@@ -144,61 +144,27 @@ class CompanionTripView extends View {
   this.el.querySelector('#dayTools').onclick=()=>this.app.openDayInformation(this.trip,this.idx);
   this.el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>this.app.router.go(tripPath(this.trip.id,'day/'+(+b.dataset.day+1)),{resetScroll:true}));
   this.el.querySelectorAll('[data-details]').forEach(b=>b.onclick=()=>this.app.openStopDetails(this.trip,this.idx,+b.dataset.details));
-  this.el.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>{
+  this.el.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>AppData.write(()=>{
    const restoreFocus=document.activeElement===b,visitIndex=b.dataset.visit;
-   const staged=JSON.parse(JSON.stringify(this.app.store.trips)),raw=staged[this.trip.id],s=raw.days[this.idx].timeline[+b.dataset.visit],key='visited_'+this.trip.id;
    try{
+    const id=this.trip.id,snapshot=AppData.tripSnapshot();
+    AppData.checkTrip(snapshot,id,this.app.store);
+    const raw=JSON.parse(JSON.stringify(snapshot.trips[id])),staged={...snapshot.trips,[id]:raw};
+    const s=raw.days[this.idx].timeline[+b.dataset.visit],key='visited_'+id;
     if(!s._visitId)s._visitId=uid();
     const visits={...companionVisits(this.trip.id)};visits[s._visitId]=!visits[s._visitId];
-    AppData.commit({trips_v1:JSON.stringify(staged),[key]:JSON.stringify(visits)});
-    this.app.store.trips=staged;this.trip=this.app.store.get(this.trip.id);
+    AppData.publishTrips(this.app.store,snapshot,staged,{[key]:JSON.stringify(visits)});
+    this.trip=this.app.store.get(this.trip.id);
     if(typeof refreshTripEditor==='function')refreshTripEditor(this.app,this.trip.id);
     else this.refresh({animate:false,preserveScroll:true});
     if(restoreFocus){const control=this.el.querySelector('[data-visit="'+visitIndex+'"]');if(control)control.focus({preventScroll:true});}
    }catch(e){toast(e.message||'Could not save this visit');}
-  });
+  }));
   const strip=this.el.querySelector('.day-selector'),selected=this.el.querySelector('.day-choice.selected');
   if(strip&&selected)strip.scrollLeft=Math.max(0,selected.offsetLeft-strip.offsetLeft-(strip.clientWidth-selected.offsetWidth)/2);
   this.app.mountTripTickets?.(this);
  }
 }
-class CompanionTripsView extends View {
- constructor(app,p){super(app,p);this.title='Your itinerary';this.companion=true;}
- build(){const el=super.build();el.classList.add('companion-view','import-view');return el;}
- render(){
-  const trips=this.app.store.list();
-  return '<header class="import-header"><h1>'+(trips.length?'Your trips':'Your itinerary')+'</h1></header>'+
-   (trips.length?'<div class="saved-trips">'+trips.map(t=>'<button class="saved-trip" data-trip="'+esc(t.id)+'"><span><strong>'+esc(t.name)+'</strong><small>'+esc(companionRange(t))+'</small></span>'+cIcon('chevron')+'</button>').join('')+'</div>':'<div class="import-intro">'+cIcon('document')+'<h2>Bring your itinerary</h2><p>Open your itinerary JSON file to get started.</p></div>')+
-   '<button class="primary-action" id="chooseFile">'+cIcon('folder')+'Choose from Files</button><input type="file" id="initialFile" accept=".json,application/json" hidden><p class="import-error" id="importError" role="alert"></p>'+
-   '<button class="text-action" id="pasteTrip">Paste itinerary JSON</button><button class="restore-link" id="restoreBackup">Restore a backup '+cIcon('chevron')+'</button>'+
-   '<button class="text-action" id="backupAll"'+(trips.length?'':' hidden')+'>Back up all data</button><button class="text-action" id="savedTickets" hidden>Saved tickets</button>';
- }
- mount(){
-  this.el.querySelectorAll('[data-trip]').forEach(b=>b.onclick=()=>{this.app.store.setActive(b.dataset.trip);this.app.router.go(tripPath(b.dataset.trip,'overview'));});
-  const input=this.el.querySelector('#initialFile');
-  this.el.querySelector('#chooseFile').onclick=()=>input.click();
-  input.onchange=async()=>{try{if(!input.files[0])return;const id=this.app.importTripJSON(await input.files[0].text());this.app.store.setActive(id);this.app.router.go(tripPath(id,'overview'));}catch(e){this.el.querySelector('#importError').textContent=e.message;}finally{input.value='';}};
-  this.el.querySelector('#pasteTrip').onclick=()=>this.app.openImport(id=>{if(id){this.app.store.setActive(id);this.app.router.go(tripPath(id,'overview'));}});
-  this.el.querySelector('#restoreBackup').onclick=()=>this.app.openRestore();
-  const backup=this.el.querySelector('#backupAll');if(backup)backup.onclick=()=>this.app.exportBackup();
-  const tickets=this.el.querySelector('#savedTickets');tickets.onclick=()=>this.app.openSavedTickets();
-  const refreshTickets=async()=>{try{const rows=await TripTickets.listAll();if(this.el?.isConnected){tickets.hidden=!rows.length;if(backup)backup.hidden=!this.app.store.list().length&&!rows.length;}}catch(_){if(this.el?.isConnected)tickets.hidden=false;}};
-  this._ticketShelfCleanup?.();window.addEventListener('trip-tickets-changed',refreshTickets);this._ticketShelfCleanup=()=>window.removeEventListener('trip-tickets-changed',refreshTickets);refreshTickets();
- }
- unmount(){this._ticketShelfCleanup?.();}
-}
-App.prototype._routes=function(){
- this.router.add('/',()=>new CompanionTripsView(this,{}),0).add('/trips',()=>new CompanionTripsView(this,{}),0)
- .add('/trip/:id/overview',p=>new CompanionTripView(this,p),1).add('/trip/:id/days',p=>new CompanionTripView(this,p),1)
- .add('/trip/:id/day/:n',p=>new CompanionTripView(this,p),1)
- .add('/trip/:id/day/:n/edit',p=>new DayDetailView(this,p),2)
- .add('/trip/:id/summary',p=>new OverviewView(this,p),2)
- .add('/trip/:id/map',p=>new MapView(this,p),1).add('/trip/:id/map/:n',p=>new MapView(this,p),1)
- .add('/trip/:id/currency',p=>new CompactConverterView(this,p),1)
- .add('/trip/:id/spend',p=>new CompanionSpendingView(this,p),1)
- .add('/trip/:id/essentials',p=>new CompanionEssentialsView(this,p),1)
- .add('/trip/:id/prep',p=>new CompanionEssentialsView(this,{...p,section:'prep'}),1);
-};
 const originalChrome=App.prototype.applyChrome;
 App.prototype.applyChrome=function(view){
  const bar=document.querySelector('#tabbar'),focusedTab=bar?[...bar.querySelectorAll('.tab')].indexOf(document.activeElement):-1;
@@ -226,28 +192,6 @@ App.prototype.tabItems=function(id){
 App.prototype._tabs=function(id,active){
  const items=this.tabItems(id),selected=items.some(item=>item.key===active)?active:'trip';
  return items.map(({key,icon,label,path})=>'<a class="tab'+(key===selected?' active':'')+'" data-tab="'+key+'" '+(key===selected?'aria-current="page"':'')+' href="#'+esc(path)+'"><span class="tab-selection">'+(key==='map'?svg(icon):cIcon(icon))+'<span>'+label+'</span></span></a>').join('');
-};
-App.prototype.start=function(){
- if(!location.hash){
-  const id=this.store.activeId();let dest=Storage.get('last_route')||'';
-  try{const match=dest.match(/^\/trip\/([^/]+)/);if(match&&!this.store.get(decodeURIComponent(match[1])))dest='';}catch(e){dest='';}
-  if(id){
-   const t=this.store.get(id),today=t.days.some((d,i)=>window.isoLocal(t.dayDate(i))===window.isoLocal());
-   if(today||!dest||dest==='/trips'||dest==='/')dest=tripPath(id,'overview');
-  }else dest='/trips';
-  history.replaceState(null,'','#'+(dest||'/trips'));
- }
- this.router.resolve();this.fx.refresh();
-};
-App.prototype.openTripSwitcher=function(){
- const trips=this.store.list(),ui=this.sheet('<h3>Your trips</h3><div class="menu-list">'+trips.map(t=>'<button data-open-trip="'+esc(t.id)+'">'+cIcon('list')+'<span>'+esc(t.name)+'</span>'+cIcon('chevron')+'</button>').join('')+'<button id="switchTickets">'+cIcon('document')+'Saved tickets</button><button id="switchImport">'+cIcon('folder')+'Import another itinerary</button><button id="switchBackup">'+cIcon('document')+'Back up all data</button><button id="switchRestore">'+cIcon('document')+'Restore a backup</button><button id="switchTheme">'+svg('moon')+'Switch appearance</button></div><button class="btn ghost block" id="closeSwitch">Done</button>');
- ui.$('#closeSwitch').onclick=ui.close;
- ui.$('#switchTickets').onclick=()=>{ui.close();this.openSavedTickets();};
- ui.sheet.querySelectorAll('[data-open-trip]').forEach(b=>b.onclick=()=>{ui.close();this.store.setActive(b.dataset.openTrip);this.router.go(tripPath(b.dataset.openTrip,'overview'));});
- ui.$('#switchImport').onclick=()=>{ui.close();this.openImport(id=>{if(id)this.router.go(tripPath(id,'overview'));});};
- ui.$('#switchBackup').onclick=()=>this.exportBackup();
- ui.$('#switchRestore').onclick=()=>{ui.close();this.openRestore();};
- ui.$('#switchTheme').onclick=()=>this.toggleTheme();
 };
 App.prototype.openEssentials=function(t){
  if(t?.id)this.router.go(tripPath(t.id,'essentials'));
@@ -302,41 +246,3 @@ document.addEventListener('pointerdown',()=>{document.documentElement.dataset.in
 document.addEventListener('keydown',event=>{
  if(['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter',' '].includes(event.key)) document.documentElement.dataset.inputModality='keyboard';
 },true);
-let companionKeyboardOpen=false;
-function companionViewport(){
- const v=window.visualViewport;
- // Normalize pinch zoom to unzoomed layout pixels. Pinching alone must not
- // become a keyboard inset, and keyboard close must still work while zoomed.
- const zoomed=!!(v && Math.abs(v.scale-1)>.01);
- const layoutHeight=document.documentElement.clientHeight || innerHeight;
- const h=v?v.height*(zoomed?v.scale:1):innerHeight;
- const active=document.activeElement;
- const textEntry=active && active.matches('textarea,select,[contenteditable="true"],input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"])');
- const reduced=layoutHeight-h>80;
- companionKeyboardOpen=!!(v && reduced && (textEntry || companionKeyboardOpen));
- // During pinch, offsetTop is zoom panning rather than keyboard displacement.
- const inset=companionKeyboardOpen?Math.max(0,layoutHeight-h-(zoomed?0:v.offsetTop)):0;
- const style=document.documentElement.style;
- style.setProperty('--layout-viewport-height',layoutHeight+'px');
- style.setProperty('--visual-viewport-height',h+'px');
- style.setProperty('--keyboard-inset',inset+'px');
- style.setProperty('--sheet-safe-bottom',companionKeyboardOpen?'0px':'env(safe-area-inset-bottom)');
- document.documentElement.dataset.keyboardOpen=String(companionKeyboardOpen);
- if(typeof TabMotion!=='undefined')TabMotion.setBarVisible(!companionKeyboardOpen,{keyboard:true});
- // Scroll the inner pane only. Scrolling the page here would displace the
- // saved itinerary position and recreate the gap around keyboard accessories.
- if(companionKeyboardOpen && textEntry && active.closest('.sheet-scroll')) requestAnimationFrame(()=>{
-  if(document.activeElement!==active || !active.isConnected) return;
-  const pane=active.closest('.sheet-scroll'), field=active.getBoundingClientRect(), box=pane.getBoundingClientRect();
-  const header=pane.querySelector('.expense-sheet-header,.converter-header');
-  const top=box.top+(header?header.getBoundingClientRect().height:0)+8;
-  const bottom=box.bottom-52;
-  if(field.height>bottom-top || field.top<top) pane.scrollTop+=field.top-top;
-  else if(field.bottom>bottom) pane.scrollTop+=field.bottom-bottom;
- });
-}
-if(window.visualViewport){visualViewport.addEventListener('resize',companionViewport);visualViewport.addEventListener('scroll',companionViewport);}
-window.addEventListener('resize',companionViewport);
-document.addEventListener('focusin',companionViewport);
-document.addEventListener('focusout',()=>queueMicrotask(companionViewport));
-companionViewport();

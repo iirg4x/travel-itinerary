@@ -2,33 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<!-- GitHub Pages does not read _headers. Keep the enforced policy in the document. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://open.er-api.com; worker-src 'self'; frame-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Travel Itinerary</title>
 
 <!-- ─── PWA ─── -->
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#f5f5f7" id="themeColorMeta">
-<script>
-  // Local-date formatter (YYYY-MM-DD) — avoids the UTC shift of toISOString()
-  // that rolled trip dates back a day in positive-offset timezones (e.g. Dubai).
-  window.isoLocal = function(d){
-    d = d || new Date();
-    const y = d.getFullYear(),
-          m = String(d.getMonth() + 1).padStart(2, '0'),
-          day = String(d.getDate()).padStart(2, '0');
-    return y + '-' + m + '-' + day;
-  };
-  // Apply persisted theme before paint to avoid FOUC
-  (function(){
-    try {
-      const t = localStorage.getItem('theme') ||
-        (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      document.documentElement.setAttribute('data-theme', t);
-      if (navigator.standalone === true) document.documentElement.dataset.iosStandalone = "true";
-      document.getElementById('themeColorMeta').content = t === 'dark' ? '#09090b' : '#f5f5f7';
-    } catch(e){}
-  })();
-</script>
+<script src="assets/initial-state.js"></script>
 <meta name="application-name" content="Travel Itinerary">
 <meta name="description" content="Your itinerary, places visited and travel spending, together offline.">
 

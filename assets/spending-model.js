@@ -181,6 +181,7 @@
       if (selected !== 'all' && info.key !== selected) return false;
       if (options.dateFrom && (!isDate(record.date) || record.date < options.dateFrom)) return false;
       if (options.dateTo && (!isDate(record.date) || record.date > options.dateTo)) return false;
+      if(!terms.length)return true;
       const haystack = searchable([record.note, info.label, record.cur, record.amt, record.date].join(' '));
       return terms.every(term => haystack.includes(term));
     });

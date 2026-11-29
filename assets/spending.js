@@ -37,8 +37,17 @@ function spendingSummary(app, trip, expenses) { return SpendingModel.summarize(e
 function spendingRateLabel(app, trip, expenses) {
   const foreign = [...new Set(expenses.map(e => e.cur).filter(c => c && c !== trip.homeCurrency))];
   if (!foreign.length) return '';
-  const state = app.fx.status || (app.fx.live ? 'live' : app.fx.fetchedAt ? 'saved' : 'fallback');
-  return `Estimates · ${state === 'live' ? 'live' : state === 'saved' ? 'saved' : 'fallback'} rates`;
+  if(!app.fx.describePair){
+    const state=app.fx.status||(app.fx.live?'live':app.fx.fetchedAt?'saved':'fallback');
+    return `Estimates · ${state === 'live' ? 'live' : state === 'saved' ? 'saved' : 'fallback'} rates`;
+  }
+  const pairs=foreign.map(code=>app.fx.describePair(code,trip.homeCurrency)).filter(pair=>pair.source!=='unavailable');
+  if(!pairs.length)return 'No exchange rates for these expenses';
+  const labels={live:'live rates',saved:'saved rates',fallback:'fallback rates'};
+  const sources=new Set(pairs.map(pair=>pair.source));
+  const oldest=pairs.every(pair=>pair.quotedAt)?Math.min(...pairs.map(pair=>pair.quotedAt)):null;
+  const date=oldest?' · oldest quote '+new Date(oldest).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+  return 'Estimates · '+['live','saved','fallback'].filter(key=>sources.has(key)).map(key=>labels[key]).join(' and ')+date;
 }
 function spendingArc(start, end) {
   const point = fraction => { const angle = fraction * Math.PI * 2 - Math.PI / 2; return `${120 + 106 * Math.cos(angle)} ${120 + 106 * Math.sin(angle)}`; };
@@ -78,7 +87,7 @@ class CompanionSpendingView extends View {
     }
   }
   build() { const el = super.build(); el.classList.add('companion-view', 'spending-view'); return el; }
-  records() { const records = this.app.expensesFor(this.trip.id); return SpendingModel.filter(Array.isArray(records) ? records : [], {}); }
+  records() { return SpendingModel.chronological(this.app.expensesFor(this.trip.id)); }
   actions() {
     return `<button type="button" id="addExpBtn" class="spend-add" aria-label="Add expense">${cIcon('plus')}</button><button type="button" class="spend-icon-button" id="spendMenu" aria-label="Spending options">${cIcon('dots')}</button>`;
   }
@@ -121,7 +130,7 @@ class CompanionSpendingView extends View {
       ${originals.length ? `<div class="spend-original-totals"><span>Original amounts</span>${originals.map(([currency,amount]) => `<span>${esc(spendingMoney(amount,currency))}</span>`).join('')}</div>` : ''}</section>
       <p class="spend-conversion-warning" id="spendConversionWarning" ${summary.unavailable ? '' : 'hidden'}>${summary.unavailable ? `${summary.unavailable} expense${summary.unavailable === 1 ? ' has' : 's have'} no exchange rate and ${summary.unavailable === 1 ? 'is' : 'are'} excluded from totals.` : ''}</p>
       <section class="spend-categories" aria-labelledby="spendCategoriesTitle"><div class="spend-section-heading"><h2 id="spendCategoriesTitle">By category</h2>${summary.unavailable ? '<span>Known amounts</span>' : ''}</div>${categories ? `<ul class="spend-category-list">${categories}</ul>` : '<p class="spend-empty">Your spending categories will appear here.</p>'}</section>
-      <section class="spend-recent" aria-labelledby="spendRecentTitle"><div class="spend-section-heading"><h2 id="spendRecentTitle">Recent activity</h2><button type="button" id="spendSeeAll" class="spend-text-button">See all</button></div><div id="expList" class="spend-grouped-list">${expenses.slice(0,3).map(e => this.row(e,true)).join('') || '<p class="spend-empty">No expenses in this period.</p>'}</div></section><p class="spend-rate" id="spendRate" ${hasForeign ? '' : 'hidden'}>${esc(spendingRateLabel(this.app,t,expenses))}</p>`;
+      <section class="spend-recent" aria-labelledby="spendRecentTitle"><div class="spend-section-heading"><h2 id="spendRecentTitle">Recent activity</h2><button type="button" id="spendSeeAll" class="spend-text-button">See all</button></div><div id="expList" class="spend-grouped-list">${expenses.slice(0,3).map(e => this.row(e,true)).join('') || '<p class="spend-empty">No expenses in this period.</p>'}</div></section><p class="spend-rate" id="spendRate" ${hasForeign ? '' : 'hidden'}>${esc(spendingRateLabel(this.app,t,expenses))} · <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates by Exchange Rate API</a></p>`;
   }
   activityData(records) {
     const s=this.state, periods=SpendingModel.periods(this.trip,records), labels=new Map();
@@ -134,11 +143,14 @@ class CompanionSpendingView extends View {
     return {periods,categories,filtered,active:s.category!=='all'||!!s.search};
   }
   activityLedger(records, filtered) {
-    return SpendingModel.groupByDay(filtered).map(group=>`<section class="spend-group"><h2 class="spend-date">${esc(spendingDateLabel(group.date))}</h2><div class="spend-grouped-list">${group.records.map(e=>this.row(e)).join('')}</div></section>`).join('') || `<div class="spend-empty"><p>${records.length?'No matching expenses':'No expenses yet'}</p></div>`;
+    const limit=this._activityLimit||60;
+    const rows=SpendingModel.groupByDay(filtered.slice(0,limit)).map(group=>`<section class="spend-group"><h2 class="spend-date">${esc(spendingDateLabel(group.date))}</h2><div class="spend-grouped-list">${group.records.map(e=>this.row(e)).join('')}</div></section>`).join('') || `<div class="spend-empty"><p>${records.length?'No matching expenses':'No expenses yet'}</p></div>`;
+    return rows+(filtered.length>limit?'<button type="button" class="spend-text-button" id="spendMore">Show more expenses</button>':'');
   }
-  updateActivityList() {
+  updateActivityList({focusIndex}={}) {
     const records=this.records(), {filtered,active}=this.activityData(records);
     this.el.querySelector('#expList').innerHTML=this.activityLedger(records,filtered);
+    if(focusIndex!=null)this.el.querySelectorAll('#expList .spend-row')[focusIndex]?.focus({preventScroll:true});
     this.el.querySelector('#spendResultCount').textContent=`${filtered.length} expense${filtered.length===1?'':'s'}`;
     this.el.querySelector('#spendClear').hidden=!active;
   }
@@ -154,7 +166,7 @@ class CompanionSpendingView extends View {
       const category=inside&&active.dataset.category,keyboardFocus=inside&&active.matches(':focus-visible');
       const selection=inside&&typeof active.selectionStart==='number'?[active.selectionStart,active.selectionEnd]:null;
       const y=window.scrollY,oldRows=new Map([...this.el.querySelectorAll('[data-expense-id]')].map(node=>[node.dataset.expenseId,node]));
-      const before=new Map([...oldRows].map(([key,node])=>[key,node.getBoundingClientRect()]));
+      const before=options.motion==='move'?new Map([...oldRows].map(([key,node])=>[key,node.getBoundingClientRect()])):null;
       this._rowMotion?.forEach(animation=>animation.cancel());this._rowMotion=[];
       const staged=document.createElement('div');staged.innerHTML=this.render();
       staged.querySelectorAll('[data-expense-id]').forEach(node=>{const old=oldRows.get(node.dataset.expenseId);if(!old)return;old.innerHTML=node.innerHTML;old.setAttribute('aria-label',node.getAttribute('aria-label'));node.replaceWith(old);});
@@ -172,6 +184,7 @@ class CompanionSpendingView extends View {
     AppMotion.cancelFade(this.el);render();return Promise.resolve(true);
   }
   showActivity(category='all') {
+    this._activityLimit=60;
     const s=this.state;s.overviewScroll=window.scrollY;s.overviewCategory=category==='all'?null:category;
     s.panel='activity';s.activityPeriod=s.period;s.category=category;s.search='';s.filters=category!=='all';
     this.rerender(true,{motion:'slide',direction:1,afterCommit:()=>this.el.querySelector('#spendBack')?.focus({preventScroll:true})});
@@ -185,7 +198,7 @@ class CompanionSpendingView extends View {
     button.setAttribute('aria-expanded',String(s.filters));button.classList.toggle('selected',s.filters);
     const fields=this.el.querySelector('#spendFilterFields');if(!s.filters&&fields.contains(document.activeElement))button.focus({preventScroll:true});AppMotion.reveal(fields,s.filters);
   }
-  unmount(){AppMotion.cancelFade(this.el);this._rowMotion?.forEach(animation=>animation.cancel());}
+  unmount(){AppMotion.cancelFade(this.el);this._rowMotion?.forEach(animation=>animation.cancel());if(this._searchFrame)cancelAnimationFrame(this._searchFrame);}
   mount() {
     if (!this.trip) return;
     const refresh = () => this.rerender(false,{motion:'move'});
@@ -197,24 +210,35 @@ class CompanionSpendingView extends View {
       if (button.id === 'addExpBtn') { const period=SpendingModel.periods(this.trip).find(period=>period.value===s.period);this.app.openExpenseSheet(this.trip,refresh,null,{date:period?.date}); }
       else if (button.id === 'spendSeeAll') this.showActivity();
       else if (button.id === 'spendBack') this.showOverview();
+      else if (button.id === 'spendMore') { const prior=this._activityLimit||60;this._activityLimit=prior+60;this.updateActivityList({focusIndex:prior}); }
       else if (button.id === 'spendFilters') this.toggleFilters();
-      else if (button.id === 'spendClear') { s.search=''; s.category='all'; s.activityPeriod=s.period; this.rerender(false,{motion:'fade'}); }
+      else if (button.id === 'spendClear') { this._activityLimit=60;s.search=''; s.category='all'; s.activityPeriod=s.period; this.rerender(false,{motion:'fade'}); }
       else if (button.id === 'spendPrevious' || button.id === 'spendNext') { const period=SpendingModel.adjacentPeriod(this.trip,s.period,button.id==='spendPrevious'?-1:1); if(period){s.period=period;s.activityPeriod=period;this.rerender(false,{motion:'fade'});} }
       else if (button.id === 'spendMenu') { const ui=this.app.sheet(`<div class="spend-options-header"><h2>Spending options</h2><button type="button" id="spendMenuClose" class="spend-icon-button" aria-label="Close spending options">${cIcon('close')}</button></div><div class="menu-list"><button type="button" id="spendConverter"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/></svg> Currency converter</button><button type="button" id="spendPDF">${cIcon('document')} Export spending report</button></div>`);ui.$('#spendConverter').onclick=()=>{ui.close();this.app.openCurrencyConverter(this.trip,this.trip.homeCurrency);};ui.$('#spendPDF').onclick=()=>{ui.close();this.app.exportSpendPDF(this.trip);};ui.$('#spendMenuClose').onclick=ui.close; }
     });
-    this.el.addEventListener('input', event => { if(event.target.id==='spendSearch'){this.state.search=event.target.value;this.updateActivityList();} });
+    this.el.addEventListener('input', event => {
+      if(event.target.id!=='spendSearch')return;
+      this.state.search=event.target.value;this._activityLimit=60;
+      if(!this._searchFrame)this._searchFrame=requestAnimationFrame(()=>{
+        this._searchFrame=0;
+        if(this.el.isConnected&&this.state.panel==='activity')this.updateActivityList();
+      });
+    });
     this.el.addEventListener('change', event => {
       const id=event.target.id, value=event.target.value, s=this.state;
       if(id==='spendPeriod'){s.period=value;s.activityPeriod=value;this.rerender(false,{motion:'fade'});}
-      else if(id==='spendCategoryFilter'){s.category=value;this.rerender(false,{motion:'fade'});}
-      else if(id==='spendDateFilter'){s.period=value;s.activityPeriod=value;this.rerender(false,{motion:'fade'});}
+      else if(id==='spendCategoryFilter'){this._activityLimit=60;s.category=value;this.rerender(false,{motion:'fade'});}
+      else if(id==='spendDateFilter'){this._activityLimit=60;s.period=value;s.activityPeriod=value;this.rerender(false,{motion:'fade'});}
       else if(id==='spendHomeCurrency'){
-        const previousData=this.app.store.trips[this.trip.id];
-        try{this.app.store.update(this.trip.id,{...previousData,homeCurrency:value});this.trip=this.app.store.get(this.trip.id);this.rerender(false,{motion:'fade'});}
-        catch(error){this.app.store.trips[this.trip.id]=previousData;event.target.value=this.trip.homeCurrency;toast(error.message||'Could not save currency');}
+        const save=()=>{
+          const previousData=this.app.store.trips[this.trip.id];
+          try{this.app.store.update(this.trip.id,{...previousData,homeCurrency:value});this.trip=this.app.store.get(this.trip.id);this.rerender(false,{motion:'fade'});}
+          catch(error){event.target.value=this.trip.homeCurrency;toast(error.message||'Could not save currency');}
+        };
+        return typeof AppData==='undefined'?save():AppData.write(save);
       }
     });
-    this.app.fx.refresh().then(ok=>{if(ok&&this.app.router.current===this)this.updateAmounts();}).catch(()=>{});
+    this.app.fx.refresh().then(()=>{if(this.app.router.current===this)this.updateAmounts();}).catch(()=>{});
   }
   updateAmounts(){if(AppMotion.isFading(this.el)){clearTimeout(this._rateTimer);this._rateTimer=setTimeout(()=>{if(this.app.router.current===this)this.updateAmounts();},AppMotion.duration);return;}if(this.state.panel==='activity')this.updateActivityList();else this.rerender();}
 }

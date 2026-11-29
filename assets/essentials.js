@@ -18,13 +18,14 @@ const EssentialsModel=Object.freeze({
   }));
  },
  preparation(trip){
-  return (Array.isArray(trip?.prep)?trip.prep:[]).filter(section=>section&&typeof section==='object').map(section=>({
+  const sections=(Array.isArray(trip?.prep)?trip.prep:[]).filter(section=>section&&typeof section==='object').map(section=>({
    title:this.text(section.title)||'Checklist',
    items:(Array.isArray(section.items)?section.items:[]).filter(item=>item&&typeof item==='object'&&this.text(item.text)).map(item=>({
     id:typeof item.id==='string'||typeof item.id==='number'?String(item.id):null,
     text:this.text(item.text),hint:this.text(item.hint)
    }))
   })).filter(section=>section.items.length);
+  return typeof AppData!=='undefined'?AppData.prepIds(sections):sections;
  }
 });
 class CompanionEssentialsView extends View {

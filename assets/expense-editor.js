@@ -28,7 +28,7 @@ App.prototype.openExpenseSheet = function(trip, onDone, existing, options = {}) 
   const estimate = () => {
     const amount = Number(amountEl.value.trim().replace(',', '.'));
     const value = spendingConversion(this, amount, currencyEl.value, trip.homeCurrency);
-    const state = this.fx.status || (this.fx.live ? 'live' : this.fx.fetchedAt ? 'saved' : 'fallback');
+    const state = this.fx.describePair?.(currencyEl.value,trip.homeCurrency)?.source || this.fx.status || (this.fx.live ? 'live' : this.fx.fetchedAt ? 'saved' : 'fallback');
     const rateLabel = state === 'live' ? 'live rate' : state === 'saved' ? 'saved rate' : 'estimated rate';
     ui.$('#exEstimate').textContent = amount > 0 && currencyEl.value !== trip.homeCurrency ? (value !== null ? `About ${spendingMoney(value, trip.homeCurrency)} · ${rateLabel}` : 'Conversion unavailable; original amount will be kept.') : '';
   };
@@ -42,8 +42,9 @@ App.prototype.openExpenseSheet = function(trip, onDone, existing, options = {}) 
     else if (ui.sheet.dataset.dirty !== 'true' || confirm('Discard this unsaved expense?')) ui.close();
   });
   const fail = message => { errorEl.hidden = false; errorEl.textContent = message; };
+  const write=(work)=>typeof AppData==='undefined'?work():AppData.write(()=>ui.isCurrent?.()===false?undefined:work());
   ui.$('#expenseForm').addEventListener('submit', event => {
-    event.preventDefault();
+    event.preventDefault();return write(()=>{
     const raw = amountEl.value.trim();
     const amount = Number(raw.replace(',', '.'));
     if (!/^\d+(?:[.,]\d+)?$/.test(raw) || !Number.isFinite(amount) || amount <= 0) {
@@ -55,25 +56,29 @@ App.prototype.openExpenseSheet = function(trip, onDone, existing, options = {}) 
       fail('Choose a valid date.'); ui.$('#exDate').focus(); return;
     }
     const patch = { amt:amount, cur:currencyEl.value, note:ui.$('#exNote').value.trim(), date:nextDate, cat:ui.$('#exCat').value };
+    if(typeof AppData!=='undefined'&&!AppData.tripSnapshot().trips[trip.id]){fail('This trip was deleted in another window.');return;}
     const stored = this.expensesFor(trip.id);
     const records = Array.isArray(stored) ? stored.slice() : [];
     if (editing) {
       const index = records.findIndex(item => item.id === existing.id);
-      if (index < 0) { fail('This expense is no longer available. Close and try again.'); return; }
+      if (index < 0 || JSON.stringify(records[index])!==JSON.stringify(existing)) { fail('This expense changed. Close and reopen it before editing.'); return; }
       records[index] = { ...records[index], ...patch };
     } else records.unshift({ id:uid(), ...patch, ts:Date.now() });
     try {
       this.saveExpenses(trip.id, records);
       toast(editing ? 'Expense updated' : 'Expense added'); if (onDone) onDone(); ui.close();
     } catch (error) { fail(error.message || 'Could not save expense. Your changes are still here.'); }
+    });
   });
   const remove = ui.$('#exDel');
   if (remove) remove.addEventListener('click', () => {
     if (!confirm('Delete this expense?')) return;
-    try {
-      this.saveExpenses(trip.id, this.expensesFor(trip.id).filter(item => item.id !== existing.id));
+    return write(()=>{try {
+      const records=this.expensesFor(trip.id);
+      if(!records.some(item=>item.id===existing.id&&JSON.stringify(item)===JSON.stringify(existing))){fail('This expense changed. Close and reopen it before deleting.');return;}
+      this.saveExpenses(trip.id, records.filter(item => item.id !== existing.id));
       toast('Expense removed'); if (onDone) onDone(); ui.close();
-    } catch (error) { fail(error.message || 'Could not delete expense.'); }
+    } catch (error) { fail(error.message || 'Could not delete expense.'); }});
   });
   // Keep native keyboards closed until the user chooses a text field.
   if (ui.focus) ui.focus('#exCancel');

@@ -1,0 +1,3 @@
+# The service worker fingerprints exact deployable file bytes.
+* text=auto eol=lf
+*.png -text

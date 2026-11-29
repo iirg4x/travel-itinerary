@@ -1,0 +1,13 @@
+{
+  "name": "travel-itinerary",
+  "private": true,
+  "scripts": {
+    "test": "node scripts/check.cjs",
+    "test:browser": "node tests/browser-smoke.cjs",
+    "release:manifest": "node scripts/release.cjs --write",
+    "release:check": "node scripts/release.cjs --check"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

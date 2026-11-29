@@ -1,40 +1,64 @@
-name: Deploy to GitHub Pages
+name: Verify and deploy to GitHub Pages
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
 
-# Grant the workflow permission to publish to Pages and write the artifact
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# Only one Pages deploy at a time
 concurrency:
-  group: pages
+  group: travel-itinerary-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'pages' }}
   cancel-in-progress: true
 
 jobs:
+  verify:
+    name: Release checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify release integrity, validate syntax and run model tests
+        run: npm test
+      - name: Build the allowlisted Pages artifact
+        run: node scripts/release.cjs --build dist
+      - name: Install Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
+      - name: Run browser smoke tests against the deployment artifact
+        run: npm run test:browser
+        env:
+          SMOKE_ARTIFACTS: smoke-artifacts
+      - name: Upload screenshots after a browser smoke failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-smoke-failure
+          path: smoke-artifacts
+          if-no-files-found: ignore
+      - name: Upload the exact verified deployment artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
   deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: verify
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          # The whole repo root — everything is static, no build needed
-          path: '.'
-
-      - name: Deploy
+      - name: Deploy the verified artifact
         id: deployment
         uses: actions/deploy-pages@v4
