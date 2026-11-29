@@ -161,29 +161,26 @@ async function run(engine, base) {
       return Math.abs((a.left+a.width/2)-(b.left+b.width/2))<=1.2;
     });
     await selectedDayIsCentered();
-    // Sample the outgoing and incoming curtain masks while the timeline stays opaque.
-    const sampleDay=day=>page.evaluate(async day=>{
+    // A single descending edge separates the two opaque days.
+    const sampleDay=day=>page.evaluate(day=>{
       const outlet=document.querySelector('#outlet');
       const choice=outlet.querySelector('[data-day="'+day+'"]');
       choice.focus();
       const before=outlet.querySelector('.trip-header').getBoundingClientRect();
       const oldTimeline=outlet.querySelector('.companion-timeline');
+      const oldDay=outlet.querySelector('.day-choice.selected').dataset.day;
       choice.click();
-      const out=oldTimeline.getAnimations()[0];
-      const sample=animation=>{
-        if(!animation)return null;
-        const frames=animation.effect.getKeyframes();
+      const layer=[...document.querySelectorAll('[data-day-wipe]')].find(node=>node.parentElement===document.body);
+      const animation=layer?.getAnimations()[0],live=outlet.querySelector('.companion-timeline');
+      let wipe=null;
+      if(animation){
+        const frames=animation.effect.getKeyframes(),top=clip=>parseFloat(clip.slice(6));
         animation.pause();animation.currentTime=animation.effect.getTiming().duration/2;
-        const style=getComputedStyle(animation.effect.target);
-        const bottom=clip=>parseFloat(clip.split(' ')[2]);
-        const from=bottom(frames[0].clipPath),to=bottom(frames.at(-1).clipPath),mid=bottom(style.clipPath);
-        animation.play();
-        return {from,to,mid,opacity:Number(style.opacity),
+        wipe={from:top(frames[0].clipPath),to:top(frames.at(-1).clipPath),mid:top(getComputedStyle(layer).clipPath),
+          opacity:Number(getComputedStyle(layer).opacity),oldVisible:!!layer.querySelector('[data-day="'+oldDay+'"].selected'),newMounted:live!==oldTimeline,
           clipOnly:frames.every(frame=>!('opacity' in frame)&&!('scale' in frame)&&!('transform' in frame))};
-      };
-      const exit=sample(out);
-      if(out){out.finish();await out.finished.catch(()=>{});await Promise.resolve();await Promise.resolve();}
-      const entrance=sample(outlet.querySelector('.companion-timeline').getAnimations()[0]);
+        animation.play();
+      }
       const date=outlet.querySelector('.day-choice.selected').getAnimations()[0];
       let colorFades=false;
       if(date){
@@ -194,28 +191,25 @@ async function run(engine, base) {
         date.play();
       }
       const after=outlet.querySelector('.trip-header').getBoundingClientRect();
-      return {exit,entrance,colorFades,headerMoved:before.x!==after.x||before.y!==after.y,
-        slides:outlet.getAnimations().length+document.querySelectorAll('.tab-motion-stage,.motion-snapshot').length,
+      return {wipe,colorFades,headerMoved:before.x!==after.x||before.y!==after.y,
+        slides:outlet.getAnimations().length+document.querySelectorAll('.tab-motion-stage').length,
         focused:document.activeElement?.dataset.day===String(day)};
     },day);
     await page.emulateMedia({reducedMotion:'no-preference'});
     const curtains=await sampleDay(0);
     await page.waitForURL('**/#/trip/bellora/day/1');
-    for(const phase of [curtains.exit,curtains.entrance]){
-      assert.ok(phase?.clipOnly&&phase.mid>Math.min(phase.from,phase.to)&&phase.mid<Math.max(phase.from,phase.to));
-      assert.equal(phase.opacity,1);
-    }
-    assert.ok(curtains.exit.from<curtains.exit.to,'outgoing curtain retracts toward the top');
-    assert.ok(curtains.entrance.from>curtains.entrance.to,'incoming curtain reveals downward');
+    const wipe=curtains.wipe;
+    assert.ok(wipe?.clipOnly&&wipe.from<wipe.mid&&wipe.mid<wipe.to,'one edge travels downward');
+    assert.ok(wipe.oldVisible&&wipe.newMounted,'both days are painted at the midpoint');
+    assert.equal(wipe.opacity,1);
     assert.equal(curtains.colorFades,true);
     assert.equal(curtains.headerMoved,false);
     assert.equal(curtains.slides,0);
     assert.equal(curtains.focused,true);
-    await selectedDayIsCentered();
-    assert.ok((await sampleDay(1)).entrance,'a second choice can interrupt the curtain');
+    assert.ok((await sampleDay(1)).wipe,'a second choice can interrupt the wipe');
     await page.waitForURL('**/#/trip/bellora/day/2');
-    await page.waitForFunction(()=>!document.querySelector('.companion-timeline').getAnimations({subtree:true}).length);
-    assert.equal((await sampleDay(1)).entrance,null,'tapping the selected day does not replay the curtain');
+    await page.waitForFunction(()=>!document.querySelector('[data-day-wipe]'));
+    assert.equal((await sampleDay(1)).wipe,null,'tapping the selected day does not replay the wipe');
     const tabSlide = await page.evaluate(() => {
       document.querySelector('#tabbar [data-tab="convert"]').click();
       return document.querySelectorAll('.tab-motion-stage').length;
@@ -228,8 +222,7 @@ async function run(engine, base) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const reducedDay = await sampleDay(2);
     await page.waitForURL('**/#/trip/bellora/day/3');
-    assert.equal(reducedDay.exit,null);
-    assert.equal(reducedDay.entrance,null);
+    assert.equal(reducedDay.wipe,null);
     assert.equal(reducedDay.colorFades,false);
 
     await selectedDayIsCentered();
@@ -688,7 +681,7 @@ async function run(engine, base) {
       await page.locator('.online-map-canvas[data-coverage="atlas"] .atlas-land').first().waitFor();
     }
     assert.deepEqual(errors, [], engine + ' unexpected page errors');
-    console.log(engine + ': landing, saved day, reversible day curtain, grouped map controls, four tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
+    console.log(engine + ': landing, saved day, downward day curtain, grouped map controls, four tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
   } catch (error) {
     await screenshotError(page, engine);
     throw error;
