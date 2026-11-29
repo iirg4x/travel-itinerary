@@ -113,6 +113,8 @@ class Router {
   _render(view, dir, opts){
     const prevY=typeof OverlayScroll!=='undefined'?OverlayScroll.position().y:window.scrollY,path=location.hash.slice(1);
     const tabDirection=direction(this.current,view);
+    const dayCurtain=opts?.dayPicker&&!opts?.instant&&this.current?.trip?.id===view.trip?.id
+      &&this.current.idx!==view.idx&&view.revealDay;
     const focusDay=opts?.resetScroll&&document.activeElement?.dataset?.day;
     const key=view.companion&&view.tab==='trip'&&view.trip
       ? 'trip:'+view.trip.id+':day:'+view.idx:path;
@@ -134,6 +136,12 @@ class Router {
     const change=()=>{
       if(revision!==this._navigationRevision)return;
       if(this._renderPath===path&&AppMotion.isFading(outlet)&&!opts?.instant)return AppMotion.whenFadeEnds(outlet);
+      if(dayCurtain){
+        TabMotion.finish();
+        AppMotion.cancelFade(outlet);
+        commit();
+        return view.revealDay();
+      }
       if(opts?.tabGesture&&typeof TabMotion!=='undefined')return TabMotion.commit(opts.tabGesture,outlet,commit);
       if(this.current&&!opts?.instant&&(tabDirection||opts?.tabReselect)&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,tabDirection||-1);
       if(this.current&&this._renderPath!==path&&!opts?.instant&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,windowDirection(this.current,view));
