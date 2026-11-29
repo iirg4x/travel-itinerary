@@ -34,6 +34,11 @@
  background:linear-gradient(to bottom,transparent 0%,var(--rail-color) 31%,var(--rail-color) 64%,transparent 100%);
  pointer-events:none;
 }
+/* The final dot is a terminus. Do not draw the decorative fade below it. */
+.trip-view .itinerary-area:last-child:before {
+ top:var(--rail-start);height:var(--rail-length);
+ background:linear-gradient(to bottom,var(--rail-color),var(--rail-color) 88%,transparent);
+}
 .trip-view .itinerary-area-title {display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 7px;margin:0 0 8px;font-size:1.125rem;font-weight:725;line-height:1.24;letter-spacing:-.016em;overflow-wrap:anywhere;}
 .trip-view .itinerary-area:not(:has(.next-stop)) .itinerary-area-title {margin-bottom:3px;}
 .itinerary-inline-locality {display:inline-flex;align-items:baseline;gap:6px;color:var(--text-muted);font-size:.875rem;font-weight:450;letter-spacing:0;}

@@ -1,4 +1,5 @@
 import { ItineraryModel } from './itinerary-model.js';
+import { resolveMapLocations } from './map-locations.js';
 import { connectBasemap } from './map-basemap.js';
 import { AppMotion } from './motion.js';
 import { View } from './router.js';
@@ -33,8 +34,12 @@ class MapView extends View {
   _records(){
     const day=this.trip?.days[this.focus];
     const places=ItineraryModel.projectDay(day,this.trip);
-    return (day?.timeline||[]).map((stop,index)=>({stop,dayIndex:this.focus,index,key:this.focus+':'+index,number:index+1,
-      point:ItineraryModel.coordinates(stop),...places[index]}));
+    const locations=resolveMapLocations(day,this.trip);
+    this.center=locations.center;
+    return (day?.timeline||[]).map((stop,index)=>{
+      const {point,source:pinSource,placeName}=locations.pins[index];
+      return {stop,dayIndex:this.focus,index,key:this.focus+':'+index,number:index+1,...places[index],point,pinSource,placeName};
+    });
   }
   // Use the shortest continuous longitude interval for both tile and offline
   // views; wrapped coordinates are display-only, never persisted or navigated.
@@ -82,7 +87,8 @@ class MapView extends View {
   static directions(record){
     const s=record.stop,explicit=companionURL(s.directionsUrl)||companionURL(s.mapUrl);
     if(explicit)return explicit;
-    const destination=record.point?.join(',')||(typeof s.placeQuery==='string'?s.placeQuery.trim():'');
+    const query=typeof s.placeQuery==='string'?s.placeQuery.trim():'';
+    const destination=record.pinSource==='recognized'?(query||record.placeName+' Switzerland'):(record.point?.join(',')||query);
     const link='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(destination);
     return destination&&link.length<=2048?link:'';
   }
@@ -105,15 +111,14 @@ class MapView extends View {
     const t=this.trip;if(!t)return this.app.notFound();
     this.records=this._records();this.groups=MapView.groups(this.records);
     this.legs=MapView.legs(this.records,this.groups);
-    this.center=ItineraryModel.coordinates(t.days[this.focus]);
     const savedRoute=companionURL(t.days[this.focus]?.routeMapUrl);
     const label=t.days.length?'Day '+(this.focus+1)+' of '+t.days.length:'';
     return '<div class="map-view"><div class="map-trip-heading">'+tripHeading(t)+(label?tripDaySelector(t,this.focus)+'<div class="day-caption">'+(savedRoute?'<button type="button" id="mapDayInfo" class="day-counter" aria-label="Day information: '+label+'" aria-haspopup="dialog">'+label+'</button>':'<span class="day-counter">'+label+'</span>')+'</div>':'')+'</div>'+
       '<div class="map-stage"><div class="map-plot">'+
       ((this.groups.length||this.center)?'<div id="mapEl" class="map-canvas" role="region" aria-label="Map of itinerary stops">'+this._schematicHTML()+'</div>':
-      '<div class="map-no-locations">'+svg('map')+'<p>No saved stop locations for this day</p></div>')+
+      '<div class="map-no-locations">'+svg('map')+'<p>No saved stop locations for this day</p>'+(this.records.length?'<button type="button" class="map-add-pin" id="mapAddPin">Add a pin</button>':'')+'</div>')+
       '<button type="button" class="map-map-button map-recenter" id="mapRecenter" aria-label="Recenter day route" hidden>'+recenterIcon+'</button></div>'+
-      '<div class="map-feedback"><span id="mapStatus" role="status">'+(this.legs.length?'Stop order · not roads':'')+'</span><button type="button" id="mapRetry" hidden>Retry map</button><span class="map-credits"><a id="mapAtlasCredits" href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener" hidden>Natural Earth</a><a id="mapCredits" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a></span></div>'+
+      '<div class="map-feedback"><span id="mapStatus" role="status">'+(this.legs.length?'Stop order · not roads':'')+'</span><button type="button" id="mapRetry" hidden>Retry map</button><span class="map-credits">'+(this.records.some(record=>record.pinSource==='recognized')?'<a href="https://www.swisstopo.admin.ch/en/landscape-model-swissnames3d" target="_blank" rel="noopener">© swisstopo</a>':'')+'<a id="mapAtlasCredits" href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener" hidden>Natural Earth</a><a id="mapCredits" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a></span></div>'+
       '<div class="map-card-area">'+this._card()+'</div></div></div>';
   }
   mount(){
@@ -133,6 +138,11 @@ class MapView extends View {
       this.el.querySelector('#mapPrev').onclick=()=>this._select(this.selected-1,true);
       this.el.querySelector('#mapNext').onclick=()=>this._select(this.selected+1,true);
     }
+    const addPin=this.el.querySelector('#mapAddPin');
+    if(addPin)addPin.onclick=()=>{
+      const r=this.records[this.selected];
+      this.app.openStopForm(this.trip,r.dayIndex,r.index,()=>this.app.router.resolve({instant:true,keepScroll:true}),{showPlace:true});
+    };
     this.el.querySelector('#mapRetry').onclick=()=>this._loadMap();
     this.el.querySelector('#mapRecenter').onclick=()=>this._fit(true);
     this._onOnline=()=>this._loadMap();this._onOffline=()=>this._basemap?.setOnline(false);
@@ -255,7 +265,7 @@ class MapView extends View {
     const place=context||ItineraryModel.locationLabel(record.stop,record);
     details.querySelector('strong').textContent=label;
     details.querySelector('.map-card-time').textContent=record.stop.time||'';
-    details.querySelector('.map-card-place').textContent=[place,record.point?'':'No saved pin'].filter(Boolean).join(' · ');
+    details.querySelector('.map-card-place').textContent=[place,record.point?(record.pinSource==='recognized'?'Recognized place':''):'No saved pin'].filter(Boolean).join(' · ');
     const target=this.el.querySelector('#mapDirections'),url=MapView.directions(record);
     if(url){
       target.href=url;target.setAttribute('aria-label','Directions to '+label);

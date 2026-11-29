@@ -15,6 +15,13 @@ Object.assign(mapStops[1], { lat:mapStops[0].lat, lon:mapStops[0].lon });
 delete mapStops[3].lat;
 delete mapStops[3].lon;
 delete mapStops[3].placeQuery;
+// Public test places, without GPS fields, reproduce a legacy phone copy.
+trips['release-map-names']={
+  id:'release-map-names',name:'Switzerland demo',startDate:'2027-06-01',endDate:'2027-06-02',
+  days:[{title:'Named places',timeline:[{label:'Geneva Airport · arrivals',placeQuery:'Geneva Airport'},
+    {label:'Chillon Castle',placeQuery:'Chillon Castle'}]},
+  {title:'No recognized places',timeline:[{label:'Undisclosed appointment'}]}]
+};
 storage.trips_v1 = JSON.stringify(trips);
 const testTile = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+r2lYAAAAASUVORK5CYII=', 'base64');
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
@@ -65,6 +72,12 @@ async function run(engine, base) {
     await page.getByRole('link', { name: 'Trip', exact: true }).waitFor();
     await page.locator('.trip-view h1').getByText('Bellora', { exact: false }).waitFor();
     await page.getByRole('link', { name: 'Show day on map' }).waitFor();
+    assert.ok(await page.locator('.itinerary-area').last().evaluate(area=>{
+      const end=[...area.querySelectorAll('.rail-dot')].at(-1).getBoundingClientRect();
+      const paint=getComputedStyle(area,'::before');
+      const bottom=area.getBoundingClientRect().top + parseFloat(paint.top) + parseFloat(paint.height);
+      return Math.abs(bottom-(end.top+end.height/2)) <= 1;
+    }), 'terminal timeline rail reaches no further than the last dot');
     await page.getByRole('button', { name: 'Edit itinerary' }).waitFor();
     await page.getByRole('button', { name: /^Day information:/ }).tap();
     await page.getByRole('button', { name: 'Share this day' }).waitFor();
@@ -138,6 +151,23 @@ async function run(engine, base) {
       await page.waitForURL('**/#/trip/bellora/' + route);
       await page.waitForFunction(tab => document.querySelector('#tabbar [aria-current="page"]')?.dataset.tab === tab, key);
     }
+    // An older itinerary with only names opens a real map. Unknown stops
+    // remain unpinned until the person explicitly supplies a coordinate.
+    await page.evaluate(() => __app.router.go('/trip/release-map-names/map/1',{instant:true}));
+    await page.locator('#outlet .online-map-canvas[data-coverage="atlas"]').waitFor();
+    assert.equal(await page.locator('#outlet .itinerary-map-marker').count(),2);
+    assert.match(await page.locator('#mapDirections').getAttribute('href'),/destination=Geneva%20Airport$/);
+    assert.equal(await page.evaluate(()=>Object.hasOwn(JSON.parse(localStorage.trips_v1)['release-map-names'].days[0].timeline[0],'lat')),false);
+    await page.locator('#outlet [data-day="1"]').tap();
+    await page.getByRole('button',{name:'Add a pin'}).tap();
+    const pinEditor=page.getByRole('dialog',{name:'Edit stop'});
+    await pinEditor.getByLabel('Map coordinates').fill('46.2, 6.1');
+    await pinEditor.getByRole('button',{name:'Save',exact:true}).tap();
+    await page.locator('#outlet .online-map-canvas[data-coverage="atlas"]').waitFor();
+    await pinEditor.waitFor({state:'hidden'});
+    assert.equal(await page.locator('#outlet .itinerary-map-marker').count(),1);
+    assert.match(await page.locator('#mapDirections').getAttribute('href'),/destination=46.2%2C6.1$/);
+    await page.evaluate(() => __app.router.go('/trip/bellora/day/3',{instant:true}));
     // Offline and online map use the same stop order and grouped controls.
     await page.locator('#tabbar [data-tab="map"]').tap();
     await page.getByText('Day 3 of 7', {exact:true}).waitFor();

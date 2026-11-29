@@ -102,3 +102,5 @@ html[data-theme="dark"] .map-route {--atlas-water:#122b35;--atlas-land:#1b2825;-
 .atlas-label span {display:block;width:max-content;transform:translate(-50%,-60%);text-shadow:0 1px 4px var(--atlas-land),0 -1px 4px var(--atlas-land);}
 .map-credits {display:flex;align-items:center;gap:8px;margin-inline-start:auto;}
 .map-credits a {color:inherit;white-space:nowrap;text-decoration:underline;}
+
+.map-add-pin {min-height:44px;padding:6px 12px;color:var(--accent);border-radius:10px;background:var(--accent-soft);}
