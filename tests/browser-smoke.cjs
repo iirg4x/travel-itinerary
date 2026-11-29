@@ -161,41 +161,31 @@ async function run(engine, base) {
       return Math.abs((a.left+a.width/2)-(b.left+b.width/2))<=1.2;
     });
     await selectedDayIsCentered();
-    // A single downward pass uses soft, spaced edges without shifting the stops.
+    // The prior day disappears immediately. Only the new day fades in.
     const sampleDay=day=>page.evaluate(day=>{
       const outlet=document.querySelector('#outlet');
       const choice=outlet.querySelector('[data-day="'+day+'"]');
       choice.focus();
       const before=outlet.querySelector('.trip-header').getBoundingClientRect();
       const oldTimeline=outlet.querySelector('.companion-timeline');
-      const oldDay=outlet.querySelector('.day-choice.selected').dataset.day;
       choice.click();
       const layer=document.querySelector('body > [data-day-wipe]'),live=outlet.querySelector('.companion-timeline');
       let wipe=null;
       if(layer){
-        const [retained,strip]=layer.children;
-        const paint=retained.querySelector(':scope > [data-day-wipe-paint]');
-        const animations=[retained,strip,paint,live].map(node=>node.getAnimations()[0]);
+        const cover=layer.firstElementChild;
+        const animations=[cover,live].map(node=>node.getAnimations()[0]);
         const duration=animations[0].effect.getTiming().duration;
-        const top=clip=>parseFloat(clip.slice(6));
         animations.forEach(animation=>animation.pause());
         const frameAt=fraction=>{
           animations.forEach(animation=>animation.currentTime=duration*fraction);
-          return {trail:strip.getBoundingClientRect().top,lead:top(getComputedStyle(retained).clipPath),
-            anchor:retained.querySelector('.companion-timeline').getBoundingClientRect().top,
-            incoming:Number(getComputedStyle(live).opacity),outgoing:Number(getComputedStyle(paint).opacity)};
+          return {edge:cover.getBoundingClientRect().top,opacity:Number(getComputedStyle(live).opacity),
+            anchor:live.getBoundingClientRect().top};
         };
-        const start=frameAt(0),early=frameAt(.25),middle=frameAt(.5),late=frameAt(.75),end=frameAt(1);
-        const gradient=getComputedStyle(strip).backgroundImage;
-        const stops=[...gradient.matchAll(/ ([\d.]+)px/g)].map(match=>Number(match[1]));
-        wipe={duration,start,early,middle,late,end,height:innerHeight,gradient,feather:stops[0],gap:stops[1]-stops[0],
-          seamCovered:Math.abs(middle.lead-middle.trail-stops[1])<=1,
-          startsIntact:start.trail+strip.offsetHeight<=top(getComputedStyle(layer).clipPath)+1,
-          anchored:Math.abs(start.anchor-middle.anchor)<.05&&Math.abs(start.anchor-late.anchor)<.05,
-          oldVisible:!!retained.querySelector('[data-day="'+oldDay+'"].selected'),newMounted:live!==oldTimeline,
-          shield:getComputedStyle(retained).backgroundColor,
-          outgoingFeather:strip.offsetHeight-stops[1]};
-        animations.forEach(animation=>{animation.currentTime=0;});
+        const start=frameAt(0),mid=frameAt(.5),end=frameAt(1);
+        wipe={duration,start,mid,end,height:innerHeight,oldRemoved:!oldTimeline.isConnected,
+          copies:document.querySelectorAll('.companion-timeline').length,
+          covers:document.querySelectorAll('[data-day-wipe]').length,softEdge:getComputedStyle(cover).backgroundImage};
+        animations.forEach(animation=>{animation.currentTime=0;animation.play();});
       }
       const date=outlet.querySelector('.day-choice.selected').getAnimations()[0];
       let colorFades=false;
@@ -215,27 +205,21 @@ async function run(engine, base) {
     const curtains=await sampleDay(0);
     await page.waitForURL('**/#/trip/bellora/day/1');
     const wipe=curtains.wipe;
-    assert.ok(wipe&&wipe.duration>=500&&wipe.gap>=112,'the curtain uses a wider gap without speeding up');
-    assert.equal(wipe.start.outgoing,1);
-    assert.equal(wipe.end.incoming,1);
-    assert.ok(wipe.start.incoming<wipe.early.incoming&&wipe.early.incoming<wipe.middle.incoming&&wipe.middle.incoming<wipe.late.incoming,'the new timeline gradually fades in');
-    assert.ok(wipe.start.outgoing>wipe.early.outgoing&&wipe.early.outgoing>wipe.middle.outgoing,'the old timeline gradually fades out');
-    assert.equal(wipe.late.outgoing,0,'the old day is transparent before its layer is removed');
-    assert.ok(wipe.outgoingFeather>=80,'the departing rows have a longer feather');
-    assert.match(wipe.shield,/^rgb\(/,'the old backdrop stays opaque so new stops do not ghost through');
-    assert.match(wipe.gradient,/linear-gradient/,'the curtain feathers rather than slicing through stops');
-    assert.ok(wipe.feather>=28&&wipe.seamCovered&&wipe.startsIntact&&wipe.anchored,'the soft edges cover the seam and keep the stops fixed');
-    assert.ok(wipe.start.trail<wipe.early.trail&&wipe.early.trail<wipe.middle.trail&&wipe.middle.trail<wipe.late.trail,'the incoming edge only moves downward');
-    assert.ok(wipe.start.lead<wipe.early.lead&&wipe.early.lead<wipe.middle.lead&&wipe.middle.lead<wipe.late.lead,'the outgoing edge only moves downward');
-    assert.ok(wipe.end.trail>=wipe.height-.2,'the curtain runs off the bottom');
-    assert.ok(wipe.oldVisible&&wipe.newMounted,'both days are painted at the midpoint');
+    assert.ok(wipe?.oldRemoved&&wipe.copies===1&&wipe.covers===1,'the old day is removed in the first task and never cloned');
+    assert.equal(wipe.start.opacity,0);
+    assert.ok(wipe.start.opacity<wipe.mid.opacity&&wipe.mid.opacity<wipe.end.opacity,'only the incoming day fades');
+    assert.equal(wipe.end.opacity,1);
+    assert.ok(wipe.start.edge<wipe.mid.edge&&wipe.mid.edge<wipe.end.edge&&wipe.end.edge>=wipe.height-.2,'the reveal moves downward and clears the viewport');
+    assert.equal(wipe.start.anchor,wipe.end.anchor,'the stops themselves stay in place');
+    assert.match(wipe.softEdge,/linear-gradient/);
     assert.equal(curtains.colorFades,true);
     assert.equal(curtains.headerMoved,false);
     assert.equal(curtains.slides,0);
     assert.equal(curtains.focused,true);
-    assert.ok((await sampleDay(1)).wipe,'a second choice can interrupt the wipe');
+    const interrupted=(await sampleDay(1)).wipe;
+    assert.ok(interrupted?.oldRemoved&&interrupted.copies===1&&interrupted.covers===1,'a second choice replaces the incoming fade without retaining the old day');
     await page.waitForURL('**/#/trip/bellora/day/2');
-    await page.waitForFunction(()=>!document.querySelector('[data-day-wipe],[data-day-fading]'));
+    await page.waitForFunction(()=>!document.querySelector('[data-day-wipe]'));
     assert.equal((await sampleDay(1)).wipe,null,'tapping the selected day does not replay the wipe');
     await page.evaluate(async()=>{
       const spacer=document.createElement('div');spacer.id='dayFadeTestSpacer';spacer.style.height='950px';document.body.append(spacer);
@@ -247,14 +231,13 @@ async function run(engine, base) {
       const eventBase={bubbles:true,cancelable:true,pointerType:'touch',isPrimary:true,pointerId:5,button:0,clientY:320};
       for(const [type,clientX] of [['pointerdown',95],['pointermove',165],['pointerup',245]])view.dispatchEvent(new PointerEvent(type,{...eventBase,clientX}));
       const layer=document.querySelector('body > [data-day-wipe]');
-      const wasReset=window.scrollY===0,crop=layer?.style.clipPath;
+      const wasReset=window.scrollY===0,oldRemoved=!view.isConnected;
       window.scrollTo(0,150);
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-      return {oldTop,wasReset,crop,retained:!!layer?.isConnected};
+      return {oldTop,wasReset,oldRemoved,hasReveal:!!layer?.isConnected};
     });
     assert.ok(fadeAfterSwipe.oldTop<0&&fadeAfterSwipe.wasReset,'the scrolled swipe resets to the new day');
-    assert.match(fadeAfterSwipe.crop,/^inset\(0px/,'old visible rows stay covered before the downward fade');
-    assert.ok(fadeAfterSwipe.retained,'vertical scrolling must not remove the fading old layer');
+    assert.ok(fadeAfterSwipe.oldRemoved&&fadeAfterSwipe.hasReveal,'swiping from mid-scroll removes the old day immediately and keeps the incoming reveal');
     await page.waitForFunction(()=>!document.querySelector('[data-day-wipe]'));
     await page.evaluate(()=>{document.querySelector('#dayFadeTestSpacer').remove();window.scrollTo(0,0);});
     await sampleDay(1);

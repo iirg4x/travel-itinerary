@@ -143,7 +143,7 @@ class Router {
         TabMotion.finish();
         AppMotion.cancelFade(outlet);
         const region=mapDay?'.map-stage':'.companion-timeline:not(:empty),.companion-empty-day';
-        return AppMotion.curtainDay(outlet,oldView?.querySelector(region),commit,()=>view.el?.querySelector(region));
+        return AppMotion.curtainDay(outlet,commit,()=>view.el?.querySelector(region));
       }
       if(opts?.tabGesture&&typeof TabMotion!=='undefined')return TabMotion.commit(opts.tabGesture,outlet,commit);
       if(this.current&&!opts?.instant&&(tabDirection||opts?.tabReselect)&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,tabDirection||-1);

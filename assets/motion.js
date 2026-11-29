@@ -14,7 +14,7 @@ const AppMotion = (() => {
   activeFades.delete(state);state.resolve();
  }
  function cancelFade(element){const state=fades.get(element);if(state)settle(state);}
- function snapshot(element,{bounded=false,viewportOnly=false}={}){
+ function snapshot(element,{bounded=false}={}){
   const rect=element.getBoundingClientRect();
   const originals=[],copies=[];
   const rows=bounded?[]:[...element.querySelectorAll('.companion-stop,.spend-row,.map-stop')];
@@ -22,7 +22,7 @@ const AppMotion = (() => {
   // transition. Offscreen rows retain their dimensions and position, not
   // controls/icons/text. A small margin covers fractional pixel rounding.
   const placeholders=new Map();
-  if(viewportOnly||rows.length>48)for(const row of rows){
+  if(rows.length>48)for(const row of rows){
    const bounds=row.getBoundingClientRect();
    if(bounds.height&&(bounds.bottom < -48 || bounds.top > window.innerHeight+48))placeholders.set(row,bounds.height);
   }
@@ -53,10 +53,6 @@ const AppMotion = (() => {
     if(transform!=='none')clone.style.transform=transform;
    }
    if(reveals.has(node))clone.style.height=getComputedStyle(node).height;
-   if(node.hasAttribute('data-day-fading')){
-    clone.style.opacity=getComputedStyle(node).opacity;
-    clone.removeAttribute('data-day-fading');
-   }
    if(node.id==='editItineraryDay')clone.style.color=getComputedStyle(node).color;
    if(node.tagName.toLowerCase()==='svg'&&['spendBack','spendPrevious'].includes(node.parentElement?.id))clone.style.transform=getComputedStyle(node).transform;
    clone.removeAttribute('id');
@@ -113,90 +109,40 @@ const AppMotion = (() => {
   while((pending=[...activeFades].filter(s=>s.element===element||element?.contains(s.element)||s.element.contains(element))).length)await Promise.all(pending.map(s=>s.done));
  }
  function finishFade(element){cancelFade(element);}
- /* A short gradient bridges the two downward-moving edges. It conceals
-    the snapshot's cut while each timeline separately fades toward the page. */
- function cancelDayCurtain(owner,{keep=false}={}){
+ /* Replace the day immediately. Only its new contents animate; no
+    outgoing snapshot, exit phase, or gap between two painted timelines. */
+ function cancelDayCurtain(owner){
   const state=dayCurtains.get(owner);
   if(!state)return;
   dayCurtains.delete(owner);
-  if(state.frame)cancelAnimationFrame(state.frame);
-  if(keep){
-   state.old.style.clipPath=getComputedStyle(state.old).clipPath;
-   state.strip.style.transform=getComputedStyle(state.strip).transform;
-   state.paint.style.opacity=getComputedStyle(state.paint).opacity;
-  }
   state.animations.forEach(animation=>animation.cancel());
-  state.next?.removeAttribute('data-day-fading');
-  if(!keep)state.layer.remove();
-  return keep?state.layer:undefined;
+  state.layer.remove();
  }
- async function curtainDay(owner,outgoing,commit,incoming){
-  if(reduced()||!outgoing?.animate){
-   cancelDayCurtain(owner);commit();return;
-  }
-  // Capture the live incoming fade before cancelling an interrupted pass.
-  const outgoingBounds=outgoing.getBoundingClientRect();
-  const old=snapshot(outgoing.closest('.companion-view')||owner,{viewportOnly:true});
-  const previous=cancelDayCurtain(owner,{keep:true});
-  const layer=document.createElement('div'),strip=document.createElement('div'),paint=document.createElement('div');
-  paint.dataset.dayWipePaint='true';
-  Object.assign(paint.style,{position:'absolute',inset:'0',willChange:'opacity'});
-  paint.append(...old.childNodes);
-  if(previous)paint.append(previous);
-  old.append(paint);
-  layer.className='motion-snapshot';layer.inert=true;
-  layer.setAttribute('aria-hidden','true');layer.dataset.dayWipe='true';
-  Object.assign(layer.style,{position:'fixed',inset:'0',zIndex:'40',overflow:'hidden',pointerEvents:'none',contain:'strict'});
-  const state={layer,old,strip,paint,animations:[]};dayCurtains.set(owner,state);
-  const current=()=>dayCurtains.get(owner)===state;
+ async function curtainDay(owner,commit,incoming){
+  cancelDayCurtain(owner);
+  commit();
+  if(reduced())return;
+  const next=incoming();
+  if(!next?.animate)return;
+  const top=Math.max(0,next.getBoundingClientRect().top-6),bottom=window.innerHeight;
+  if(top>=bottom)return;
+  const layer=document.createElement('div'),cover=document.createElement('div');
+  layer.inert=true;layer.setAttribute('aria-hidden','true');layer.dataset.dayWipe='true';
+  Object.assign(layer.style,{position:'fixed',inset:'0',zIndex:'40',overflow:'hidden',
+    pointerEvents:'none',contain:'strict',clipPath:'inset('+top+'px 0 0)'});
+  const feather=Math.min(72,bottom-top),position=y=>({transform:'translateY('+y+'px)'});
+  Object.assign(cover.style,{position:'absolute',inset:'0',willChange:'transform',
+    background:'linear-gradient(to bottom, transparent, var(--bg) '+feather+'px)'});
+  layer.append(cover);document.body.append(layer);
+  const state={layer,animations:[]};dayCurtains.set(owner,state);
+  const timing={duration:dayCurtainDuration,easing:dayCurtainEasing,fill:'both'};
   try{
-   commit();
-   const next=incoming();
-   if(!next)return;
-   // A scrolled swipe resets the document to the next day's top. Do not
-   // clip off the visible upper part of the old day at that reset.
-   const top=Math.max(0,Math.min(outgoingBounds.top,next.getBoundingClientRect().top)-6),bottom=window.innerHeight;
-   if(top>=bottom)return;
-   layer.style.clipPath='inset('+top+'px 0 0)';
-   const gap=Math.min(124,(bottom-top)*.28),feather=Math.min(32,gap*.5),tail=Math.min(84,gap*.72);
-   strip.dataset.dayWipeGap='true';
-   Object.assign(strip.style,{position:'absolute',top:'0',left:'0',right:'0',height:(gap+feather+tail)+'px',zIndex:'41',
-    background:`linear-gradient(to bottom, transparent, var(--bg) ${feather}px, var(--bg) ${feather+gap}px, transparent)`});
-   layer.append(old,strip);document.body.append(layer);
-   // Start with the separator above the content. A flat center hides the
-   // exact cut at the start of the lower fade, even on fractional pixels.
-   const trail=top-gap-feather-tail,lead=top-tail-.5,travel=bottom-trail;
-   // Complete the opacity fade as the separator reaches the last visible
-   // outgoing content. Any remaining travel then carries only background.
-   const visibleBottom=Math.min(bottom,outgoingBounds.bottom);
-   const fullyFaded=Math.max(.23,Math.min(.88,(visibleBottom-top)/travel+.11));
-   const timing={duration:dayCurtainDuration,easing:dayCurtainEasing,fill:'both'};
-   const position=y=>({transform:'translateY('+y+'px)'});
-   // Insets beyond the viewport are valid; keep the same travel throughout
-   // so the solid seam and the snapshot's edge stay aligned.
-   const oldMask=y=>({clipPath:'inset('+y+'px 0 0)'});
-   Object.assign(old.style,{...oldMask(lead),willChange:'clip-path'});
-   Object.assign(strip.style,{...position(trail),willChange:'transform'});
-   state.next=next;
-   next.dataset.dayFading='true';
-   // The outgoing paint fades over its opaque snapshot backdrop, not over
-   // the incoming day. No new rows can ghost through below the gap.
-   state.animations=[
-    old.animate([oldMask(lead),oldMask(lead+travel)],timing),
-    strip.animate([position(trail),position(trail+travel)],timing),
-    paint.animate([{opacity:1,easing:'ease-in-out'},{opacity:0,offset:fullyFaded},{opacity:0}],timing),
-    next.animate([{opacity:.12},{opacity:1}],timing),
-   ];
-   // Let the old frame paint once before spending any of the motion's
-   // timeline. A late first paint must not skip the top of the curtain.
-   state.animations.forEach(animation=>{animation.pause();animation.currentTime=0;});
-   state.frame=requestAnimationFrame(()=>{
-    state.frame=requestAnimationFrame(()=>{state.frame=null;state.animations.forEach(animation=>animation.play());});
-   });
-   // Scroll affects the live page immediately but must not tear down the
-   // inert outgoing frame mid-fade.
-   await Promise.all(state.animations.map(a=>a.finished.catch(()=>{})));
-  }finally{if(old.parentElement===document.body)old.remove();if(current())cancelDayCurtain(owner);}
+   state.animations.push(
+    cover.animate([position(top-feather),position(bottom)],timing),
+    next.animate([{opacity:0},{opacity:1}],timing)
+   );
+   await Promise.all(state.animations.map(animation=>animation.finished.catch(()=>{})));
+  }finally{if(dayCurtains.get(owner)===state)cancelDayCurtain(owner);}
  }
  function reveal(element,open){
   const from=element.hidden?0:element.getBoundingClientRect().height,previous=reveals.get(element);
