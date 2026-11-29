@@ -62,9 +62,25 @@ function tripDaySelector(t,index){
  }).join('');
  return '<div class="day-selector" aria-label="Choose day">'+tiles+'</div>';
 }
-function centerTripDay(root){
+function centerTripDay(root,{from,smooth=false}={}){
  const strip=root.querySelector('.day-selector'),selected=strip?.querySelector('.day-choice.selected');
- if(strip&&selected)strip.scrollLeft=Math.max(0,selected.offsetLeft-strip.offsetLeft-(strip.clientWidth-selected.offsetWidth)/2);
+ if(!selected)return;
+ if(Number.isFinite(from))strip.scrollLeft=from;
+ const frame=strip.getBoundingClientRect(),tile=selected.getBoundingClientRect();
+ const center=strip.scrollLeft+(tile.left-frame.left)+(tile.width-strip.clientWidth)/2;
+ strip.scrollTo({left:center,behavior:smooth?'smooth':'instant'});
+}
+function mountTripDayAnchor(root,options){
+ centerTripDay(root,options);
+ const strip=root.querySelector('.day-selector');
+ if(!strip||typeof ResizeObserver!=='function')return;
+ let width=strip.clientWidth;
+ const observer=new ResizeObserver(()=>{
+  const next=strip.clientWidth;
+  if(next&&next!==width){width=next;centerTripDay(root);}
+ });
+ observer.observe(strip);
+ return ()=>observer.disconnect();
 }
 
-export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripHeading, tripDaySelector, centerTripDay };
+export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripHeading, tripDaySelector, centerTripDay, mountTripDayAnchor };

@@ -14,8 +14,16 @@
 :is(.trip-view,.map-route) .trip-switch strong {display:block;font-size:1.8125rem;line-height:1.12;letter-spacing:-.035em;font-weight:750;}
 :is(.trip-view,.map-route) .trip-switch .ic {width:16px;height:20px;flex:none;color:var(--text);}
 .trip-date-range {margin:2px 0 0;color:var(--text-muted);font-size:.875rem;line-height:1.4;}
-:is(.trip-view,.map-route) .day-selector {gap:var(--trip-date-gap);padding:0 0 3px;}
-:is(.trip-view,.map-route) .day-choice {flex:0 0 clamp(44px,calc((100% - 6 * var(--trip-date-gap)) / 7),64px);min-height:50px;padding:6px 2px;gap:3px;border-radius:9px;background:var(--trip-tile);}
+:is(.trip-view,.map-route) .day-selector {
+ --day-tile-width:clamp(44px,calc((100% - 6 * var(--trip-date-gap)) / 7),64px);
+ gap:var(--trip-date-gap);padding:0 0 3px;min-width:0;
+}
+/* Empty end space lets the first and last tile reach the same center. */
+:is(.trip-view,.map-route) .day-selector:has(.day-choice)::before,
+:is(.trip-view,.map-route) .day-selector:has(.day-choice)::after {
+ content:"";flex:0 0 max(0px,calc((100% - var(--day-tile-width)) / 2 - var(--trip-date-gap)));
+}
+:is(.trip-view,.map-route) .day-choice {flex:0 0 var(--day-tile-width);min-height:50px;padding:6px 2px;gap:3px;border-radius:9px;background:var(--trip-tile);}
 :is(.trip-view,.map-route) .day-choice.selected {background:var(--accent);color:var(--primary-ink);}
 :is(.trip-view,.map-route) .day-choice>span {font-size:.6875rem;line-height:1.2;}
 :is(.trip-view,.map-route) .day-choice>strong {font-size:.9375rem;font-weight:675;line-height:1.2;}

@@ -117,6 +117,8 @@ class Router {
     const target=opts?.resetScroll?0:opts?.keepScroll?prevY:(this._scrollPositions.get(key)||0);
     const outlet=document.getElementById('outlet');
     const revision=this._navigationRevision=(this._navigationRevision||0)+1;
+    if(!opts?.instant&&(opts?.dayPicker||opts?.mapDay)&&this.current?.tab===view.tab&&this.current.trip?.id===view.trip?.id)
+      view.dayStripStart=this.current.el?.querySelector('.day-selector')?.scrollLeft;
     this._selectionFeedback(view,path);
     const commit=()=>{
       if(revision!==this._navigationRevision)return;
