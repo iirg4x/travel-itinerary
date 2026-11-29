@@ -127,16 +127,17 @@ class FX {
     window.__fxRate = this.rates.AED || 4.67;
   }
   async refresh(){
-    if(typeof navigator!=='undefined'&&navigator.onLine===false)return false;
+    const keepSaved=()=>{Object.keys(this.rateSources).forEach(code=>{if(this.rateSources[code]==='live')this.rateSources[code]='saved';});this.live=false;this.status=this.fetchedAt?'saved':'fallback';return false;};
+    if(typeof navigator!=='undefined'&&navigator.onLine===false)return keepSaved();
     try {
       const r = await fetch('https://open.er-api.com/v6/latest/CHF');
-      if(r.ok===false) return false;
+      if(r.ok===false||r.headers?.get('X-Itinerary-Cache')==='saved') return keepSaved();
       const d = await r.json();
       if(d && d.rates && typeof d.rates==='object' && !Array.isArray(d.rates)){
         const out = { CHF:1 };
         CURRENCIES.forEach(c => { if(Number.isFinite(d.rates[c]) && d.rates[c]>0) out[c] = d.rates[c]; });
         out.CHF=1;
-        if(Object.keys(out).length<2) return false;
+        if(Object.keys(out).length<2) return keepSaved();
         Object.keys(this.rateSources).forEach(code=>{ if(this.rateSources[code]==='live') this.rateSources[code]='saved'; });
         Object.assign(this.rates, out);
         Object.keys(out).forEach(code=>{ this.rateSources[code]='live'; });
@@ -147,7 +148,7 @@ class FX {
         return true;
       }
     } catch(e){}
-    return false;
+    return keepSaved();
   }
   convert(amt, from, to){
     const r = this.rates;
@@ -419,7 +420,7 @@ class Router {
     if(typeof TabMotion!=='undefined')await TabMotion.whenEnds();
   }
   _render(view, dir, opts){
-    const prevY=window.scrollY,path=location.hash.slice(1);
+    const prevY=typeof OverlayScroll!=='undefined'?OverlayScroll.position().y:window.scrollY,path=location.hash.slice(1);
     const tabDirection=typeof TabNavigation!=='undefined'?TabNavigation.direction(this.current,view):0;
     const focusDay=opts?.resetScroll&&document.activeElement?.dataset?.day;
     const key=view.companion&&view.tab==='trip'&&view.trip

@@ -46,16 +46,51 @@ test('Whole-trip includes prebooking, after-trip and undated records without a t
   const rows=[expense('pre',1,'AED','hotel','2026-12-30'),expense('trip',2),expense('post',3,'AED','food','2027-08-01'),expense('undated',4,'AED','other','')];
   assert.deepEqual(Model.inPeriod(rows).map(row=>row.id),['pre','trip','post','undated']); assert.equal(Model.summarize(Model.inPeriod(rows),'AED',fx).total,10);
 });
-test('Month choices span trip months and add out-of-trip record months across year boundaries', () => {
-  const choices=Model.periods({startDate:'2026-12-29',endDate:'2027-02-02'},[expense('pre',1,'AED','hotel','2026-10-01'),expense('post',1,'AED','food','2027-04-01')]);
-  assert.deepEqual(choices.map(choice=>choice.value),['all','2027-04','2027-02','2027-01','2026-12','2026-10']); assert.equal(choices[0].label,'Whole trip'); assert.equal(choices[2].label,'February 2027');
+test('Day choices use actual itinerary days across month/year boundaries, with Whole trip secondary', () => {
+  const trip={startDate:'2026-12-31',endDate:'2027-01-02',days:[{},{},{}]};
+  const choices=Model.periods(trip,[expense('pre',1,'AED','hotel','2026-10-01'),expense('post',1,'AED','food','2027-04-01')]);
+  assert.deepEqual(choices.map(choice=>choice.value),['day:0:2026-12-31','day:1:2027-01-01','day:2:2027-01-02','all']);
+  assert.equal(choices[1].label,'Day 2 · 1 Jan 2027'); assert.equal(choices.at(-1).label,'Whole trip');
 });
-test('Month filtering uses valid calendar dates and precise year/month boundaries', () => {
-  const rows=[expense('dec',1,'AED','food','2026-12-31'),expense('jan',1,'AED','food','2027-01-01'),expense('lastjan',1,'AED','food','2027-01-31'),expense('feb',1,'AED','food','2027-02-01'),expense('invalid',1,'AED','food','2027-02-30')];
-  assert.deepEqual(Model.inPeriod(rows,'2027-01').map(row=>row.id),['jan','lastjan']); assert.deepEqual(Model.inPeriod(rows,'2027-02').map(row=>row.id),['feb']); assert.deepEqual(Model.inPeriod(rows,'2027-13'),[]);
+test('Day filtering uses exact valid calendar dates and excludes prepaid, undated and malformed dates', () => {
+  const rows=[expense('pre',10,'AED','hotel','2026-12-30'),expense('dec',1,'AED','food','2026-12-31'),expense('jan',2,'AED','food','2027-01-01'),expense('later',3,'AED','food','2027-01-02'),expense('undated',4,'AED','other',''),expense('invalid',5,'AED','food','2027-02-30')];
+  assert.deepEqual(Model.inPeriod(rows,'day:1:2027-01-01').map(row=>row.id),['jan']);
+  assert.deepEqual(Model.inPeriod(rows,'day:0:2027-02-30'),[]); assert.deepEqual(Model.inPeriod(rows,'2027-01'),[]);
+  assert.equal(Model.summarize(Model.inPeriod(rows,'all'),'AED',fx).total,25);
 });
-test('Missing or malformed trip dates still allow record-derived month choices', () => {
-  assert.deepEqual(Model.periods({},[expense('valid',1,'AED','food','2028-02-29'),expense('bad',1,'AED','food','2027-02-29')]).map(choice=>choice.value),['all','2028-02']);
+test('Explicit dates win and a missing date does not create an expense-derived itinerary day', () => {
+  assert.deepEqual(Model.periods({days:[{date:'2028-02-29'},{date:'2028-03-02'},{}]},[expense('other',1,'AED','food','2028-04-01')]).map(choice=>choice.value),['day:0:2028-02-29','day:1:2028-03-02','all']);
+  assert.deepEqual(Model.periods({},[expense('valid',1,'AED','food','2028-02-29')]).map(choice=>choice.value),['all']);
+  assert.deepEqual(Model.periods({startDate:'2027-03-01',days:[]}).map(choice=>choice.value),['all']);
+});
+test('Arrows move to adjacent itinerary days without wrapping or entering Whole trip', () => {
+  const trip={startDate:'2027-01-31',days:[{},{date:'2027-02-04'},{date:'2027-02-07'}]}, options=Model.periods(trip);
+  assert.equal(Model.adjacentPeriod(trip,options[0].value,-1),null);
+  assert.equal(Model.adjacentPeriod(trip,options[0].value,1),options[1].value);
+  assert.equal(Model.adjacentPeriod(trip,options[1].value,-1),options[0].value);
+  assert.equal(Model.adjacentPeriod(trip,options[2].value,1),null);
+  assert.equal(Model.adjacentPeriod(trip,'all',-1),null); assert.equal(Model.adjacentPeriod(trip,options[0].value,2),null);
+});
+test('Explicit shared day wins over today; otherwise local trip date then first day wins', () => {
+  const trip={startDate:'2027-06-01',timeZone:'Europe/Zurich',days:[{},{},{}]}, now=new Date('2027-06-01T23:30:00Z');
+  assert.equal(Model.defaultPeriod(trip,0,now),'day:0:2027-06-01');
+  assert.equal(Model.defaultPeriod(trip,null,now),'day:1:2027-06-02');
+  assert.equal(Model.defaultPeriod(trip,99,new Date('2028-01-01T12:00:00Z')),'day:0:2027-06-01');
+  assert.equal(Model.defaultPeriod({days:[]},null,now),'all');
+});
+test('Repeated explicit dates preserve day identities while each view counts each expense once', () => {
+  const trip={days:[{date:'2027-05-16'},{date:'2027-05-16'}]}, choices=Model.periods(trip), rows=[expense('a',5)];
+  assert.notEqual(choices[0].value,choices[1].value);
+  assert.equal(Model.defaultPeriod(trip,1),choices[1].value);
+  assert.equal(Model.summarize(Model.inPeriod(rows,choices[1].value),'AED',fx).total,5);
+  assert.equal(Model.summarize(Model.inPeriod(rows,'all'),'AED',fx).total,5);
+});
+test('Empty day remains selectable and mixed-currency day totals exclude only missing conversions', () => {
+  const trip={startDate:'2027-05-16',days:[{},{}]}, choices=Model.periods(trip);
+  const rows=[expense('chf',10,'CHF'),expense('aed',3),expense('unknown',20,'ZZZ'),expense('tomorrow',100,'AED','hotel','2027-05-18')];
+  const today=Model.summarize(Model.inPeriod(rows,choices[0].value),'AED',fx), empty=Model.summarize(Model.inPeriod(rows,choices[1].value),'AED',fx);
+  assert.equal(today.total,49.7); assert.equal(today.unavailable,1); assert.deepEqual(today.originalTotals,{CHF:10,AED:3,ZZZ:20});
+  assert.equal(empty.total,0); assert.equal(empty.convertedCount,0); assert.equal(empty.ringMode,'empty');
 });
 test('Each row rounds to home minor units before category and total summation', () => {
   const rows=[expense('a',1,'CHF','food'),expense('b',1,'CHF','hotel')], convert=()=>4.675;
@@ -92,9 +127,9 @@ test('Exact share display follows Dirham tiny/full/near-full percentage rules', 
 });
 test('Search/category/date filters combine only in Activity and use inclusive date bounds', () => {
   const rows=[expense('coffee',10,'AED','food','2027-05-16',{note:'Café on the hill'}),expense('lunch',20,'CHF','food','2027-05-17',{note:'Hill lunch'}),expense('hotel',30,'AED','hotel','2027-05-16',{note:'Hill hotel'}),expense('old',5,'AED','food','2027-04-30',{note:'Hill cafe'})];
-  assert.deepEqual(Model.filter(rows,{period:'2027-05',category:'food',search:'CAFE AED',dateFrom:'2027-05-16',dateTo:'2027-05-16'}).map(row=>row.id),['coffee']);
+  assert.deepEqual(Model.filter(rows,{period:'day:0:2027-05-16',category:'food',search:'CAFE AED',dateFrom:'2027-05-16',dateTo:'2027-05-16'}).map(row=>row.id),['coffee']);
   assert.deepEqual(Model.filter(rows,{category:'hotel',search:'hotel'}).map(row=>row.id),['hotel']); assert.deepEqual(Model.filter(rows,{dateFrom:'bad'}),[]);
-  assert.equal(Model.inPeriod(rows,'2027-05').length,3); // category selection cannot mutate the overview's input.
+  assert.equal(Model.inPeriod(rows,'day:0:2027-05-16').length,2); // category selection cannot mutate the overview's input.
 });
 test('Chronology is newest valid date, then timestamp, then stable id, with undated last', () => {
   const rows=[expense('a',1,'AED','food','2027-05-16',{ts:1}),expense('b',1,'AED','food','2027-05-16',{ts:2}),expense('z',1,'AED','food','2027-05-16',{ts:2}),expense('newday',1,'AED','food','2027-05-17'),expense('undated',1,'AED','food',''),expense('bad',1,'AED','food','2027-99-99')];
@@ -111,10 +146,10 @@ test('Editing a record recalculates categories, missing-rate counts and totals w
   assert.equal(before.total,10); assert.equal(before.unavailable,1); assert.equal(after.total,30); assert.equal(after.unavailable,0); assert.equal(after.categories.hotel,undefined); assert.equal(after.categories.tickets.total,20); assert.equal(before.categories.hotel.unknownCount,1);
 });
 test('Helpers neither mutate frozen inputs nor share aggregate state between trips', () => {
-  const trip=deepFreeze({startDate:'2027-05-01',endDate:'2027-05-31'}), active=deepFreeze([expense('same',10)]), other=deepFreeze([expense('same',999,'CHF','hotel','2028-01-01')]);
+  const trip=deepFreeze({startDate:'2027-05-16',endDate:'2027-05-17',days:[{},{}]}), active=deepFreeze([expense('same',10)]), other=deepFreeze([expense('same',999,'CHF','hotel','2028-01-01')]);
   const before=JSON.stringify({trip,active,other}); const result=Model.summarize(active,'AED',fx);
   Model.periods(trip,active); Model.inPeriod(active); Model.filter(active,{search:'AED'}); Model.groupByDay(active); Model.summarize(other,'AED',fx);
-  assert.equal(JSON.stringify({trip,active,other}),before); assert.equal(result.total,10); assert.deepEqual(Model.periods(trip,active).map(row=>row.value),['all','2027-05']); assert.equal(Model.filter(active)[0],active[0]);
+  assert.equal(JSON.stringify({trip,active,other}),before); assert.equal(result.total,10); assert.deepEqual(Model.periods(trip,active).map(row=>row.value),['day:0:2027-05-16','day:1:2027-05-17','all']); assert.equal(Model.filter(active)[0],active[0]);
 });
 test('Identical values with distinct expense IDs count once each, without summing originals again', () => {
   const summary=Model.summarize([expense('a',10,'CHF'),expense('b',10,'CHF')],'AED',fx);

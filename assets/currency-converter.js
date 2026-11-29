@@ -8,6 +8,20 @@ const ConverterModel = Object.freeze({
     const valid = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text) && Number.isFinite(Number(text.replace(',', '.')));
     return {empty:false, valid, value:valid ? Number(text.replace(',', '.')) : null};
   },
+  key(raw, key) {
+    let value=String(raw == null ? '' : raw);
+    if(key==='clear')return '';
+    if(key==='backspace')return value.slice(0,-1);
+    if(key==='.')return /[.,]/.test(value)?value:(value||'0')+'.';
+    if(!/^\d$/.test(key))return value;
+    return value==='0'?key:value+key;
+  },
+  fetchedAt(app, from, to) {
+    if(from&&to&&(from===to||spendingConversion(app,1,from,to)===null||[from,to].filter(code=>code!=='CHF').some(code=>!app.fx.rateSources?.[code]||app.fx.rateSources[code]==='fallback')))return '';
+    const at=Number(app.fx.fetchedAt);
+    if(!Number.isFinite(at)||at<=0||at>Date.now()+60000)return '';
+    return 'Table fetched '+new Date(at).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  },
   rate(app, from, to, online) {
     if (from === to) return 'Same currency';
     const one = spendingConversion(app, 1, from, to);
@@ -30,7 +44,7 @@ class CompactConverterView extends View {
     this.trip = app.store.get(params.id);
     this.title = 'Converter'; this.tab = 'convert'; this.companion = true; this.showBack = false;
     app._converterStates = app._converterStates || new Map();
-    if (!app._converterStates.has(params.id)) app._converterStates.set(params.id, {amount:'1'});
+    if (!app._converterStates.has(params.id)) app._converterStates.set(params.id, {amount:'100'});
     this.state = app._converterStates.get(params.id);
     const preferred = app._converterDefaultTo?.get(params.id);
     this.from = Storage.get('conv_from_' + params.id) || this.trip?.baseCurrency || 'AED';
@@ -55,11 +69,13 @@ class CompactConverterView extends View {
     if (!this.trip) return this.app.notFound();
     return `<section class="currency-converter" aria-labelledby="converterTitle">
       <h1 id="converterTitle" class="sr-only">Converter</h1>
-      <div class="converter-side"><label class="converter-label" for="converterAmount">From</label><div class="converter-value-row"><input id="converterAmount" class="converter-amount" type="text" inputmode="decimal" autocomplete="off" value="${esc(this.state.amount)}" aria-label="Amount to convert" aria-describedby="converterRate converterError">${this.picker('converterFrom', this.from, 'From currency')}</div></div>
-      <div class="converter-divider"><button type="button" id="converterSwap" aria-label="Swap currencies">${svg('exchange')}</button></div>
-      <div class="converter-side"><span class="converter-label">To</span><div class="converter-value-row"><output id="converterResult" class="converter-result" aria-label="Converted amount" aria-live="polite"></output>${this.picker('converterTo', this.to, 'To currency')}</div></div>
+      <div class="converter-display"><output id="converterResult" class="converter-result" aria-label="Converted amount" aria-live="polite"></output><p id="converterEquation" class="converter-equation"></p></div>
+      <label class="converter-amount-row" for="converterAmount"><span>Amount</span><input id="converterAmount" class="converter-amount" type="text" inputmode="decimal" autocomplete="off" value="${esc(this.state.amount)}" aria-label="Amount to convert" aria-describedby="converterRate converterError"></label>
+      <div class="converter-pair"><div><span class="converter-label">From</span>${this.picker('converterFrom', this.from, 'From currency')}</div><button type="button" id="converterSwap" aria-label="Swap currencies">${svg('exchange')}</button><div><span class="converter-label">To</span>${this.picker('converterTo', this.to, 'To currency')}</div></div>
+      <div class="converter-keypad" role="group" aria-label="Number keypad">${['7','8','9','4','5','6','1','2','3','.','0','backspace'].map(key=>`<button type="button" data-converter-key="${key}" aria-label="${key==='backspace'?'Backspace':key==='.'?'Decimal point':key}">${key==='backspace'?'⌫':key}</button>`).join('')}</div>
+      <div class="converter-presets" role="group" aria-label="Quick amounts">${['10','50','100','500','1000'].map(amount=>`<button type="button" data-converter-amount="${amount}">${Number(amount).toLocaleString('en-US')}</button>`).join('')}<button type="button" data-converter-key="clear">Clear</button></div>
       <p id="converterError" class="converter-error" role="alert" hidden></p>
-      <p id="converterRate" class="converter-rate"></p>
+      <p id="converterRate" class="converter-rate"></p><p id="converterFetched" class="converter-fetched"></p>
     </section>`;
   }
   isCurrent() { return this._mounted && this.el?.isConnected && this.app.router.current === this; }
@@ -73,6 +89,9 @@ class CompactConverterView extends View {
     this.fromEl.addEventListener('change', () => this.choose(this.fromEl.value, this.to));
     this.toEl.addEventListener('change', () => this.choose(this.from, this.toEl.value));
     this.el.querySelector('#converterSwap').addEventListener('click', () => this.choose(this.to, this.from));
+    this.el.querySelectorAll('[data-converter-key]').forEach(button=>button.addEventListener('click',()=>this.enter(ConverterModel.key(this.state.amount,button.dataset.converterKey))));
+    this.el.querySelectorAll('[data-converter-amount]').forEach(button=>button.addEventListener('click',()=>this.enter(button.dataset.converterAmount)));
+
     this._online = () => { this.update(); this.refreshRates(); };
     this._offline = () => this.update();
     window.addEventListener('online', this._online);
@@ -81,6 +100,9 @@ class CompactConverterView extends View {
     // The native keyboard stays closed on entry. A cached table works without
     // a network request; refresh only the existing provider when online.
     this.refreshRates();
+  }
+  enter(amount) {
+    this.state.amount=amount;this.amountEl.value=amount;this.update();
   }
   choose(from, to) {
     const previous = {from:this.from, to:this.to};
@@ -107,7 +129,9 @@ class CompactConverterView extends View {
     for (const picker of [this.fromEl,this.toEl]) picker.closest('label').querySelector('[data-code]').textContent = picker.value;
     const value = ConverterModel.calculate(this.app, this.amountEl.value, this.from, this.to);
     const result = this.el.querySelector('#converterResult');
-    result.textContent = value.result === null ? '—' : spendingMoney(value.result, this.to).slice(this.to.length + 1);
+    result.textContent = value.result === null ? '—' : spendingMoney(value.result, this.to);
+    this.el.querySelector('#converterEquation').textContent=value.value===null?'':spendingMoney(value.value,this.from)+' =';
+    const fetched=this.el.querySelector('#converterFetched');fetched.textContent=this.from===this.to?'':ConverterModel.fetchedAt(this.app,this.from,this.to);fetched.hidden=!fetched.textContent;
     const error = this.el.querySelector('#converterError');
     error.hidden = value.valid;
     error.textContent = value.valid ? '' : 'Enter a valid amount.';

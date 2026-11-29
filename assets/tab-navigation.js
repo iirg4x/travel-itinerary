@@ -1,4 +1,4 @@
-/* Four local destinations. Gestures belong to the bar, never map/content. */
+/* Five local destinations. Gestures belong to the bar, never map/content. */
 'use strict';
 const TabMotion=(()=>{
  let active=null;
@@ -77,7 +77,7 @@ const TabMotion=(()=>{
 })();
 
 const TabNavigation=(()=>{
- const keys=['trip','map','spend','convert'];
+ const keys=['trip','map','spend','convert','essentials'];
  const family=view=>view?.tab?(keys.includes(view.tab)?view.tab:'trip'):null;
  function direction(from,to){
   if(!from||!to||from.params?.id!==to.params?.id)return 0;
@@ -89,7 +89,7 @@ const TabNavigation=(()=>{
   const shadow=Object.create(app);shadow.store=Object.create(app.store);shadow.store.setActive=()=>{};shadow.setLastDay=()=>{};
   for(const key of ['_spendingStates','_converterStates','_converterDefaultTo'])if(app[key] instanceof Map)shadow[key]=new Map([...app[key]].map(([k,v])=>[k,v&&typeof v==='object'?{...v}:v]));
   const n=item.path.match(/\/(?:day|map)\/(\d+)$/)?.[1],params={id,...(n?{n}:{})};
-  const view=item.key==='trip'?new CompanionTripView(shadow,params):item.key==='map'?new MapView(shadow,params):item.key==='spend'?new CompanionSpendingView(shadow,params):new CompactConverterView(shadow,params);
+  const view=item.key==='trip'?new CompanionTripView(shadow,params):item.key==='map'?new MapView(shadow,params):item.key==='spend'?new CompanionSpendingView(shadow,params):item.key==='essentials'?new CompanionEssentialsView(shadow,params):new CompactConverterView(shadow,params);
   const wrapper=document.createElement('div');wrapper.style.cssText='position:fixed;left:0;width:100%;visibility:hidden;pointer-events:none;';wrapper.inert=true;
   const scrollKey=item.key==='trip'?'trip:'+id+':day:'+view.idx:item.path;
   wrapper.style.top=-(app.router._scrollPositions.get(scrollKey)||0)+'px';wrapper.append(view.build());
