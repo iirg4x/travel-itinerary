@@ -51,7 +51,10 @@ const TabMotion=(()=>{
  }
  function begin(outlet,direction,preview){
   if(AppMotion.reduced()||!outlet.animate)return {reduced:true,direction,offset:0,width:innerWidth};
-  const outgoing=capture(outlet),state=create(outlet,outgoing,direction,preview());
+  const outgoing=capture(outlet),incoming=preview(),state=create(outlet,outgoing,direction,incoming);
+  // At either end of the bar, expose quiet canvas rather than the unchanged
+  // live view beneath the resisted outgoing snapshot.
+  if(!incoming)state.stage.style.background='var(--bg)';
   update(state,0);return state;
  }
  function update(state,offset){

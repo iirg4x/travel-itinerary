@@ -1,3 +1,5 @@
+/* Clip translated views at the root without changing vertical scroll or zoom. */
+html {overflow-x:clip;}
 /* The bar owns horizontal navigation; content and map keep their own gestures. */
 .tabbar {grid-template-columns:repeat(4,minmax(0,1fr));touch-action:pan-y pinch-zoom;}
 .tabbar .tab,.tabbar .tab-selection {touch-action:pan-y pinch-zoom;}
