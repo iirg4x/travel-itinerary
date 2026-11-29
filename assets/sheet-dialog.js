@@ -31,7 +31,7 @@ function app_sheet(innerHTML) {
   const inheritedBackdrop=retained.length?previous?.handoffBackdrop?.():null;
   const back = inheritedBackdrop || h('<div class="sheet-backdrop"></div>');
   if(!inheritedBackdrop)back.style.opacity='0';
-  const sheet = h('<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="sheet-handle" aria-hidden="true"><div class="sheet-grip"></div></div><div class="sheet-scroll">' + innerHTML + '</div></div>');
+  const sheet = h('<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="sheet-handle" aria-hidden="true"><div class="sheet-grip"></div></div><div class="sheet-scroll"><div class="sheet-content">' + innerHTML + '</div></div></div>');
   const heading = sheet.querySelector('h1,h2,h3');
   if (heading) { heading.id = heading.id || 'sheet-title-' + uid(); sheet.setAttribute('aria-labelledby', heading.id); }
   else sheet.setAttribute('aria-label', 'Trip details');
@@ -43,6 +43,9 @@ function app_sheet(innerHTML) {
 
   let phase='opening', animations=[], motionToken=0, navigationExit=false;
   let ownsBackdrop=true,backdropAnimation=null;
+  const pane=sheet.querySelector('.sheet-scroll'),content=sheet.querySelector('.sheet-content');
+  const syncOverflow=()=>{pane.dataset.overflow=String(pane.scrollHeight>pane.clientHeight+1);};
+  const overflowObserver=typeof ResizeObserver==='function'?new ResizeObserver(syncOverflow):null;
   let waiting=true, queuedFocus=null, disposeDrag=null;
   let resolveClosed;
   const ownClosed = new Promise(resolve => { resolveClosed = resolve; });
@@ -90,7 +93,7 @@ function app_sheet(innerHTML) {
     freezeBackdrop();ownsBackdrop=false;return back;
   };
   const removeListeners = () => {
-    disposeDrag?.();disposeDrag=null;
+    disposeDrag?.();disposeDrag=null;overflowObserver?.disconnect();
     document.removeEventListener('keydown', keydown);
     window.removeEventListener('popstate', pop);
     sheet.removeEventListener('input', markDirty);
@@ -203,7 +206,7 @@ function app_sheet(innerHTML) {
       const restored=animate([{transform:from},{transform:'translateY(0)'}],160),token=motionToken;
       restored?.then(()=>{if(phase==='open'&&token===motionToken)cancelMotion();});
     },
-    height:()=>sheet.getBoundingClientRect().height-((parseFloat(getComputedStyle(sheet).getPropertyValue('--sheet-edge-bleed'))||0))
+    height:()=>sheet.getBoundingClientRect().height-((parseFloat(getComputedStyle(sheet,'::after').height)||0))
   });
   // A changed hash is admitted by Router before it closes this sheet.
   const pop = () => {if(location.hash===returnRoute)requestClose();};
@@ -235,6 +238,7 @@ function app_sheet(innerHTML) {
     if(phase!=='opening' || app._activeSheet!==ui)return;
     waiting=false;sheet.inert=false;sheet.style.removeProperty('visibility');
     sheet.dataset.edgePainted='true';syncThemeColor();
+    overflowObserver?.observe(pane);overflowObserver?.observe(content);syncOverflow();
     if(!back.isConnected)sheet.before(back);
     focus(queuedFocus||sheet);
     retained.forEach(item=>item.coverWith(sheet.offsetHeight,AppMotion.duration));

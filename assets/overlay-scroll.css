@@ -5,7 +5,10 @@
 html {--sheet-edge-bleed:4px;}
 @media(max-width:700px){
  html {--sheet-edge-bleed:max(96px,var(--app-safe-bottom,0px));}
- html:has(.sheet[data-edge-painted]) {background:linear-gradient(to top,var(--card) var(--sheet-edge-bleed),var(--bg) var(--sheet-edge-bleed));}
+ /* Solid root/body backgrounds give the native home-indicator inset the
+    same paint even when WebKit cuts the webpage off above the physical foot. */
+ html[data-ios="true"]:has(.sheet[data-edge-painted]) {--sheet-edge-bleed:max(144px,env(safe-area-max-inset-bottom,0px),var(--app-safe-bottom,0px));background:var(--card);}
+ html[data-ios="true"]:has(.sheet[data-edge-painted]) body {background:var(--card);}
 }
 html .sheet {
  bottom:calc(-1 * var(--sheet-edge-bleed));
@@ -18,10 +21,12 @@ html .sheet::after {
 .sheet-handle:active {cursor:grabbing;}
 .sheet-handle .sheet-grip {margin:0;}
 html[data-overlay-open="true"] {overscroll-behavior:none;}
+html[data-overlay-open="true"] #appSurface {background:var(--bg);min-height:calc(100lvh + var(--app-safe-bottom));}
+.sheet-scroll[data-overflow="true"] {overflow-y:auto;}
 html[data-overlay-open="true"] #tabbar {pointer-events:none;}
 .sheet-backdrop {touch-action:pinch-zoom;overscroll-behavior:none;}
-.sheet-scroll,.pdf-scroll {overscroll-behavior:contain;}
+.pdf-scroll {overscroll-behavior:contain;}
 @media print {
  html[data-overlay-open="true"] {overflow:visible!important;}
- html[data-overlay-open="true"] body {position:static!important;overflow:visible!important;width:auto!important;}
+ html[data-overlay-open="true"] #appSurface {position:static!important;overflow:visible!important;width:auto!important;}
 }

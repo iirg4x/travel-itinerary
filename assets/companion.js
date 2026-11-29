@@ -7,7 +7,7 @@ import { View } from './router.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
 import { timelineProgress } from './timeline-progress.js';
-import { mountTripEditing, refreshTripEditor } from './trip-editor.js';
+import { mountTripEditing } from './trip-editor.js';
 import { cIcon, companionDayIndex, tripHeading, tripDaySelector, centerTripDay, companionURL, companionVisits, tripPath } from './trip-presenters.js';
 import { esc, svg, toast, uid } from './ui-primitives.js';
 
@@ -50,12 +50,33 @@ class CompanionTripView extends View {
   const done=!!(s._visitId&&visits[s._visitId]),active=i===next;
   const url=googleStopURL(s,context),rowKey=s._visitId?'visit:'+s._visitId:'index:'+i;
   const label=esc(s.label||'Stop'),editing=this.app._editingTripId===this.trip.id;
-  const meta=(s.time?'<span class="stop-time">'+esc(s.time)+'</span>':'')+(active?'<span class="stop-status">Next</span>':'');
+  const meta=(s.time?'<span class="stop-time">'+esc(s.time)+'</span>':'')+('<span class="stop-status" aria-hidden="'+!active+'">Next</span>');
   const tag=editing?'button':url?'a':'div';
   const attributes=editing?' type="button" aria-label="Edit '+label+'"':url?' href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Open '+label+' in Google Maps"':'';
-  const title='<'+tag+' class="stop-title" data-stop-title="'+i+'"'+attributes+(meta?' aria-describedby="stop-meta-'+i+'"':'')+'>'+
-   (meta?'<span class="stop-meta" id="stop-meta-'+i+'">'+meta+'</span>':'')+'<span class="stop-label-line"><span class="stop-name">'+label+'</span>'+(!editing&&url?cIcon('arrow'):'')+'</span></'+tag+'>';
-  return '<article class="companion-stop'+(active?' next-stop':'')+(done?' visited':'')+'" data-stop="'+i+'" data-stop-key="'+esc(rowKey)+'"><span class="rail-dot" aria-hidden="true"></span><div class="stop-main">'+title+'</div><button type="button" class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+label+'"><span class="visit-circle">'+(done?cIcon('check'):'')+'</span><span>'+(done?'Visited':'Mark visited')+'</span></button></article>';
+  const title='<'+tag+' class="stop-title" data-stop-title="'+i+'"'+attributes+(s.time||active?' aria-describedby="stop-meta-'+i+'"':'')+'>'+
+   ('<span class="stop-meta" id="stop-meta-'+i+'">'+meta+'</span>')+'<span class="stop-label-line"><span class="stop-name">'+label+'</span>'+(!editing&&url?cIcon('arrow'):'')+'</span></'+tag+'>';
+  return '<article class="companion-stop'+(active?' next-stop':'')+(done?' visited':'')+'" data-stop="'+i+'" data-stop-key="'+esc(rowKey)+'"><span class="rail-dot" aria-hidden="true"></span><div class="stop-main">'+title+'</div><button type="button" class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+label+'"><span class="visit-circle">'+cIcon('check')+'</span><span>'+(done?'Visited':'Mark visited')+'</span></button></article>';
+ }
+ // A visit updates existing DOM; replacing the rail nodes would snap their
+ // size/color instead of letting CSS interpolate from the previous state.
+ paintVisits(visits){
+  const stops=this.trip.days[this.idx]?.timeline||[];
+  const next=stops.findIndex(stop=>!stop._visitId||!visits[stop._visitId]);
+  this.el.querySelectorAll('.companion-stop[data-stop]').forEach(row=>{
+   const i=Number(row.dataset.stop),stop=stops[i];if(!stop)return;
+   const done=!!(stop._visitId&&visits[stop._visitId]),active=i===next;
+   row.classList.toggle('visited',done);row.classList.toggle('next-stop',active);
+   if(stop._visitId)row.dataset.stopKey='visit:'+stop._visitId;
+   row.querySelector('.stop-status').setAttribute('aria-hidden',String(!active));
+   const title=row.querySelector('[data-stop-title]');
+   if(stop.time||active)title.setAttribute('aria-describedby','stop-meta-'+i);
+   else title.removeAttribute('aria-describedby');
+   const button=row.querySelector('[data-visit]');
+   button.setAttribute('aria-pressed',String(done));
+   button.setAttribute('aria-label',(done?'Undo visit to ':'Mark visited: ')+(stop.label||'Stop'));
+   button.lastElementChild.textContent=done?'Visited':'Mark visited';
+  });
+  this.layoutTimeline();
  }
  /* Mutation refresh has no entrance animation. Keyed row elements survive a
     regroup/reorder so the editor can apply one transform-only FLIP sequence. */
@@ -137,7 +158,6 @@ class CompanionTripView extends View {
    if(+b.dataset.day!==this.idx)this.app.router.go(tripPath(this.trip.id,'day/'+(+b.dataset.day+1)),{resetScroll:true,dayPicker:true});
   });
   this.el.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>AppData.write(()=>{
-   const restoreFocus=document.activeElement===b,visitIndex=b.dataset.visit;
    try{
     const id=this.trip.id,snapshot=AppData.tripSnapshot();
     AppData.checkTrip(snapshot,id,this.app.store);
@@ -147,9 +167,7 @@ class CompanionTripView extends View {
     const visits={...companionVisits(this.trip.id)};visits[s._visitId]=!visits[s._visitId];
     AppData.publishTrips(this.app.store,snapshot,staged,{[key]:JSON.stringify(visits)});
     this.trip=this.app.store.get(this.trip.id);
-    if(typeof refreshTripEditor==='function')refreshTripEditor(this.app,this.trip.id);
-    else this.refresh({animate:false,preserveScroll:true});
-    if(restoreFocus){const control=this.el.querySelector('[data-visit="'+visitIndex+'"]');if(control)control.focus({preventScroll:true});}
+    if(this.el.isConnected)this.paintVisits(visits);
    }catch(e){toast(e.message||'Could not save this visit');}
   }));
   centerTripDay(this.el);

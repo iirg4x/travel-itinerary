@@ -42,19 +42,23 @@
  top:var(--rail-start);height:var(--rail-length);
  background:linear-gradient(to bottom,var(--rail-color),var(--rail-color) 88%,transparent);
 }
-.trip-view .itinerary-area-title {display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 7px;margin:0 0 8px;font-size:1.125rem;font-weight:725;line-height:1.24;letter-spacing:-.016em;overflow-wrap:anywhere;}
-.trip-view .itinerary-area:not(:has(.next-stop)) .itinerary-area-title {margin-bottom:3px;}
+.trip-view .itinerary-area-title {display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 7px;margin:0 0 5px;font-size:1.125rem;font-weight:725;line-height:1.24;letter-spacing:-.016em;overflow-wrap:anywhere;}
 .itinerary-inline-locality {display:inline-flex;align-items:baseline;gap:6px;color:var(--text-muted);font-size:.875rem;font-weight:450;letter-spacing:0;}
 .itinerary-subarea {min-width:0;}
 .itinerary-subarea + .itinerary-subarea {margin-top:8px;}
 .itinerary-subarea-title {margin:1px 0 3px var(--trip-rail-inset);color:var(--text-muted);font-size:.8125rem;font-weight:600;line-height:1.35;overflow-wrap:anywhere;}
 .itinerary-pois {padding-inline-start:var(--trip-rail-inset);}
-.itinerary-groups .companion-stop {display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"main visit";align-items:center;gap:0 3px;min-height:50px;margin:0;padding:1px 0 1px 11px;border:0;border-radius:12px;background:transparent;}
+.itinerary-groups .companion-stop {display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"main visit";align-items:center;gap:0 3px;min-height:54px;margin:0;padding:1px 0 1px 11px;border:0;border-radius:12px;background:transparent;}
 .itinerary-groups .companion-stop:before {display:none;}
-.itinerary-groups .companion-stop.next-stop {min-height:54px;background:var(--trip-next);}
-.itinerary-groups .rail-dot {left:-15px;top:22px;width:7px;height:7px;border:0;background:var(--trip-dot);box-shadow:none;pointer-events:none;}
-.itinerary-groups .next-stop .rail-dot {top:10px;width:9px;height:9px;}
-.itinerary-groups .visited .rail-dot {background:var(--accent);}
+.itinerary-groups .companion-stop.next-stop {background:var(--trip-next);}
+.itinerary-groups .rail-dot {left:-15px;top:21px;width:8px;height:8px;border:0;background:transparent;box-shadow:none;pointer-events:none;}
+.itinerary-groups :is(.visited,.next-stop) .rail-dot {background:transparent;box-shadow:none;}
+.itinerary-groups .rail-dot::before {
+ content:"";position:absolute;inset:0;border-radius:50%;background-color:var(--trip-dot);transform:scale(.86);
+ transition:transform .24s var(--ease),background-color .24s var(--ease);
+}
+.itinerary-groups .next-stop .rail-dot::before {transform:scale(1.12);}
+.itinerary-groups .visited .rail-dot::before {background-color:var(--accent);transform:scale(1.18);}
 .itinerary-groups .stop-main {display:block;grid-area:main;min-width:0;padding-block:5px;}
 .itinerary-groups .stop-title {display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;width:100%;min-height:44px;padding:0;margin:0;font-size:.9375rem;font-weight:650;line-height:1.24;letter-spacing:0;text-align:left;}
 .itinerary-groups .stop-label-line {display:inline-flex;align-items:baseline;gap:7px;max-width:100%;}
@@ -65,10 +69,12 @@
 .itinerary-groups .next-stop .stop-time {color:var(--text);}
 .itinerary-groups .stop-status {padding:1px 6px;border-radius:6px;color:var(--text-muted);background:var(--trip-completion);font-size:.75rem;font-weight:650;}
 .itinerary-groups .stop-status:before {display:none;}
+.itinerary-groups .stop-status[aria-hidden="true"] {visibility:hidden;}
 .itinerary-groups .visited .stop-name {color:var(--text-muted);}
 .itinerary-groups .visit-toggle {margin:0;align-self:center;}
 .itinerary-groups .visit-circle {width:18px;height:18px;border:0;background:var(--trip-completion);}
-.itinerary-groups .visit-circle .ic {width:13px;height:13px;}
+.itinerary-groups .visit-circle .ic {width:13px;height:13px;opacity:0;transform:scale(.75);transition:opacity .18s var(--ease),transform .24s var(--ease);}
+.itinerary-groups .visited .visit-circle .ic {opacity:1;transform:scale(1);}
 .itinerary-groups .stop-editor-actions {grid-column:1 / -1;}
 .trip-is-editing .stop-label-line>.ic {display:none;}
 .itinerary-leg {display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;margin:16px 0 0;padding:0;font-size:var(--text-small);line-height:1.5;color:var(--text-muted);overflow-wrap:anywhere;}

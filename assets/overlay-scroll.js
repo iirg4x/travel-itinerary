@@ -6,7 +6,7 @@ import { TabMotion } from './navigation-motion.js';
 const OverlayScroll=(()=>{
  const owners=new Map();
  let saved=null,touch=null;
- const bodyProps=['position','top','left','right','width','overflow','padding-right'];
+ const surfaceProps=['position','top','left','right','width','overflow','padding-right'];
  const rootProps=['overflow-x','overflow-y','scroll-behavior'];
  const snapshot=(style,properties)=>properties.map(name=>[name,style.getPropertyValue(name),style.getPropertyPriority(name)]);
  const restore=(style,values)=>values.forEach(([name,value,priority])=>value?style.setProperty(name,value,priority):style.removeProperty(name));
@@ -20,14 +20,15 @@ const OverlayScroll=(()=>{
  const position=()=>saved?{x:saved.x,y:saved.y}:{x:window.scrollX||0,y:window.scrollY||0};
  function freeze(){
   const root=document.documentElement,body=document.body,bar=document.getElementById('tabbar');
+  const surface=document.getElementById('appSurface')||body;
   const p=position(),gutter=Math.max(0,window.innerWidth-root.clientWidth);
-  saved={...p,body:snapshot(body.style,bodyProps),root:snapshot(root.style,rootProps),bar,barInert:bar?.inert,background:new Map()};
+  saved={...p,surface,surfaceStyles:snapshot(surface.style,surfaceProps),root:snapshot(root.style,rootProps),bar,barInert:bar?.inert,background:new Map()};
   for(const id of ['appbar','outlet']){const element=document.getElementById(id);if(element){saved.background.set(element,element.inert);element.inert=true;}}
-  // Fixed-body anchoring is required on iOS, where overflow:hidden alone can
-  // still let a backdrop drag move the document. No transform lifts the sheet.
+  // Freeze the page, not the body holding the drawer. Safari can rebase or
+  // clip a fixed drawer in a frozen body when it adjusts the visible viewport.
   root.dataset.overlayOpen='true';root.style.overflow='hidden';
-  body.style.position='fixed';body.style.top=-p.y+'px';body.style.left=-p.x+'px';body.style.right='0';body.style.width='100%';body.style.overflow='hidden';
-  if(gutter)body.style.paddingRight=(parseFloat(getComputedStyle(body).paddingRight)||0)+gutter+'px';
+  surface.style.position='fixed';surface.style.top=-p.y+'px';surface.style.left=-p.x+'px';surface.style.right='0';surface.style.width='100%';surface.style.overflow='hidden';
+  if(gutter)surface.style.paddingRight=(parseFloat(getComputedStyle(surface).paddingRight)||0)+gutter+'px';
   body.classList.add('no-scroll');
   if(typeof TabMotion!=='undefined'&&TabMotion.setBarVisible)TabMotion.setBarVisible(false,{modal:true});
   else if(bar)bar.inert=true;
@@ -35,7 +36,7 @@ const OverlayScroll=(()=>{
  function thaw(){
   if(!saved)return;const previous=saved;saved=null;touch=null;
   const root=document.documentElement,body=document.body;
-  restore(body.style,previous.body);restore(root.style,previous.root);
+  restore(previous.surface.style,previous.surfaceStyles);restore(root.style,previous.root);
   delete root.dataset.overlayOpen;
   previous.background.forEach((value,element)=>{if(element.isConnected)element.inert=value;});
   if(typeof TabMotion!=='undefined'&&TabMotion.setBarVisible)TabMotion.setBarVisible(true,{modal:true});
