@@ -6,12 +6,12 @@ A self-hosted travel companion with five trip tabs: **Trip**, **Map**, **Spendin
 
 - **Trip:** choose a day, read stops under main-area and optional subarea headings, open directions, and mark or unmark a visit. **Map** shows the selected day; **Edit** provides stop editing and **Group stops** for assigning several adjacent stops together. Stop details can include opening hours, parking, entry fees, duration, notes and booking links.
 - **Map:** shows the selected day and keeps the same date as Trip. Stops with known locations appear as pins; the activity card includes unpinned stops too. The bundled geographic overview works without street tiles.
-- **Essentials:** selected-day information is highlighted first. Saved tickets, the preparation checklist, and Trip & data share one group. Stays, bookings and notes are under Trip & data; Appearance is separate. Each row opens the same style of sliding drawer.
+- **Essentials:** the selected day’s available ticket opens from the featured card. Saved stays, bookings and documents open individually; pinned notes are readable inline. Use Add to attach a document, save a booking or write a note.
 - **Spending:** starts on the selected itinerary day, with adjacent-day arrows and matching totals, categories and Activity. **Whole trip** remains a secondary period for all expenses, including prepaid, undated and out-of-range entries. New expenses start on the selected day; existing expense dates are unchanged. Original currencies remain visible alongside converted totals.
 - **Converter:** tap either amount to edit it; the other updates using the selected currencies. Each card has a native currency picker, and the borderless keypad includes backspace and Clear for the active amount. The keypad sits in the lower portrait thumb area; short screens and enlarged text scroll instead of clipping. It uses the same rate table as Spending, remembers the pair and never creates an expense. Unavailable conversions show an inline error.
 - **Share a day:** open **Day information → Share this day**. Review the snapshot, then Share, Copy or Save. It contains only stop names, valid times and rebuilt coordinate-only map links; notes, bookings, expenses and other hidden fields are excluded. The full itinerary JSON export is separate and can contain private plan information.
 - **Spending report:** open Spending options, then **Export spending report**. The report uses the browser's print/save-as-PDF flow and includes a return control.
-- **Appearance:** light and dark modes follow the saved choice, initially using the device preference.
+- **Trip preparation and data:** open the ellipsis in the Trip header. Appearance is under **Your Trips → App settings**. Full backup remains on the Your Trips action bar.
 
 Tap a bottom tab or swipe horizontally on the bottom bar to move to a neighboring tab. Content slides in the corresponding direction; a short canceled swipe returns to the current view. Swiping the map or page keeps its normal behavior. Reduced Motion switches views immediately. Tap Spending again to leave Activity, filters or options and return to its overview. Unsaved expense changes require confirmation before leaving. Modal drawers slide the tab bar out of reach and lock the background through their exit animation; their own content stays scrollable. The bar returns only after the modal has left, and remains inert until its entrance finishes. Route and Activity windows use directional slides; stationary backdrop and currency-result changes use opacity only. Root and inner-scroller overscroll are contained where supported, without intercepting map/pinch/tab gestures or changing history. Safari and iOS can reserve browser/system gestures that a PWA cannot disable reliably.
 
@@ -29,8 +29,8 @@ The existing import and editing paths remain distinct:
 | --- | --- |
 | Import a whole trip from a file | **Your Trips → Import → Choose from Files** |
 | Paste a whole trip | **Paste itinerary JSON**, or the import sheet's text area |
-| Edit the current trip's JSON | **Essentials** → **Trip & data** → **Edit trip / JSON** |
-| Paste or edit one day only | Select the day → tap **Day N of M** in **Trip** or **Day N information** in **Essentials** → **Paste or edit this day's JSON** |
+| Edit the current trip's JSON | **Trip → ⋯ → Edit JSON** |
+| Paste or edit one day only | Select the day → tap **Day N of M** in **Trip** → **Paste or edit this day's JSON** |
 
 A single-day paste is a day object, not a complete trip or backup. Existing hash links to trips, days, maps, spending, currency and prep remain supported; the Trip tab is the main itinerary view.
 
@@ -65,7 +65,7 @@ These files serve different purposes:
 | **Export itinerary JSON** | One trip's itinerary, stop metadata, accommodation, booking links and checklist definitions | Sharing or editing an itinerary; importing it as a trip |
 | **Back up all data** | All saved trips, expenses, visited status, daily and prep checklist progress, active trip/day, navigation state, appearance, converter choices, saved FX data and local ticket files | Moving or recovering the app's complete local state |
 
-**An itinerary export does not include expenses or saved checklist/visit progress.** Use **Back up all data** from **Your Trips** or **Essentials → Trip & data** before moving to another browser, device, app installation or origin.
+**An itinerary export does not include expenses or saved checklist/visit progress.** Use **Back up all data** from **Your Trips** before moving to another browser, device, app installation or origin.
 
 To recover a full backup, choose **Restore a backup**, select the backup file and confirm **Restore backup**. The app validates the backup before applying it. **Restore replaces this app's saved data in the current browser/app context**; export a backup first if you want to keep that state. A full backup belongs in Restore, not in itinerary import.
 

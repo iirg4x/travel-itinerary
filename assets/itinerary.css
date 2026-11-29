@@ -86,3 +86,7 @@
 @media screen {
  body:has(.tabbar.show):after {content:"";position:fixed;left:0;right:0;bottom:0;height:calc(var(--tabbar-footprint,var(--tabbar-h)) + var(--tabbar-bottom) + 8px);background:var(--bg);z-index:50;}
 }
+.trip-view .trip-header {position:relative;}
+.trip-view .trip-header h1 {padding-inline-end:44px;}
+.trip-menu-trigger {position:absolute;inset:0 -4px auto auto;display:grid;place-items:center;width:44px;height:44px;color:var(--accent);border:0;border-radius:10px;}
+.trip-menu-trigger .ic {width:21px;height:21px;}

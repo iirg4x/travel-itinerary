@@ -1,3 +1,4 @@
+import { openTripPreparation } from './trip-utilities.js';
 import { isoLocal } from './dates.js';
 import { ItineraryModel } from './itinerary-model.js';
 import { AppMotion } from './motion.js';
@@ -125,6 +126,8 @@ class CompanionTripView extends View {
   if(typeof ResizeObserver==='function'){this._railObserver=new ResizeObserver(()=>this.layoutTimeline());this.el.querySelectorAll('.itinerary-area').forEach(area=>this._railObserver.observe(area));}
   else{this._railResize=()=>this.layoutTimeline();window.addEventListener('resize',this._railResize);}
   this.el.querySelector('#tripSwitch').onclick=()=>this.app.openTripSwitcher();
+  this.el.querySelector('#tripMenuTrigger').onclick=()=>this.app.openTripMenu(this.trip);
+  if(this.params.section==='prep')queueMicrotask(()=>{if(this.app.router.current===this)openTripPreparation(this.app,this.trip);});
   const dayTools=this.el.querySelector('#dayTools');if(dayTools)dayTools.onclick=()=>this.app.openDayInformation(this.trip,this.idx);
   this.el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
    if(+b.dataset.day!==this.idx)this.app.router.go(tripPath(this.trip.id,'day/'+(+b.dataset.day+1)),{resetScroll:true,dayPicker:true});
