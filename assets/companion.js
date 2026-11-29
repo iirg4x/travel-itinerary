@@ -7,6 +7,7 @@ import { View } from './router.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
 import { timelineProgress } from './timeline-progress.js';
+import { attachTripDaySwipe } from './trip-day-swipe.js';
 import { mountTripEditing } from './trip-editor.js';
 import { cIcon, companionDayIndex, tripHeading, tripDaySelector, centerTripDay, mountTripDayAnchor, companionURL, companionVisits, tripPath } from './trip-presenters.js';
 import { esc, svg, toast, uid } from './ui-primitives.js';
@@ -133,7 +134,7 @@ class CompanionTripView extends View {
   });
   this._railFrame=this._editorMotionDriver||this._editorMotion?.some(motion=>motion.playState==='running'||motion.pending)?requestAnimationFrame(()=>this.layoutTimeline()):0;
  }
- unmount(){this._disposeDayAnchor?.();this._dayReveal?.finish();this._editorMotionDriver=null;this._editorMotion?.forEach(motion=>motion.cancel());this._railObserver?.disconnect();if(this._railFrame)cancelAnimationFrame(this._railFrame);if(this._railResize)window.removeEventListener('resize',this._railResize);}
+ unmount(){this._disposeTripSwipe?.();this._disposeDayAnchor?.();this._dayReveal?.finish();this._editorMotionDriver=null;this._editorMotion?.forEach(motion=>motion.cancel());this._railObserver?.disconnect();if(this._railFrame)cancelAnimationFrame(this._railFrame);if(this._railResize)window.removeEventListener('resize',this._railResize);}
 
  revealDay(){
   const timeline=this.el.querySelector('.companion-timeline:not(:empty),.companion-empty-day');
@@ -154,9 +155,15 @@ class CompanionTripView extends View {
   this.el.querySelector('#tripMenuTrigger').onclick=()=>this.app.openTripMenu(this.trip);
   if(this.params.section==='prep')queueMicrotask(()=>{if(this.app.router.current===this)openTripPreparation(this.app,this.trip);});
   const dayTools=this.el.querySelector('#dayTools');if(dayTools)dayTools.onclick=()=>this.app.openDayInformation(this.trip,this.idx);
-  this.el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
-   if(+b.dataset.day!==this.idx)this.app.router.go(tripPath(this.trip.id,'day/'+(+b.dataset.day+1)),{resetScroll:true,dayPicker:true});
-   else centerTripDay(this.el,{smooth:!AppMotion.reduced()});
+  const selectDay=index=>{
+   if(index===this.idx){centerTripDay(this.el,{smooth:!AppMotion.reduced()});return;}
+   if(index>=0&&index<this.trip.days.length)this.app.router.go(tripPath(this.trip.id,'day/'+(index+1)),{resetScroll:true,dayPicker:true});
+  };
+  this.el.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>selectDay(Number(button.dataset.day)));
+  this._disposeTripSwipe?.();
+  this._disposeTripSwipe=attachTripDaySwipe(this.el,{
+   canStart:()=>this.el.isConnected&&!this.app._activeSheet&&!this.app._closingSheet,
+   step:direction=>selectDay(this.idx+direction)
   });
   this.el.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>AppData.write(()=>{
    try{
