@@ -35,8 +35,16 @@ test('new full-page landing has its own heading, scannable real metadata and imp
 test('empty first install has no fake trip or disabled dead-end',()=>{const html=run('new TripLibraryView({...landingApp,store:{list:()=>[]}},{}).render()');assert.match(html,/Start with your itinerary/);assert.match(html,/Choose from Files/);assert.match(html,/Restore a backup/);assert.doesNotMatch(html,/data-trip=/);});
 test('trip activation uses exact saved-day route without changing stored content',()=>{run('landing.open(sampleTrip.id)');assert.equal(run('landingApp.router.path'),'/trip/fiction%20%2F%20%25/day/3');assert.deepEqual(Object.fromEntries(memory),protectedKeys);});
 test('title switcher returns the full page, leaving navigation admission to Router',()=>{assert.equal(run('App.prototype.openTripSwitcher.call(landingApp)'),true);assert.equal(run('landingApp.router.path'),'/trips');});
-test('only root routes are replaced; valid trip route definitions retain identity',()=>{run(`
-const defs=[{rx:new RegExp('^/$'),factory:()=>0},{rx:new RegExp('^/trips$'),factory:()=>1},{rx:new RegExp('^/trip/([^/]+)/day/([^/]+)$'),factory:()=>2}];
-const routeApp={router:{routes:defs,add(){return this;}}};App.prototype._routes.call(routeApp);
-`);assert.equal(run('defs[0].factory().constructor.name'),'TripLibraryView');assert.equal(run('defs[1].factory().constructor.name'),'TripLibraryView');assert.equal(run('defs[2].factory()'),2);});
+test('one route table maps existing aliases and deep-link factories',()=>{run(`
+class CompactConverterView extends View{};
+class CompanionSpendingView extends View{};
+class CompanionEssentialsView extends View{};
+const defs=[];
+const routeApp={router:{add(path,factory,level){defs.push({path,factory,level});return this;}}};
+App.prototype._routes.call(routeApp);
+`);assert.equal(run('new Set(defs.map(d=>d.path)).size'),13);
+for(const [pattern,type] of [['/','TripLibraryView'],['/trips','TripLibraryView'],['/trip/:id/currency','CompactConverterView'],['/trip/:id/spend','CompanionSpendingView']]){
+ assert.equal(run('defs.find(d=>d.path==='+JSON.stringify(pattern)+').factory({id:"sample"}).constructor.name'),type);
+}
+assert.equal(run('defs.find(d=>d.path.endsWith("/prep")).factory({id:"sample"}).params.section'),'prep');});
 console.log(`${passed} trip library checks passed.`);

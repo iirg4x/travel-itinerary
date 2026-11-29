@@ -34,7 +34,7 @@ class TripLibraryView extends View {
   input.onchange=async()=>{
    if(!input.files?.[0])return;
    const file=input.files[0];button.disabled=true;this.el.querySelector('#importError').textContent='';
-   try{const id=this.app.importTripJSON(await file.text());if(this.app.router.current===this)this.open(id);}
+   try{const raw=await file.text(),id=await AppData.write(()=>this.app.importTripJSON(raw));if(this.app.router.current===this)this.open(id);}
    catch(error){if(this.el.isConnected)this.el.querySelector('#importError').textContent=error.message||'Could not import this itinerary.';}
    finally{input.value='';button.disabled=false;}
   };
@@ -43,18 +43,6 @@ class TripLibraryView extends View {
  }
 }
 
-const tripLibraryRoutes=App.prototype._routes;
-App.prototype._routes=function(){
- tripLibraryRoutes.call(this);
- // Replace the two existing entry factories, preserving every trip deep link.
- this.router.routes.forEach(route=>{if(route.rx.test('/')||route.rx.test('/trips')){route.factory=()=>new TripLibraryView(this,{});route.level=0;}});
-};
-const tripLibraryStart=App.prototype.start;
-App.prototype.start=function(){
- const landing=TripLibraryModel.launch(location.hash);
- if(landing!==location.hash)history.replaceState(null,'',landing);
- tripLibraryStart.call(this);
-};
 App.prototype.openTripSwitcher=function(){return this.router.go('/trips');};
 App.prototype.openTripLibraryOptions=function(){
  const hasTrips=this.store.list().length>0;
@@ -66,6 +54,3 @@ App.prototype.openTripLibraryOptions=function(){
  ui.$('#libraryTheme').onclick=()=>{ui.close();this.toggleTheme();};
  if(!hasTrips)ui.$('#backupAll').setAttribute('aria-description','Includes any saved tickets on this device.');
 };
-// The retained trip title becomes a clear return to the full landing page.
-const libraryTripRender=CompanionTripView.prototype.render;
-CompanionTripView.prototype.render=function(){return libraryTripRender.call(this).replace('aria-label="Switch trip"','aria-label="Your trips" data-library-return');};

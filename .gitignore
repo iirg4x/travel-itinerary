@@ -29,3 +29,6 @@ yarn-error.log*
 # Backups
 *.backup.html
 *.bak
+
+# Generated Pages artifact
+/dist/

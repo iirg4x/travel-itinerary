@@ -12,7 +12,7 @@ function setup(initial = {}) {
     get length(){ return values.size; }, key(i){ return [...values.keys()][i] ?? null; },
     getItem(k){ return values.has(k) ? values.get(k) : null; },
     setItem(k,v){ if(fail && fail(k,v)){ fail=null; throw Error('quota'); } values.set(k,String(v)); },
-    removeItem(k){ values.delete(k); }, clear(){ values.clear(); }
+    removeItem(k){ if(fail&&fail(k,null)){fail=null;throw Error('quota');} values.delete(k); }, clear(){ values.clear(); }
   };
   const document = { documentElement:{setAttribute(){}}, querySelector(){ return null; },querySelectorAll(){return [];} };
   const ctx = vm.createContext({console, confirm:()=>true, Date, URL, Blob, Set, Map, JSON, Number, Math, Object, Array, String, RegExp, Error, localStorage, document, setTimeout(){}, clearTimeout(){}, fetch:async()=>{throw Error('offline')},window:{isoLocal:d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,matchMedia:()=>({matches:false})}});
@@ -33,6 +33,31 @@ function fakeSheet(app, entries = {}) {
 (async()=>{
  test('Fresh storage stays empty; no bundled itinerary seeded',()=>{const x=setup();equal(x.app.store.list(),[]);equal(x.snap(),{});});
  test('Existing two-trip storage stays byte-for-byte unchanged at initialization',()=>{const x=setup(fixture);equal(x.snap(),fixture);assert.equal(x.app.store.activeId(),'bellora');});
+ test('Independent windows keep unrelated imports and reject same-trip conflicts',()=>{
+  const x=setup(fixture),{TripStore,App}=x.ctx.Test;
+  const other=Object.create(App.prototype);other.store=new TripStore();
+  const make=id=>({id,name:id,startDate:'2028-01-01',endDate:'2028-01-01',days:[]});
+  x.app.importTripJSON(make('extra-a'));other.importTripJSON(make('extra-b'));
+  const current=JSON.parse(x.localStorage.getItem('trips_v1'));
+  assert(current['extra-a']&&current['extra-b']);
+  x.app.store.update('bellora',{...x.app.store.trips.bellora,name:'Revised'});
+  assert.throws(()=>other.store.update('bellora',{...other.store.trips.bellora,name:'Stale'}),/changed in another window/);
+  assert.equal(JSON.parse(x.localStorage.getItem('trips_v1')).bellora.name,'Revised');
+ });
+ test('Deleted trip preferences are removed and explicit old IDs are retired',()=>{
+  const x=setup(fixture),trip=x.app.store.get('bellora');
+  x.app.store.remove('bellora');
+  for(const key of ['expenses_bellora','prep_bellora_passport','chk_bellora_2','lastday_bellora','conv_from_bellora','conv_to_bellora'])assert.equal(x.localStorage.getItem(key),null);
+  assert(JSON.parse(x.localStorage.getItem('retired_trip_ids_v1')).includes('bellora'));
+  assert.notEqual(x.app.importTripJSON({...trip,name:'Replacement'}),'bellora');
+  assert(x.app.store.get('orven'));
+ });
+ test('A legacy backup receives unique editable expense record identities without dropping records',()=>{
+  const x=setup(fixture),records=[{id:'repeat',cur:'AED',amt:10},{id:'repeat',cur:'AED',amt:20},{cur:'AED',amt:30}];
+  const repaired=x.ctx.Test.AppData.validateBackup({format:'travel-itinerary-backup',version:1,storage:{...fixture,expenses_bellora:JSON.stringify(records)}});
+  const parsed=JSON.parse(repaired.expenses_bellora);
+  assert.equal(new Set(parsed.map(r=>r.id)).size,3);equal(parsed.map(r=>r.amt),[10,20,30]);
+ });
  test('Full backup round-trip includes both trips, expenses, chk/prep, active/day, routes, theme, FX and visited',()=>{
   const initial={...fixture,visited_bellora:'{"v-synthetic":true}',unrelated_app:'keep'};const x=setup(initial);const backup=x.app.exportBackup();assert(!('unrelated_app'in backup.storage));
   const y=setup({trips_v1:'{}',visited_stale:'{}',unrelated_app:'different'});y.app.restoreBackup(JSON.stringify(backup));equal(y.ctx.Test.AppData.snapshot(),backup.storage);assert.equal(y.localStorage.getItem('unrelated_app'),'different');assert.equal(y.localStorage.getItem('visited_stale'),null);
@@ -70,7 +95,7 @@ function fakeSheet(app, entries = {}) {
  });
  test('Explicit day date is used instead of implicit start-date offset',()=>{const x=setup(fixture),trip=x.app.store.get('bellora');trip.days[0].date='2027-06-01';assert.equal(x.ctx.window.isoLocal(trip.dayDate(0)),'2027-06-01');});
  test('Stop form editing preserves hidden metadata and visit ID while updating visible fields',()=>{
-  const x=setup(fixture),stop=x.app.store.trips.bellora.days[2].timeline[1];stop._visitId='visit-edit';
+  const x=setup(fixture),stop=x.app.store.trips.bellora.days[2].timeline[1];stop._visitId='visit-edit';x.app.store.save();
   const entries={sfTime:'11:30',sfLabel:'Garden revised',sfPlace:'Fictional Bellora gardens',sfNote:'',sfKind:'normal',sfBookLabel:'Garden tickets',sfBookUrl:'https://example.com/garden'};const elements={};
   x.app.sheet=()=>({close(){},$:selector=>elements[selector]||(elements[selector]={value:entries[selector.slice(1)]||'',addEventListener(type,fn){this[type]=fn;},focus(){}})});
   x.app.openStopForm(x.app.store.get('bellora'),2,1,()=>{});elements['#sfSave'].click();const saved=x.app.store.get('bellora').days[2].timeline[1];assert.equal(saved.label,'Garden revised');assert.equal(saved.lat,45.01);assert.equal(saved.lon,12.02);assert.equal(saved.stopInfo.parking,'East gate parking');assert.equal(saved._visitId,'visit-edit');assert(!saved.note);
@@ -121,7 +146,7 @@ function fakeSheet(app, entries = {}) {
  test('Day deletion keeps earlier selections and clamps deleted final-day selections',()=>{
   const x=setup(fixture);x.app.setLastDay('bellora',0);x.app.deleteDayWithProgress('bellora',2);assert.equal(x.app.lastDay('bellora'),0);const last=x.app.store.get('bellora').dayCount-1;x.app.setLastDay('bellora',last);x.app.deleteDayWithProgress('bellora',last);assert.equal(x.app.lastDay('bellora'),last-1);
  });
- const x=setup(fixture);x.ctx.fetch=async()=>({json:async()=>({rates:{CHF:1,EUR:1,AED:4,USD:1.1}})});const ok=await x.app.fx.refresh();assert(ok);assert.equal(x.app.fx.status,'live');results.push({name:'Successful network FX refresh reports live and persists rates',status:'passed'});
+ const x=setup(fixture);x.ctx.fetch=async()=>({json:async()=>({time_last_update_unix:Math.floor(Date.now()/1000),rates:{CHF:1,EUR:1,AED:4,USD:1.1}})});const ok=await x.app.fx.refresh();assert(ok);assert.equal(x.app.fx.status,'live');results.push({name:'Successful network FX refresh reports live and persists rates',status:'passed'});
  const output={type:'Node VM model tests; not browser/device tests',passed:results.filter(r=>r.status==='passed').length,failed:results.filter(r=>r.status==='failed').length,results};
  console.log(JSON.stringify(output,null,2));if(output.failed)process.exitCode=1;
 })();

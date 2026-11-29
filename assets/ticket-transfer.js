@@ -74,3 +74,27 @@ App.prototype.openRestore = function () {
   ui.closed.then(() => { request++; prepared = null; });
   return ui;
 };
+
+App.prototype.openDeleteTrip = function(trip) {
+  const ui=this.sheet(`<h3>Delete ${esc(trip.name)}?</h3>
+    <p class="hint">This removes the itinerary, spending, progress and preferences on this device. Kept tickets remain in Saved tickets and future full backups as unlinked files.</p>
+    <p class="hint" id="deleteTripStatus" role="status"></p>
+    <div class="menu-list"><button id="deleteTripKeep">Delete trip, keep tickets</button><button class="danger" id="deleteTripPurge">Delete trip and tickets</button><button id="deleteTripCancel">Cancel</button></div>`);
+  let busy=false;
+  const run=async keepTickets=>{
+    if(busy)return;
+    busy=true;ui.sheet.dataset.dismissLocked='true';
+    const buttons=[...ui.sheet.querySelectorAll('button')];buttons.forEach(button=>button.disabled=true);
+    try{
+      await TripTickets.deleteTrip(this,trip.id,{keepTickets});
+      this._sessionLastDays?.delete(trip.id);this._converterStates?.delete(trip.id);
+      this._converterDefaultTo?.delete(trip.id);this._spendingStates?.delete(trip.id);
+      this._tripTicketRecords?.delete(trip.id);
+      delete ui.sheet.dataset.dismissLocked;ui.close();this.router.go('/trips');toast('Trip deleted');
+    }catch(error){ui.$('#deleteTripStatus').textContent=error.message||'Could not delete this trip.';}
+    finally{busy=false;delete ui.sheet.dataset.dismissLocked;buttons.forEach(button=>button.disabled=false);}
+  };
+  ui.$('#deleteTripKeep').onclick=()=>run(true);
+  ui.$('#deleteTripPurge').onclick=()=>run(false);
+  ui.$('#deleteTripCancel').onclick=()=>ui.close();ui.focus?.('#deleteTripCancel');return ui;
+};

@@ -12,8 +12,32 @@ const AppMotion = (() => {
  }
  function cancelFade(element){const state=fades.get(element);if(state)settle(state);}
  function snapshot(element,{bounded=false}={}){
-  const rect=element.getBoundingClientRect(),copy=element.cloneNode(true);
-  const originals=[element,...element.querySelectorAll('*')],copies=[copy,...copy.querySelectorAll('*')];
+  const rect=element.getBoundingClientRect();
+  const originals=[],copies=[];
+  const rows=bounded?[]:[...element.querySelectorAll('.companion-stop,.spend-row,.map-stop')];
+  // Long views need only the visible detail trees during a horizontal
+  // transition. Offscreen rows retain their dimensions and position, not
+  // controls/icons/text. A small margin covers fractional pixel rounding.
+  const placeholders=new Map();
+  if(rows.length>48)for(const row of rows){
+   const bounds=row.getBoundingClientRect();
+   if(bounds.height&&(bounds.bottom < -48 || bounds.top > window.innerHeight+48))placeholders.set(row,bounds.height);
+  }
+  function cloneVisible(node){
+   const clone=node.cloneNode(false);
+   if(node.nodeType!==1)return clone;
+   const height=placeholders.get(node);
+   if(height!==undefined){
+    clone.removeAttribute('id');clone.removeAttribute('autofocus');
+    Object.assign(clone.style,{height:height+'px',minHeight:height+'px',maxHeight:height+'px',boxSizing:'border-box',visibility:'hidden'});
+    return clone;
+   }
+   originals.push(node);copies.push(clone);
+   for(const child of node.childNodes)clone.appendChild(cloneVisible(child));
+   return clone;
+  }
+  const copy=placeholders.size?cloneVisible(element):element.cloneNode(true);
+  if(!placeholders.size){originals.push(element,...element.querySelectorAll('*'));copies.push(copy,...copy.querySelectorAll('*'));}
   originals.forEach((node,i)=>{
    const clone=copies[i];
    // Small stationary regions lose ancestor selectors when lifted out. Freeze

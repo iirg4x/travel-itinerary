@@ -17,6 +17,13 @@ const ConverterModel = Object.freeze({
     return value==='0'?key:value+key;
   },
   fetchedAt(app, from, to) {
+    if(from&&to&&app.fx.describePair){
+      const pair=app.fx.describePair(from,to);
+      const date=at=>new Date(at).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+      if(pair.quotedAt)return 'Oldest quote '+date(pair.quotedAt);
+      if(pair.fetchedAt)return 'Quote time unavailable · oldest fetch '+date(pair.fetchedAt);
+      return '';
+    }
     if(from&&to&&(from===to||spendingConversion(app,1,from,to)===null||[from,to].filter(code=>code!=='CHF').some(code=>!app.fx.rateSources?.[code]||app.fx.rateSources[code]==='fallback')))return '';
     const at=Number(app.fx.fetchedAt);
     if(!Number.isFinite(at)||at<=0||at>Date.now()+60000)return '';
@@ -27,7 +34,7 @@ const ConverterModel = Object.freeze({
     const one = spendingConversion(app, 1, from, to);
     if (one === null) return `No rate available for ${from} → ${to}.`;
     const sources = [from,to].filter(code => code !== 'CHF').map(code => app.fx.rateSources?.[code] || 'fallback');
-    const state = sources.includes('fallback') ? 'fallback' : sources.includes('saved') || online === false ? 'saved' : 'live';
+    const state=app.fx.describePair?.(from,to,{online})?.source ?? (sources.includes('fallback') ? 'fallback' : sources.includes('saved') || online === false ? 'saved' : 'live');
     const source = state === 'live' ? 'Live rate' : state === 'saved' ? 'Saved rate' : 'Estimated rate';
     const unit = one.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:6});
     return `1 ${from} = ${to} ${unit} · ${source}${state === 'fallback' ? '' : ' estimate'}`;
@@ -75,7 +82,7 @@ class CompactConverterView extends View {
       <div class="converter-keypad" role="group" aria-label="Number keypad">${['7','8','9','4','5','6','1','2','3','.','0','backspace'].map(key=>`<button type="button" data-converter-key="${key}" aria-label="${key==='backspace'?'Backspace':key==='.'?'Decimal point':key}">${key==='backspace'?'⌫':key}</button>`).join('')}</div>
       <div class="converter-presets" role="group" aria-label="Quick amounts">${['10','50','100','500','1000'].map(amount=>`<button type="button" data-converter-amount="${amount}">${Number(amount).toLocaleString('en-US')}</button>`).join('')}<button type="button" data-converter-key="clear">Clear</button></div></div>
       <div class="converter-meta"><p id="converterError" class="converter-error" role="alert" hidden></p>
-      <p id="converterRate" class="converter-rate"></p><p id="converterFetched" class="converter-fetched"></p></div>
+      <p id="converterRate" class="converter-rate"></p><p id="converterFetched" class="converter-fetched"></p><a class="converter-fetched" href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates by Exchange Rate API</a></div>
     </section>`;
   }
   isCurrent() { return this._mounted && this.el?.isConnected && this.app.router.current === this; }

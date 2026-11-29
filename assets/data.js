@@ -6,8 +6,52 @@ ICONS.folder = ICONS.folder || '<path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 
 const AppData = {
   format: 'travel-itinerary-backup',
   version: 1,
+  pendingWrites:0,
+  write(work) {
+    // A read/write IDB transaction coordinates contexts even on WebKit
+    // installations without Web Locks. Keep the independent coordinator
+    // alive while transfer jobs stage their own ticket transactions.
+    if(typeof indexedDB==='undefined') {
+      const locks=typeof navigator!=='undefined'?navigator.locks:null;
+      if(!locks?.request)return work();
+      this.pendingWrites++;
+      return locks.request('travel-itinerary-tickets',{mode:'exclusive'},work)
+        .finally(()=>{this.pendingWrites--;});
+    }
+    this.pendingWrites++;
+    if(!this.writeDb)this.writeDb=new Promise((resolve,reject)=>{
+      const request=indexedDB.open('travel-itinerary-write-lock',1);
+      request.onupgradeneeded=()=>request.result.createObjectStore('lock');
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error);
+      request.onblocked=()=>reject(Error('Close other itinerary windows and try saving again.'));
+    }).catch(error=>{this.writeDb=null;throw error;});
+    return this.writeDb.then(db=>new Promise((resolve,reject)=>{
+      const tx=db.transaction('lock','readwrite'),store=tx.objectStore('lock');
+      let started=false,done=false,failed=false,value;
+      tx.oncomplete=()=>failed?reject(value):resolve(value);
+      tx.onabort=()=>reject(value||tx.error||Error('Could not coordinate saved data.'));
+      function tick(){
+        const request=store.get('window-write');
+        request.onsuccess=()=>{
+          if(!started){
+            started=true;
+            try{
+              const result=work();
+              if(result&&typeof result.then==='function'){
+                result.then(result=>{value=result;done=true;},error=>{failed=true;value=error;done=true;});
+              }else{value=result;done=true;}
+            }catch(error){failed=true;value=error;done=true;}
+          }
+          if(!done)tick();
+        };
+      }
+      tick();
+    })).finally(()=>{this.pendingWrites--;});
+  },
+  writeModal(ui,work){return this.write(()=>ui.isCurrent?.()===false?undefined:work());},
   owns(key) {
-    return /^(trips_v1|active_trip|last_route|theme|fx_cache|expenses_.+|prep_.+|chk_.+|lastday_.+|conv_from_.+|conv_to_.+|visited_.+)$/.test(key);
+    return /^(trips_v1|retired_trip_ids_v1|active_trip|last_route|theme|fx_cache|expenses_.+|prep_.+|chk_.+|lastday_.+|conv_from_.+|conv_to_.+|visited_.+)$/.test(key);
   },
   snapshot() {
     const values = {};
@@ -34,14 +78,69 @@ const AppData = {
       throw new Error('Could not save on this device. Your previous saved data is unchanged. Check available storage and try again.');
     }
   },
+  tripSnapshot() {
+    const raw=localStorage.getItem('trips_v1'), trips=JSON.parse(raw||'{}');
+    if(!trips||typeof trips!=='object'||Array.isArray(trips))throw Error('Saved trips could not be read. Export a backup before trying again.');
+    return {raw,trips};
+  },
+  retiredTripIds() {
+    const ids=JSON.parse(localStorage.getItem('retired_trip_ids_v1')||'[]');
+    if(!Array.isArray(ids)||ids.some(id=>typeof id!=='string'))throw Error('Saved trip identities could not be read.');
+    return new Set(ids);
+  },
+  adoptTrips(store,trips) {
+    store.trips=trips;
+    store._savedTripBaseline=JSON.stringify(trips);
+  },
+  checkTrip(snapshot, id, store) {
+    const baseline=store._savedTripBaseline?JSON.parse(store._savedTripBaseline):store.trips;
+    const expected=baseline[id];
+    if(!Object.hasOwn(snapshot.trips,id)||JSON.stringify(snapshot.trips[id])!==JSON.stringify(expected))
+      throw Error('This trip changed in another window. Your draft is still here. Reopen the trip before saving again.');
+  },
+  publishTrips(store,snapshot,trips,values={},removals=[]) {
+    if(localStorage.getItem('trips_v1')!==snapshot.raw)throw Error('Trips changed in another window. Try again.');
+    this.commit({...values,trips_v1:JSON.stringify(trips)},false,removals);
+    this.adoptTrips(store,trips);
+  },
+  tripKeys(trips,id) {
+    const exact=['expenses_','lastday_','conv_from_','conv_to_','visited_'].map(prefix=>prefix+id);
+    const belongs=(key,prefix)=>key.startsWith(prefix+id+'_')&&!Object.keys(trips).some(other=>other!==id&&other.startsWith(id+'_')&&key.startsWith(prefix+other+'_'));
+    return Object.keys(this.snapshot()).filter(key=>exact.includes(key)||belongs(key,'chk_')||belongs(key,'prep_'));
+  },
+  expenseIds(records) {
+    const reserved=new Set(records.map(item=>item?.id).filter(id=>typeof id==='string'&&id.trim()));
+    const used=new Set();
+    return records.map((item,index)=>{
+      let id=item?.id;
+      if(typeof id==='string'&&id.trim()&&!used.has(id)){used.add(id);return item;}
+      id='legacy-expense-'+(index+1);
+      while(reserved.has(id)||used.has(id))id+='-';
+      used.add(id);return {...item,id};
+    });
+  },
+  prepIds(sections) {
+    const reserved=new Set(sections.flatMap(section=>(section.items||[]).map(item=>item.id).filter(Boolean))),used=new Set();
+    return sections.map((section,si)=>({...section,items:(section.items||[]).map((item,ii)=>{
+      let id=item.id;
+      if(typeof id==='string'&&id.trim()&&!used.has(id)){used.add(id);return item;}
+      id='prep-'+(si+1)+'-'+(ii+1);
+      while(reserved.has(id)||used.has(id))id+='-';
+      used.add(id);return {...item,id};
+    })}));
+  },
   validateBackup(raw) {
     const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
     if (!value || value.format !== this.format || value.version !== this.version || !value.storage || typeof value.storage !== 'object' || Array.isArray(value.storage)) {
       throw new Error('Choose a full itinerary backup. A trip-only JSON file belongs in Import itinerary.');
     }
-    const storage = value.storage;
+    const storage = { ...value.storage };
     for (const [key, entry] of Object.entries(storage)) {
       if (!this.owns(key) || typeof entry !== 'string') throw new Error('This backup contains an unsupported storage entry.');
+      if(key==='retired_trip_ids_v1'){
+        const ids=JSON.parse(entry);
+        if(!Array.isArray(ids)||ids.some(id=>typeof id!=='string'||!id.trim()))throw Error('Invalid retired trip identities.');
+      }
       if (key === 'trips_v1' || key === 'fx_cache' || /^(expenses_|chk_|visited_)/.test(key)) {
         if (!entry && key !== 'trips_v1') continue; // Legacy deletion leaves an empty expense value.
         let parsed;
@@ -54,6 +153,10 @@ const AppData = {
         } else if (/^(expenses_|chk_)/.test(key)) {
           if (!Array.isArray(parsed)) throw new Error('Invalid list in backup: ' + key);
           if (/^expenses_/.test(key) && parsed.some(item => !item || typeof item !== 'object' || Array.isArray(item) || typeof item.cur !== 'string' || !item.cur.trim() || !['string', 'number'].includes(typeof item.amt) || !Number.isFinite(Number(item.amt)))) throw new Error('Invalid expense in backup: ' + key);
+          if (/^expenses_/.test(key)) {
+            const repaired=this.expenseIds(parsed);
+            if(repaired.some((item,index)=>item!==parsed[index]))storage[key]=JSON.stringify(repaired);
+          }
           if (/^chk_/.test(key) && parsed.some(index => !Number.isInteger(index) || index < 0)) throw new Error('Invalid checklist progress in backup: ' + key);
         } else if (/^visited_/.test(key) && (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))) throw new Error('Invalid visited status in backup.');
       }
@@ -119,32 +222,55 @@ TripStore.prototype.normalizeTrip = function (obj) {
     if (result.routeMapUrl && !/^https?:\/\//i.test(result.routeMapUrl)) delete result.routeMapUrl;
     return result;
   });
+  merged.prep=AppData.prepIds(merged.prep||[]);
   return merged;
 };
 
-/* Publish staged trip edits only after all persistent writes succeed. */
+/* Rebase unrelated records on the newest persistent snapshot; never replace a
+   trip whose original bytes no longer match the editor's view. */
+const originalSlug=TripStore.prototype.slug;
+TripStore.prototype.slug=function(name){
+  let id=originalSlug.call(this,name),suffix=2,base=id;
+  const retired=AppData.retiredTripIds();
+  while(retired.has(id)||Object.hasOwn(this.trips,id))id=base+'-'+suffix++;
+  return id;
+};
+function provisionTrip(store,obj){
+  const trip=store.normalizeTrip(obj),retired=AppData.retiredTripIds();
+  if(retired.has(trip.id)||Object.hasOwn(store.trips,trip.id)||AppData.tripKeys(store.trips,trip.id).length) {
+    const base=store.slug(trip.name);let id=base,suffix=2;
+    while(retired.has(id)||Object.hasOwn(store.trips,id)||AppData.tripKeys(store.trips,id).length)id=base+'-'+suffix++;
+    trip.id=id;
+  }
+  return trip;
+}
+TripStore.prototype.refreshFromStorage=function(){
+  const snapshot=AppData.tripSnapshot();
+  if(snapshot.raw&&snapshot.raw!==this._savedTripBaseline)AppData.adoptTrips(this,snapshot.trips);
+};
 TripStore.prototype.add = function (obj) {
-  const trip = this.normalizeTrip(obj);
-  const trips = { ...this.trips, [trip.id]: trip };
-  AppData.commit({ trips_v1: JSON.stringify(trips) });
-  this.trips = trips;
-  return trip.id;
+  const snapshot=AppData.tripSnapshot(),stage=Object.create(TripStore.prototype);
+  stage.trips={...snapshot.trips};
+  const trip=provisionTrip(stage,obj); stage.trips[trip.id]=trip;
+  AppData.publishTrips(this,snapshot,stage.trips); return trip.id;
 };
 TripStore.prototype.update = function (id, obj) {
-  if (!this.trips[id]) throw new Error('Trip not found.');
-  const trips = { ...this.trips, [id]: { ...obj, id } };
-  AppData.commit({ trips_v1: JSON.stringify(trips) });
-  this.trips = trips;
+  const snapshot=AppData.tripSnapshot();
+  AppData.checkTrip(snapshot,id,this);
+  AppData.publishTrips(this,snapshot,{...snapshot.trips,[id]:{...obj,id}});
 };
-TripStore.prototype.remove = function (id) {
-  if (!this.trips[id]) return;
-  const trips = { ...this.trips };
-  delete trips[id];
-  const writes = { trips_v1: JSON.stringify(trips), ['expenses_' + id]: '' };
-  if (Storage.get('active_trip') === id) writes.active_trip = Object.keys(trips)[0] || '';
-  AppData.commit(writes);
-  this.trips = trips;
-  if (this._sessionActive === id) this._sessionActive = Object.keys(trips)[0] || null;
+TripStore.prototype.remove = function (id,extra={}) {
+  if (!Object.hasOwn(this.trips,id)) return;
+  const snapshot=AppData.tripSnapshot();
+  AppData.checkTrip(snapshot,id,this);
+  const trips={...snapshot.trips};delete trips[id];
+  const retired=AppData.retiredTripIds();retired.add(id);
+  const writes={...extra,retired_trip_ids_v1:JSON.stringify([...retired])};
+  if (Storage.get('active_trip')===id) writes.active_trip=Object.keys(trips)[0]||'';
+  const route=Storage.get('last_route'),segment=route?.match(/^\/trip\/([^/]+)(?:\/|$)/)?.[1];
+  if(segment)try{if(decodeURIComponent(segment)===id)writes.last_route='/trips';}catch(_){}
+  AppData.publishTrips(this,snapshot,trips,writes,AppData.tripKeys(snapshot.trips,id));
+  if(this._sessionActive===id)this._sessionActive=null;
 };
 
 App.prototype.deleteDayWithProgress = function (tripId, index) {
@@ -153,8 +279,9 @@ App.prototype.deleteDayWithProgress = function (tripId, index) {
   const calendar = new Trip(original);
   const next = { ...original, days: original.days.map((day, i) => ({ ...day, date: day.date || window.isoLocal(calendar.dayDate(i)) })) };
   next.days.splice(index, 1);
-  const trips = { ...this.store.trips, [tripId]: next };
-  const writes = { trips_v1: JSON.stringify(trips) }, removals = [];
+  const snapshot=AppData.tripSnapshot();AppData.checkTrip(snapshot,tripId,this.store);
+  const trips = { ...snapshot.trips, [tripId]: next };
+  const writes = {}, removals = [];
   for (let i = index; i < original.days.length; i++) {
     const key = 'chk_' + tripId + '_' + i;
     const source = i + 1 < original.days.length ? Storage.get('chk_' + tripId + '_' + (i + 1)) : null;
@@ -170,8 +297,7 @@ App.prototype.deleteDayWithProgress = function (tripId, index) {
     let routeId; try { routeId = decodeURIComponent(match[1]); } catch (_) {}
     if (routeId === tripId) writes.last_route = '/trip/' + encodeURIComponent(tripId) + '/day/' + (remap(Number(match[2]) - 1) + 1) + (match[3] || '');
   }
-  AppData.commit(writes, false, removals);
-  this.store.trips = trips;
+  AppData.publishTrips(this.store,snapshot,trips,writes,removals);
   if (!this._sessionLastDays) this._sessionLastDays = new Map();
   this._sessionLastDays.set(tripId, remapped);
   return remapped;
@@ -193,15 +319,15 @@ App.prototype.importTripJSON = function (raw) {
   const inputs = Array.isArray(obj) ? obj : [obj];
   if (!inputs.length) throw new Error('No itineraries found.');
   const stage = Object.create(TripStore.prototype);
-  stage.trips = { ...this.store.trips };
+  const snapshot=AppData.tripSnapshot();
+  stage.trips = { ...snapshot.trips };
   let lastId;
   inputs.forEach(input => {
-    const trip = stage.normalizeTrip(input);
+    const trip = provisionTrip(stage,input);
     stage.trips[trip.id] = trip;
     lastId = trip.id;
   });
-  AppData.commit({ trips_v1: JSON.stringify(stage.trips), active_trip: lastId });
-  this.store.trips = stage.trips;
+  AppData.publishTrips(this.store,snapshot,stage.trips,{active_trip:lastId});
   this.store._sessionActive = lastId;
   return lastId;
 };
@@ -224,7 +350,7 @@ App.prototype.restoreBackup = function (raw) {
 /* In-memory activation is separate from persistent publication so ticket
    restores can commit their staged generation once, then activate that state. */
 App.prototype.applyBackupStorage = function (storage) {
-  this.store.trips = JSON.parse(storage.trips_v1);
+  AppData.adoptTrips(this.store,JSON.parse(storage.trips_v1));
   this.store._sessionActive = null;
   this._sessionLastDays = new Map();
   this._converterStates?.clear();
@@ -305,14 +431,14 @@ App.prototype.openImport = function (onDone) {
       .then(text => this.copyText(text)).then(() => toast('JSON guide copied')).catch(() => toast('Could not load the JSON guide'));
   });
   ui.$('#impCancel').addEventListener('click', ui.close);
-  ui.$('#impGo').addEventListener('click', () => {
+  ui.$('#impGo').addEventListener('click', () => AppData.writeModal(ui,() => {
     try {
       if (!ui.$('#impText').value.trim()) throw new Error('Choose a file or paste itinerary JSON.');
       const id = this.importTripJSON(ui.$('#impText').value);
       ui.close(); toast('Itinerary imported');
       if (onDone) onDone(id); else this.router.go('/trip/' + encodeURIComponent(id) + '/overview');
     } catch (error) { ui.$('#impError').textContent = error.message || 'Import failed.'; }
-  });
+  }));
   return ui;
 };
 
@@ -341,10 +467,11 @@ App.prototype.replaceDayJSON = function (tripId, index, obj) {
   });
   const next = { ...original, days: original.days.slice() };
   next.days[index] = day;
-  const trips = { ...this.store.trips, [tripId]: next };
+  const snapshot=AppData.tripSnapshot();AppData.checkTrip(snapshot,tripId,this.store);
+  const trips = { ...snapshot.trips, [tripId]: next };
   const key = 'chk_' + tripId + '_' + index;
   const existing = Storage.get(key);
-  const writes = { trips_v1: JSON.stringify(trips) };
+  const writes = {};
   if (existing) {
     const checked = Storage.getJSON(key, []);
     const used = new Set();
@@ -356,8 +483,7 @@ App.prototype.replaceDayJSON = function (tripId, index, obj) {
     }).filter(i => i >= 0);
     writes[key] = JSON.stringify(remapped);
   }
-  AppData.commit(writes);
-  this.store.trips = trips;
+  AppData.publishTrips(this.store,snapshot,trips,writes);
   return index;
 };
 

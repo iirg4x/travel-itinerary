@@ -5,7 +5,7 @@ function setup({days=3,last=1,id='sample'}={}){
  class App{};App.prototype.start=function(){};
  const context={App,Map,Object,Number,Promise,Math,encodeURIComponent,esc:String,svg:x=>'<svg>'+x+'</svg>',cIcon:x=>'<svg>'+x+'</svg>',tripPath:(id,tail)=>'/trip/'+encodeURIComponent(id)+'/'+tail};vm.createContext(context);
  const c=read('companion.js'),s=read('spending.js');
- vm.runInContext(c.slice(c.indexOf('App.prototype.tabItems=function'),c.indexOf('App.prototype.start=function')),context);
+ vm.runInContext(c.slice(c.indexOf('App.prototype.tabItems=function'),c.indexOf('App.prototype.openEssentials=function')),context);
  vm.runInContext(s.slice(s.indexOf('App.prototype.resetSpendingOverview=function'),s.indexOf('class CompanionSpendingView extends View')),context);
  vm.runInContext(read('tab-navigation.js')+';globalThis.navigation=TabNavigation;',context);
  const app=new App(),trip={id,days:Array.from({length:days},()=>({timeline:[]}))},calls=[];

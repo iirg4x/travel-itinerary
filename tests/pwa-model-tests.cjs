@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('node:path');
 const vm = require('vm');
+const { webcrypto } = require('node:crypto');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const workerCode = fs.readFileSync(root + '/service-worker.js', 'utf8');
@@ -8,7 +9,7 @@ const registerCode = fs.readFileSync(root + '/assets/register.js', 'utf8');
 const results = [];
 async function test(name, run) { await run(); results.push({ name, result: 'PASS' }); console.log('PASS ' + name); }
 function setupWorker(options = {}) {
-  const listeners = {}, stores = new Map(), state = { fetched: [], skip: 0, claim: 0, offline: false, fail: null, html: null, putFail: null, clients: [], messages: [] };
+  const listeners = {}, stores = new Map(), state = { fetched: [], skip: 0, claim: 0, offline: false, fail: null, html: null, oldAsset: null, putFail: null, clients: [], messages: [] };
   const normalize = x => new URL(typeof x === 'string' ? x : x.url || x.href, 'https://example.test/travel-itinerary/').href;
   const cache = name => {
     if (!stores.has(name)) stores.set(name, new Map());
@@ -27,12 +28,14 @@ function setupWorker(options = {}) {
   }
   const context = vm.createContext({
     self: { registration: { scope: 'https://example.test/travel-itinerary/' }, addEventListener(type, callback) { listeners[type] = callback; }, async skipWaiting() { state.skip++; }, clients: { async matchAll() { return state.clients; }, async claim() { state.claim++; } } },
-    caches, Request, Response, Headers, URL, MessageChannel: Channel, setTimeout, clearTimeout,
-    fetch: async request => { const url = normalize(request); state.fetched.push(url); if (state.offline) throw new Error('offline'); if (state.fail && url.endsWith(state.fail)) return new Response('unavailable', { status: 503 }); if (state.html && url.endsWith(state.html)) return new Response('<html>fallback</html>', { headers: { 'content-type': 'text/html' } }); return new Response('asset:' + url, { headers: { 'content-type': url.endsWith('.js') ? 'text/javascript' : url.endsWith('.png') ? 'image/png' : 'text/plain' } }); }
+    caches, Request, Response, Headers, URL, MessageChannel: Channel, setTimeout, clearTimeout, crypto: webcrypto,
+    fetch: async request => { const url = normalize(request); state.fetched.push(url); if (state.offline) throw new Error('offline'); if (state.fail && url.endsWith(state.fail)) return new Response('unavailable', { status: 503 }); if (state.html && url.endsWith(state.html)) return new Response('<html>fallback</html>', { headers: { 'content-type': 'text/html' } }); const parsed = new URL(url); const prefix = '/travel-itinerary/'; const file = parsed.pathname.startsWith(prefix) ? path.join(root, parsed.pathname.slice(prefix.length) || 'index.html') : '';
+      const body = state.oldAsset && url.endsWith(state.oldAsset) ? '/* old but correctly typed asset */' : file && fs.existsSync(file) && fs.statSync(file).isFile() ? fs.readFileSync(file) : 'asset:' + url;
+      return new Response(body, { headers: { 'content-type': url.endsWith('.js') ? 'text/javascript' : url.endsWith('.png') ? 'image/png' : 'text/plain' } }); }
   });
   vm.runInContext(workerCode, context);
   return {
-    state, stores, cache, context,
+    state, stores, cache, context, shell: vm.runInContext('SHELL_CACHE', context),
     async fire(type, fields = {}) { const waits = []; let response; listeners[type]({ ...fields, waitUntil(promise) { waits.push(promise); }, respondWith(promise) { response = promise; } }); await Promise.all(waits); return response && await response; },
     client(url, ready) { return { url, postMessage(message, ports) { if (ready !== undefined) ports[0].postMessage({ ready }); } }; },
     request(path, mode = 'same-origin') { return { url: new URL(path, 'https://example.test/travel-itinerary/').href, method: 'GET', mode }; }
@@ -58,17 +61,36 @@ function setupPage({ editing = false, focus = false, ticketBusy = false, control
   return { state, document, navigator, window, registration, async ready() { await new Promise(resolve => setImmediate(resolve)); }, fire(type, fields = {}) { swEvents[type](fields); }, button() { return document.getElementById('updateBanner').querySelector('button'); }, message() { return document.querySelector('#updateBanner [data-update-message]').textContent; } };
 }
 (async () => {
-  await test('complete install precaches all 45 local assets without skipWaiting', async () => {
-    const w = setupWorker(); await w.fire('install'); assert.equal(w.stores.get('swiss-shell-v90').size, 45); assert.equal(w.state.skip, 0); assert(w.state.fetched.every(x => x.startsWith('https://example.test/travel-itinerary/')));
+  await test('complete install precaches all declared local assets without skipWaiting', async () => {
+    const w = setupWorker(); await w.fire('install'); assert.equal(w.stores.get(w.shell).size, vm.runInContext('SHELL_ASSETS.length', w.context)); assert.equal(w.state.skip, 0); assert(w.state.fetched.every(x => x.startsWith('https://example.test/travel-itinerary/')));
   });
   await test('missing script rejects install and preserves the old shell', async () => {
-    const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); w.state.fail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v69')); assert(!w.stores.has('swiss-shell-v90'));
+    const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); w.state.fail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v69')); assert(!w.stores.has(w.shell));
   });
   await test('cache quota failure removes the incomplete new cache', async () => {
-    const w = setupWorker(); await w.cache('swiss-shell-v74').put('./index.html', new Response('old')); w.state.putFail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v74')); assert(!w.stores.has('swiss-shell-v90'));
+    const w = setupWorker(); await w.cache('swiss-shell-v74').put('./index.html', new Response('old')); w.state.putFail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v74')); assert(!w.stores.has(w.shell));
   });
   await test('HTML fallback masquerading as JavaScript rejects install', async () => {
-    const w = setupWorker(); w.state.html = '/assets/legacy.js'; await assert.rejects(w.fire('install')); assert(!w.stores.has('swiss-shell-v90'));
+    const w = setupWorker(); w.state.html = '/assets/legacy.js'; await assert.rejects(w.fire('install')); assert(!w.stores.has(w.shell));
+  });
+  await test('mixed release bytes preserve the old verified shell', async () => {
+    const w = setupWorker();
+    await w.cache('swiss-shell-v90').put('./index.html', new Response('old'));
+    for (const asset of ['/assets/companion.js', '/assets/companion.css']) {
+      w.state.oldAsset = asset;
+      await assert.rejects(w.fire('install'), /Shell integrity mismatch/);
+      assert(!w.stores.has(w.shell));
+      assert(w.stores.has('swiss-shell-v90'));
+    }
+  });
+  await test('a replaced cached asset prevents activation even when all URLs exist', async () => {
+    const w = setupWorker();
+    await w.cache('swiss-shell-v90').put('./index.html', new Response('old'));
+    await w.fire('install');
+    await w.cache(w.shell).put('./assets/companion.js', new Response('/* prior release */'));
+    await assert.rejects(w.fire('activate'), /Shell integrity mismatch/);
+    assert(w.stores.has('swiss-shell-v90'));
+    assert.equal(w.state.claim, 0);
   });
   await test('incomplete new cache cannot activate or remove old cache', async () => {
     const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); await assert.rejects(w.fire('activate')); assert(w.stores.has('swiss-shell-v69')); assert.equal(w.state.claim, 0);

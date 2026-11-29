@@ -108,47 +108,100 @@ class Storage {
 
 /* ─── FX: live rates (CHF pivot) with offline fallback ─── */
 class FX {
+  static freshForMs = 36 * 60 * 60 * 1000; // The free feed updates daily; allow 12 hours of slack.
+  static requestTimeoutMs = 6000;
+  static timestamp(value, now = Date.now()) {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= now + 5 * 60 * 1000 ? value : null;
+  }
   constructor(){
-    this.rates = Object.assign({}, FX_FALLBACK);
+    this.rates = { ...FX_FALLBACK };
     this.rateSources = Object.fromEntries(Object.keys(FX_FALLBACK).map(code=>[code,'fallback']));
+    this.rateMeta = Object.create(null);
     this.live = false; this.status = 'fallback'; this.fetchedAt = null;
-    const c = Storage.getJSON('fx_cache', null);
-    if(c && c.rates && typeof c.rates==='object' && !Array.isArray(c.rates)){
-      const valid = Object.fromEntries(Object.entries(c.rates).filter(([key,value])=>CURRENCIES.includes(key) && Number.isFinite(value) && value>0));
-      if(Object.keys(valid).length){
-        Object.assign(this.rates, valid);
-        // Older caches have no per-currency provenance: they are saved
-        // estimates. New caches retain which entries are built-in estimates.
-        const estimated = new Set(Array.isArray(c.estimatedRates) ? c.estimatedRates : []);
-        Object.keys(valid).forEach(code=>{ this.rateSources[code]=estimated.has(code)?'fallback':'saved'; });
-        this.rates.CHF=1; this.fetchedAt=c.at; this.status='saved';
+    const cache = Storage.getJSON('fx_cache', null);
+    if(cache && cache.rates && typeof cache.rates==='object' && !Array.isArray(cache.rates)){
+      const estimated = new Set(Array.isArray(cache.estimatedRates) ? cache.estimatedRates : []);
+      const legacyFetched = FX.timestamp(cache.at);
+      for(const [code,value] of Object.entries(cache.rates)){
+        if(code==='CHF'||!CURRENCIES.includes(code)||!Number.isFinite(value)||value<=0)continue;
+        this.rates[code]=value;
+        if(estimated.has(code)){this.rateSources[code]='fallback';continue;}
+        const meta=cache.rateMeta?.[code];
+        this.rateSources[code]='saved';
+        this.rateMeta[code]={quotedAt:FX.timestamp(meta?.quotedAt),fetchedAt:FX.timestamp(meta?.fetchedAt)||legacyFetched};
       }
+      this.fetchedAt=Object.values(this.rateMeta).reduce((latest,meta)=>Math.max(latest,meta.fetchedAt||0),0)||null;
+      if(Object.keys(this.rateMeta).length)this.status='saved';
     }
+    this.rates.CHF=1;
     window.__fxRate = this.rates.AED || 4.67;
   }
-  async refresh(){
-    const keepSaved=()=>{Object.keys(this.rateSources).forEach(code=>{if(this.rateSources[code]==='live')this.rateSources[code]='saved';});this.live=false;this.status=this.fetchedAt?'saved':'fallback';return false;};
-    if(typeof navigator!=='undefined'&&navigator.onLine===false)return keepSaved();
+  describePair(from,to,{online=typeof navigator==='undefined'||navigator.onLine!==false,now=Date.now()}={}){
+    if(from===to)return {source:'same',quotedAt:null,fetchedAt:null};
+    if(this.convert(1,from,to)===null)return {source:'unavailable',quotedAt:null,fetchedAt:null};
+    const codes=[...new Set([from,to])].filter(code=>code!=='CHF');
+    const sources=codes.map(code=>{
+      const source=this.rateSources[code]||'fallback', quotedAt=this.rateMeta[code]?.quotedAt;
+      return source==='live' && (!online || (quotedAt && now-quotedAt>FX.freshForMs))?'saved':source;
+    });
+    const source=sources.includes('fallback')?'fallback':sources.includes('saved')?'saved':'live';
+    const oldest=field=>{
+      const values=codes.map(code=>this.rateMeta[code]?.[field]);
+      return source!=='fallback'&&values.length&&values.every(value=>FX.timestamp(value,now))?Math.min(...values):null;
+    };
+    return {source,quotedAt:oldest('quotedAt'),fetchedAt:oldest('fetchedAt')};
+  }
+  refresh(){
+    if(!this._refreshing)this._refreshing=this._requestRates().finally(()=>{this._refreshing=null;});
+    return this._refreshing;
+  }
+  _markSaved(){
+    Object.keys(this.rateSources).forEach(code=>{if(this.rateSources[code]==='live')this.rateSources[code]='saved';});
+    this.live=false;
+    this.status=Object.values(this.rateSources).includes('saved')?'saved':'fallback';
+    return false;
+  }
+  async _requestRates(){
+    if(typeof navigator!=='undefined'&&navigator.onLine===false)return this._markSaved();
+    const controller=typeof AbortController==='function'?new AbortController():null;
+    let timer;
     try {
-      const r = await fetch('https://open.er-api.com/v6/latest/CHF');
-      if(r.ok===false||r.headers?.get('X-Itinerary-Cache')==='saved') return keepSaved();
-      const d = await r.json();
-      if(d && d.rates && typeof d.rates==='object' && !Array.isArray(d.rates)){
-        const out = { CHF:1 };
-        CURRENCIES.forEach(c => { if(Number.isFinite(d.rates[c]) && d.rates[c]>0) out[c] = d.rates[c]; });
-        out.CHF=1;
-        if(Object.keys(out).length<2) return keepSaved();
-        Object.keys(this.rateSources).forEach(code=>{ if(this.rateSources[code]==='live') this.rateSources[code]='saved'; });
-        Object.assign(this.rates, out);
-        Object.keys(out).forEach(code=>{ this.rateSources[code]='live'; });
-        this.live = true; this.status = 'live'; this.fetchedAt = Date.now();
-        window.__fxRate = this.rates.AED || 4.67;
-        const estimatedRates=Object.keys(this.rateSources).filter(code=>this.rateSources[code]==='fallback');
-        Storage.setJSON('fx_cache', { rates:this.rates, at:this.fetchedAt, estimatedRates });
-        return true;
+      const request=async()=>{
+        const response=await fetch('https://open.er-api.com/v6/latest/CHF',controller?{signal:controller.signal}:undefined);
+        if(response.ok===false||response.headers?.get('X-Itinerary-Cache')==='saved')throw new Error('Fresh rates unavailable');
+        return response.json();
+      };
+      const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{controller?.abort();reject(new Error('Rate request timed out'));},FX.requestTimeoutMs);});
+      const payload=await Promise.race([request(),deadline]);
+      if(!payload||payload.result==='error'||(payload.base_code&&payload.base_code!=='CHF')||!payload.rates||typeof payload.rates!=='object'||Array.isArray(payload.rates))return this._markSaved();
+      const now=Date.now();
+      const quotedAt=FX.timestamp(typeof payload.time_last_update_unix==='number'?payload.time_last_update_unix*1000:null,now);
+      const fresh=quotedAt!==null&&now-quotedAt<=FX.freshForMs;
+      const currencies=CURRENCIES.filter(code=>code!=='CHF'&&Number.isFinite(payload.rates[code])&&payload.rates[code]>0);
+      let applied=false;
+      for(const code of currencies){
+        const previous=this.rateMeta[code];
+        if(previous?.quotedAt && (!quotedAt||quotedAt<previous.quotedAt))continue;
+        this.rates[code]=payload.rates[code];
+        this.rateSources[code]=fresh?'live':'saved';
+        this.rateMeta[code]={quotedAt,fetchedAt:now};
+        applied=true;
       }
-    } catch(e){}
-    return keepSaved();
+      if(!applied){this._markSaved();return false;}
+      // A partial table does not give omitted currencies today's quote or retrieval times.
+      for(const code of Object.keys(this.rateSources)){
+        if(this.rateSources[code]==='live'&&now-this.rateMeta[code]?.quotedAt>FX.freshForMs)this.rateSources[code]='saved';
+      }
+      this.live=Object.values(this.rateSources).includes('live');
+      this.status=this.live?'live':'saved';
+      this.fetchedAt=now;
+      window.__fxRate=this.rates.AED||4.67;
+      const estimatedRates=Object.keys(this.rateSources).filter(code=>this.rateSources[code]==='fallback');
+      // A transient storage failure must not discard verified in-memory quotes.
+      try{Storage.setJSON('fx_cache',{rates:this.rates,at:this.fetchedAt,estimatedRates,rateMeta:this.rateMeta});}catch(_){}
+      return true;
+    } catch(_){return this._markSaved();}
+    finally{clearTimeout(timer);}
   }
   convert(amt, from, to){
     const r = this.rates;
@@ -179,7 +232,7 @@ class Trip {
 
 /* ─── TripStore: load/seed/persist ─── */
 class TripStore {
-  constructor(){ this.trips = Storage.getJSON('trips_v1', null) || {}; this._repairIds(); }
+  constructor(){ this.trips = Storage.getJSON('trips_v1', null) || {}; this._repairIds(); this._savedTripBaseline=JSON.stringify(this.trips); }
   /* One-time repair: a past edit bug could re-slug a trip's `id` so it no longer
      matched its storage key (e.g. key "switzerland" holding id "switzerland-2"),
      which broke routes/expenses/checklist. The key is authoritative, so re-sync
@@ -192,7 +245,7 @@ class TripStore {
     }
     if(dirty) this.save();
   }
-  save(){ Storage.setJSON('trips_v1', this.trips); }
+  save(){ Storage.setJSON('trips_v1', this.trips); this._savedTripBaseline=JSON.stringify(this.trips); }
   list(){ return Object.keys(this.trips).map(id => new Trip(this.trips[id])); }
   get(id){ return this.trips[id] ? new Trip(this.trips[id]) : null; }
   activeId(){ const a = this._sessionActive || Storage.get('active_trip'); if(a && this.trips[a]) return a; const f = Object.keys(this.trips)[0]; return f || null; }
@@ -267,8 +320,8 @@ class TripStore {
     })).filter(b=>b.label && b.url) : [];
     const prep = Array.isArray(obj.prep) ? obj.prep.map(sec=>({
       title: String(sec&&sec.title||'').trim(),
-      items: Array.isArray(sec&&sec.items) ? sec.items.map((it,k)=>({
-        id:   String(it&&it.id||'').trim() || ('item-'+k),
+      items: Array.isArray(sec&&sec.items) ? sec.items.map(it=>({
+        id:   String(it&&it.id||'').trim(),
         text: String(it&&it.text||'').trim(),
         hint: String(it&&it.hint||'').trim()
       })).filter(it=>it.text) : []
@@ -375,6 +428,7 @@ class Router {
     if(path!==this._renderPath&&!opts?.admitted&&!this.admitNavigation()){
       history.replaceState(null,'','#'+(this._renderPath||'/trips'));return;
     }
+    if(!this.app._activeSheet&&!this.app._closingSheet)try{this.app.store?.refreshFromStorage?.();}catch(error){console.warn(error.message);}
     let match = null, params = {}, def = null;
     for(const r of this.routes){
       const m = path.match(r.rx);
@@ -462,41 +516,6 @@ class Router {
 /* ════════════ Views ════════════ */
 
 /* Itineraries (root list) */
-class TripsView extends View {
-  constructor(app,p){ super(app,p); this.title='Itineraries'; this.tab=null; this.showBack=false; }
-  render(){
-    const cards = this.app.store.list().map(t => `
-      <div class="trip-card has-menu" data-id="${esc(t.id)}">
-        <a class="trip-card-link" href="#/trip/${esc(t.id)}/overview">
-          <div class="eyebrow">${esc(t.tagline||'Trip')}</div>
-          <h2>${esc(t.name)}</h2>
-          <div class="tc-sub">${this.app.fmtRange(t)} · ${t.dayCount} days · ${t.travelers||1} travellers</div>
-          <span class="tc-go">›</span>
-        </a>
-        <button class="card-menu" data-menu="${esc(t.id)}" aria-label="Trip options">⋯</button>
-      </div>`).join('');
-    return `<div class="row between" style="align-items:flex-end;margin-bottom:18px">
-        <div><div class="eyebrow">Your journeys</div><div class="display">Itineraries</div></div>
-        <div class="list-head-actions">
-          <button class="icon-btn" id="importTripBtn" aria-label="Import itinerary" title="Import">${svg('download')}</button>
-          <button class="icon-btn primary" id="newTripBtn" aria-label="New itinerary" title="New trip">＋</button>
-        </div>
-      </div>
-      <div class="stagger" style="display:grid;gap:14px">${cards || this._empty()}</div>`;
-  }
-  _empty(){ return `<div class="empty"><div class="e-ico">${svg('briefcase')}</div><h3>No trips yet</h3><p>Use New trip to create one, or Import to load a JSON.</p></div>`; }
-  mount(){
-    $('#newTripBtn',this.el).addEventListener('click', ()=>this.app.openTripForm(null, id=>this.app.router.go('/trip/'+id+'/overview')));
-    $('#importTripBtn',this.el).addEventListener('click', ()=>this.app.openImport(id=>{ if(id) this.app.router.go('/trip/'+id+'/overview'); else this.app.router.resolve(); }));
-    this.el.addEventListener('click', e=>{
-      const m=e.target.closest('[data-menu]'); if(!m) return;
-      e.preventDefault(); e.stopPropagation();
-      const trip=this.app.store.get(m.dataset.menu); if(trip) this.app.openTripMenu(trip);
-    });
-  }
-}
-
-/* Overview */
 class OverviewView extends View {
   constructor(app,p){ super(app,p); this.trip = app.store.get(p.id); this.title = this.trip ? this.trip.name : 'Trip'; this.tab='overview'; this.showBack=true; this.back='/trips'; }
   render(){
@@ -577,36 +596,6 @@ class OverviewView extends View {
 }
 
 /* Days list */
-class DaysView extends View {
-  constructor(app,p){ super(app,p); this.trip = app.store.get(p.id); this.title='Day by Day'; this.tab='days'; this.showBack=true; this.back='/trip/'+p.id+'/overview';
-    app.clearLastDay(p.id); } // on the index, no specific day is pinned
-  render(){
-    const t = this.trip; if(!t) return this.app.notFound();
-    const ti = t.todayIndex;
-    const rows = t.days.map((d,i)=>{
-      const cls = i===ti ? ' today' : (i<ti ? ' past' : '');
-      const flag = i===ti ? '<span class="pill-today">Today</span>' : '';
-      return `<a class="day-row${cls}" href="#/trip/${esc(t.id)}/day/${i+1}">
-        <div class="day-num">${i+1}</div>
-        <div class="dr-body">
-          <div class="dr-date">${this.app.dateLabel(t,i)}${flag}</div>
-          <div class="dr-title">${esc(d.title)}</div>
-          <div class="dr-tags">${(d.tags||[]).slice(0,3).map(x=>`<span>${esc(x)}</span>`).join('')}</div>
-        </div><div class="dr-chev">›</div></a>`;
-    }).join('');
-    return `<div class="row between" style="align-items:flex-end;margin-bottom:16px">
-        <div><div class="eyebrow">${esc(t.name)}</div><div class="display">Day by Day</div></div>
-        <button class="icon-btn primary" id="addDayBtn" aria-label="Add day" title="Add day">＋</button>
-      </div>
-      <div style="display:grid;gap:11px">${rows || this.app.emptyDays(t)}</div>`;
-  }
-  mount(){
-    const b=$('#addDayBtn',this.el);
-    b && b.addEventListener('click', ()=>this.app.openDayForm(this.trip, null, idx=>{ this.app.router.resolve(); }));
-  }
-}
-
-/* Day detail */
 class DayDetailView extends View {
   constructor(app,p){ super(app,p); this.trip = app.store.get(p.id); this.idx = (parseInt(p.n,10)||1) - 1; this.title='Day '+(this.idx+1); this.tab='days'; this.showBack=true; this.back='/trip/'+p.id+'/days'; this.edit=false;
     if(this.trip && this.trip.days[this.idx]) app.setLastDay(p.id, this.idx); }
@@ -852,7 +841,7 @@ class MapView extends View {
     if(navigator.onLine===false){this._showSchematic('Offline');return;}
     this._loading=true;const attempt=this._mapAttempt=(this._mapAttempt||0)+1;
     this._status('Loading online map · saved coordinates shown');
-    // The local view remains usable while a CDN is slow or inaccessible.
+    // The local view remains usable while the map library loads or on error.
     this._loadTimer=setTimeout(()=>{if(this._alive()&&attempt===this._mapAttempt)this._showSchematic('Online map unavailable');},5000);
     this.app.loadLeaflet().then(L=>{
       if(!this._alive()||attempt!==this._mapAttempt)return;
@@ -871,14 +860,34 @@ class MapView extends View {
     if(points.every(p=>p[0]===points[0][0]&&p[1]===points[0][1]))map.setView(points[0],13,{animate:false});
     else map.fitBounds(points,{padding:[36,36],maxZoom:15,animate:false});
     this._tilesLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'});
-    const loaded=()=>{
-      if(!this._alive()||this._map!==map)return;clearTimeout(this._tilesTimer);
-      this._schematicResize?.disconnect();el.querySelector('.map-schematic')?.remove();canvas.classList.add('ready');
-      this._status(mapped.length+' of '+this.records.length+' stops mapped · Online map');
+    let painted=false, failed=false, partial=null;
+    const current=()=>this._alive()&&this._map===map;
+    const paintStatus=()=>{
+      if(!painted||partial===failed)return;
+      partial=failed;
+      this._status(mapped.length+' of '+this.records.length+' stops mapped · '+(failed?'Some map tiles unavailable':'Online map'));
     };
-    this._tilesLayer.on('tileerror',()=>{if(this._alive()&&this._map===map)this._showSchematic('Map tiles unavailable');});
-    this._tilesLayer.on('load',loaded);
-    this._tilesTimer=setTimeout(()=>{if(this._alive()&&this._map===map)this._showSchematic('Map tiles unavailable');},5000);
+    this._tilesLayer.on('loading',()=>{if(current())failed=false;});
+    this._tilesLayer.on('tileerror',()=>{if(current()){failed=true;paintStatus();}});
+    this._tilesLayer.on('tileload',()=>{
+      if(!current()||painted)return;
+      painted=true;
+      clearTimeout(this._tilesTimer);
+      this._schematicResize?.disconnect();
+      el.querySelector('.map-schematic')?.remove();
+      canvas.classList.add('ready');
+      paintStatus();
+    });
+    this._tilesLayer.on('load',()=>{
+      if(!current())return;
+      // Leaflet's load event also fires when all requests failed.
+      if(!painted){
+        // Leaflet still accesses its map after dispatching load; do not tear it
+        // down while that callback stack is still running.
+        queueMicrotask(()=>{if(current()&&!painted)this._showSchematic('Map tiles unavailable');});
+      }else paintStatus();
+    });
+    this._tilesTimer=setTimeout(()=>{if(current()&&!painted)this._showSchematic('Map tiles unavailable');},5000);
     this._tilesLayer.addTo(map);if(this._map!==map)return;
     mapped.forEach(r=>{
       const s=r.stop,meta=[this.focus==null?'Day '+(r.dayIndex+1):'',s.time,r.area,r.subarea].filter(Boolean).join(' · ');
@@ -914,261 +923,6 @@ class MapView extends View {
 }
 
 /* Currency converter */
-class CurrencyView extends View {
-  constructor(app,p){ super(app,p); this.trip = app.store.get(p.id); this.title='Currency'; this.tab='convert'; this.showBack=true; this.back='/trip/'+p.id+'/overview';
-    // Default the converter to this itinerary's own currencies (base → home),
-    // remembered per-trip so each itinerary keeps its own last pair.
-    this.from = Storage.get('conv_from_'+p.id) || (this.trip ? this.trip.baseCurrency : 'CHF');
-    this.to = Storage.get('conv_to_'+p.id) || (this.trip ? this.trip.homeCurrency : 'AED');
-    this.amount = '100';
-  }
-  render(){
-    return `<div class="eyebrow">Live exchange</div><div class="display" style="margin-bottom:6px">Converter</div>
-      <div class="card pad view-anim-fade">
-        <div class="conv-display"><div class="conv-amt" id="convOut">—</div><div class="conv-sub" id="convSub"></div></div>
-        <div class="form-row"><label>Amount</label><input id="convAmt" inputmode="decimal" value="${esc(this.amount)}" autocomplete="off"></div>
-        <div class="conv-fields">
-          <div class="field"><label>From</label><select id="convFrom">${this.app.currencyOptions(this.from)}</select></div>
-          <button class="swap-btn" id="convSwap" aria-label="Swap">⇅</button>
-          <div class="field"><label>To</label><select id="convTo">${this.app.currencyOptions(this.to)}</select></div>
-        </div>
-        <div class="keypad" id="convKeys">
-          ${['7','8','9','4','5','6','1','2','3','.','0','⌫'].map(k=>`<button class="key${k==='⌫'?' fn':''}" data-k="${k}">${k}</button>`).join('')}
-        </div>
-        <div class="quick-amts">
-          ${['10','50','100','500','1000'].map(q=>`<button class="chip" data-q="${q}">${q}</button>`).join('')}
-          <button class="chip" data-q="C" style="color:var(--red)">Clear</button>
-        </div>
-        <div class="rate-note" id="convRate"></div>
-      </div>`;
-  }
-  mount(){
-    this.amtEl=$('#convAmt',this.el); this.outEl=$('#convOut',this.el); this.subEl=$('#convSub',this.el);
-    this.rateEl=$('#convRate',this.el); this.fromEl=$('#convFrom',this.el); this.toEl=$('#convTo',this.el);
-    const upd=()=>this._update();
-    this.amtEl.addEventListener('input', ()=>{ this.amount=this.amtEl.value; upd(); });
-    this.fromEl.addEventListener('change', ()=>{ this.from=this.fromEl.value; Storage.set('conv_from_'+this.params.id,this.from); upd(); });
-    this.toEl.addEventListener('change', ()=>{ this.to=this.toEl.value; Storage.set('conv_to_'+this.params.id,this.to); upd(); });
-    this._turn = 0;
-    $('#convSwap',this.el).addEventListener('click', e=>{
-      const f=this.from; this.from=this.to; this.to=f;
-      this.fromEl.value=this.from; this.toEl.value=this.to;
-      Storage.set('conv_from_'+this.params.id,this.from); Storage.set('conv_to_'+this.params.id,this.to);
-      this._turn += 180; e.currentTarget.style.transform = 'rotate('+this._turn+'deg)';
-      upd();
-    });
-    $('#convKeys',this.el).addEventListener('click', e=>{
-      const b=e.target.closest('.key'); if(!b) return;
-      const k=b.dataset.k; let v=this.amount;
-      if(k==='⌫') v=v.slice(0,-1);
-      else if(k==='.'){ if(!v.includes('.')) v=(v||'0')+'.'; }
-      else { if(v==='0') v=k; else v=v+k; }
-      this.amount=v; this.amtEl.value=v; upd();
-    });
-    $$('.quick-amts .chip',this.el).forEach(c=>c.addEventListener('click',()=>{
-      const q=c.dataset.q; this.amount = q==='C' ? '' : q; this.amtEl.value=this.amount; upd();
-    }));
-    this._update();
-    // refresh rates then re-render numbers
-    this.app.fx.refresh().then(ok=>{ if(ok && this.app.router.current===this) this._update(); });
-  }
-  _update(){
-    const fx=this.app.fx, amt=parseFloat(this.amount)||0;
-    const out=fx.convert(amt,this.from,this.to);
-    const one=fx.convert(1,this.from,this.to);
-    this.outEl.textContent = out==null ? '—' : fmtMoney(out,this.to);
-    this.subEl.textContent = `${fmtMoney(amt,this.from)} =`;
-    let when='';
-    if(fx.fetchedAt){ const d=new Date(fx.fetchedAt); when=' · '+d.getDate()+' '+MO[d.getMonth()]+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
-    this.rateEl.textContent = (one==null?'':`1 ${this.from} = ${fmtMoney(one,this.to)} ${this.to}`) + ` · ${fx.live?'live rates':'offline rates'}${when}`;
-  }
-}
-
-/* Spending tracker */
-class SpendView extends View {
-  constructor(app,p){ super(app,p); this.trip = app.store.get(p.id); this.title='Spending'; this.tab='spend'; this.showBack=true; this.back='/trip/'+p.id+'/overview'; }
-  render(){
-    const t=this.trip; if(!t) return this.app.notFound();
-    const exp=this.app.expensesFor(t.id);
-    const spent=this.app.spentHome(t,exp);
-    // categories
-    const sums={}; exp.forEach(e=>{ const v=this.app.fx.convert(e.amt,e.cur,t.homeCurrency)||0; sums[e.cat]=(sums[e.cat]||0)+v; });
-    // Donut aggregation: fold categories too small to render a legible arc into a
-    // single "Other" slice so tiny adjacent slices don't crowd their icons. The
-    // expense list below still lists every expense under its real category.
-    const dsums = (()=>{
-      const MIN_FRAC = 0.05;            // < 5% of total spend → too small to stand alone
-      const big = {}, small = []; let otherReal = 0;
-      Object.keys(sums).forEach(c=>{
-        if(c==='other') otherReal += sums[c];
-        else if(spent>0 && sums[c] < spent*MIN_FRAC) small.push(c);
-        else big[c] = sums[c];
-      });
-      let otherSum = otherReal;
-      // Only collapse into "Other" when it merges ≥2 things (or joins an existing
-      // Other); a lone small category with no Other keeps its own identity.
-      if(small.length>=2 || (small.length>=1 && otherReal>0)) small.forEach(c=> otherSum += sums[c]);
-      else small.forEach(c=> big[c] = sums[c]);
-      const m = Object.assign({}, big);
-      if(otherSum>0) m.other = otherSum;
-      return m;
-    })();
-    const dRows = Object.keys(dsums).sort((a,b)=>dsums[b]-dsums[a]);
-    const sorted = exp.slice().sort(this.app._expCmp);
-    const list = sorted.length ? sorted.map(e=>{
-      const c=CATS[e.cat]||CATS.other;
-      const home=this.app.fx.convert(e.amt,e.cur,t.homeCurrency);
-      const ds=this.app.fmtDateShort(e.date);
-      const parts=[ds, e.cur===t.homeCurrency?c.label:`${c.label} · ${fmtMoney(e.amt,e.cur)}`].filter(Boolean);
-      return `<div class="exp-item" data-id="${e.id}"><div class="exp-ico">${svg(c.icon)}</div>
-        <div class="exp-main"><div class="exp-note">${esc(e.note||c.label)}</div><div class="exp-meta">${esc(parts.join(' · '))}</div></div>
-        <div class="exp-amt">${fmtMoney(home,t.homeCurrency)}</div>
-        <button class="exp-del" data-del="${e.id}" aria-label="Delete">×</button></div>`;
-    }).join('') : `<div class="empty" style="padding:30px 10px"><div class="e-ico">${svg('card')}</div><h3>No expenses yet</h3><p>Tap + to log your first one.</p></div>`;
-
-    // Category donut: each slice is one spending category, sized by its share of
-    // the total. Animates the slices drawing in on a real visit, but renders them
-    // already-drawn on a silent in-place refresh (after adding/removing an expense).
-    const R=58, SW=9, C=2*Math.PI*R;
-    let summary;
-    if(spent>0 && dRows.length){
-      // Each slice sits in a "slot" sized by its share. We draw a rounded arc
-      // centred in the slot, trimmed by GAP so a clean, even gap shows on both
-      // sides. GAP must exceed the stroke width or the round caps would touch.
-      const single = dRows.length===1;
-      const GAP = single ? 0 : SW + 16;
-      let acc=0;
-      const segs = dRows.map((c,i)=>{
-        const frac = dsums[c]/spent;
-        const slot = frac*C;
-        const drawn = single ? C : Math.max(SW*0.2, slot - GAP);
-        const start = acc*C + (slot - drawn)/2;
-        const dash = `${drawn.toFixed(2)} ${(C-drawn).toFixed(2)}`;
-        acc += frac;
-        const col = CAT_COLORS[c] || CAT_COLORS.other;
-        // Render the final arc in the markup so it looks right even if the JS
-        // draw-in animation never runs; mount() rewinds then replays it.
-        return `<circle class="d-seg" cx="100" cy="100" r="${R}" stroke="${col}" stroke-dashoffset="${(-start).toFixed(2)}" stroke-dasharray="${dash}" data-dash="${dash}" style="transition-delay:${(i*0.09).toFixed(2)}s"></circle>`;
-      }).join('');
-      // Anchor each badge on its slice's true mid-angle. Folding tiny categories
-      // into "Other" above keeps every slice big enough that the icons sit clear
-      // of one another, so no angular spreading is needed.
-      let accB=0;
-      const badges = dRows.map((c,i)=>{
-        const frac = dsums[c]/spent;
-        const mid = accB + frac/2; accB += frac;
-        const ang = mid*2*Math.PI, s=Math.sin(ang), co=Math.cos(ang);
-        // The icon card sits just outside the ring on the slice mid-angle; the
-        // amount stacks outward — above for upper-half slices, below for lower.
-        const Rb = 1.02;             // badge anchor as a fraction of the half-wrap
-        const bx=(50+Rb*50*s).toFixed(2), by=(50-Rb*50*co).toFixed(2);
-        const upper = co > 0.0001;
-        const ic = (CATS[c]||CATS.other).icon;
-        const col = CAT_COLORS[c] || CAT_COLORS.other;
-        const icEl  = `<span class="db-ic" style="--seg:${col}">${svg(ic)}</span>`;
-        const lblEl = `<span class="db-lbl"><b>${t.homeCurrency}</b>${kCompact(dsums[c])}</span>`;
-        return `<span class="donut-badge" style="left:${bx}%;top:${by}%">${upper?lblEl+icEl:icEl+lblEl}</span>`;
-      }).join('');
-      const amtHtml = fmtMoney(spent,t.homeCurrency).replace(/(\.\d+)$/, '<span class="dc-dec">$1</span>');
-      summary = `<div class="donut-head">
-          <div class="dc-eyebrow">Total spend</div>
-          <div class="dc-amt">${amtHtml}</div>
-        </div>
-        <div class="donut-wrap">
-          <svg class="donut" viewBox="0 0 200 200" aria-hidden="true">
-            <circle class="d-track" cx="100" cy="100" r="${R}"></circle>
-            ${segs}
-          </svg>
-          ${badges}
-          <div class="donut-center"><span>Spend</span></div>
-        </div>`;
-    } else {
-      summary = `<div class="eyebrow" style="text-align:center">Total spend</div>
-        <div style="font-family:var(--font-ui);font-size:42px;font-weight:700;color:var(--navy-text);line-height:1;margin:6px 0;text-align:center">${fmtMoney(spent,t.homeCurrency)}</div>`;
-    }
-
-    return `<div class="eyebrow">${esc(t.name)}</div><div class="display" style="margin-bottom:8px">Spending</div>
-      <div class="card pad spend-summary">
-        ${summary}
-      </div>
-      <div class="section-head"><h2>Expenses</h2><span class="link">${exp.length} item${exp.length===1?'':'s'}</span></div>
-      <div class="card pad" id="expList">${list}</div>
-      ${exp.length?`<button class="btn ghost block" id="expPdf" style="margin-top:14px">${svg('file')} Export as PDF</button>`:''}
-      <button class="fab" id="addExpBtn" aria-label="Add expense">+</button>`;
-  }
-  mount(){
-    // Animate the donut slices drawing in on a real visit (skipped on instant
-    // refreshes, where they were rendered already-drawn).
-    if(!this.app._instantSpend){
-      const segs=this.el.querySelectorAll('.d-seg');
-      if(segs.length){
-        const C0=(2*Math.PI*58).toFixed(2);
-        // Rewind each arc to a dot, commit it with a forced reflow, then release
-        // back to the markup's full dash so the CSS transition reliably draws it in.
-        segs.forEach(s=>{ s.style.transition='none'; s.style.strokeDasharray='0.01 '+C0; });
-        void this.el.offsetWidth;
-        requestAnimationFrame(()=>{ segs.forEach(s=>{ s.style.transition=''; s.style.strokeDasharray=s.dataset.dash; }); });
-      }
-    }
-    this.app._instantSpend=false;
-    // Adding/removing an expense re-renders in place with no transition and keeps the
-    // scroll position, so the list updates instantly instead of animating.
-    const refresh=()=>{ this.app._instantSpend=true; this.app.router.resolve({instant:true, keepScroll:true}); };
-    // Portal the FAB out to <body>: a transformed ancestor (the swipe animation
-    // on .view) becomes the containing block for position:fixed, which would make
-    // the button shift during the transition. Keeping it on <body> keeps it steady.
-    const fab=$('#addExpBtn',this.el);
-    if(fab){ document.body.appendChild(fab); this._fab=fab;
-      fab.addEventListener('click', ()=>this.app.openExpenseSheet(this.trip, refresh)); }
-    const pdf=$('#expPdf',this.el);
-    pdf && pdf.addEventListener('click', ()=>this.app.exportSpendPDF(this.trip));
-    const list=$('#expList',this.el);
-    list && list.addEventListener('click', e=>{
-      const del=e.target.closest('[data-del]');
-      if(del){
-        const arr=this.app.expensesFor(this.trip.id).filter(x=>x.id!==del.dataset.del);
-        this.app.saveExpenses(this.trip.id, arr);
-        toast('Expense removed'); refresh(); return;
-      }
-      const item=e.target.closest('.exp-item'); if(!item) return;
-      const ex=this.app.expensesFor(this.trip.id).find(x=>x.id===item.dataset.id);
-      if(ex) this.app.openExpenseSheet(this.trip, refresh, ex);
-    });
-  }
-  unmount(){ if(this._fab){ this._fab.remove(); this._fab=null; } }
-}
-
-/* Pre-departure checklist */
-class PrepView extends View {
-  constructor(app,p){ super(app,p); this.trip = app.store.get(p.id); this.title='Pre-Departure'; this.tab='overview'; this.showBack=true; this.back='/trip/'+p.id+'/overview'; }
-  render(){
-    const t=this.trip; if(!t) return this.app.notFound();
-    const prep = Array.isArray(t.prep) ? t.prep : [];
-    if(!prep.length) return `<div class="empty"><div class="e-ico">${svg('briefcase')}</div><h3>No pre-departure list</h3><p>Add a <code>prep</code> section to this trip (the AI prompt can generate one) to see a packing &amp; documents checklist here.</p></div>`;
-    let total=0, done=0;
-    const secs = prep.map(sec=>{
-      const items=(sec.items||[]).map(it=>{
-        total++; const on = Storage.get('prep_'+t.id+'_'+it.id)==='1'; if(on) done++;
-        return `<label class="check-row${on?' done':''}" data-id="${esc(it.id)}"><input type="checkbox" ${on?'checked':''}><span class="ct">${esc(it.text)}${it.hint?`<small>${esc(it.hint)}</small>`:''}</span></label>`;
-      }).join('');
-      return `<div class="block"><h4>${esc(sec.title)}</h4>${items}</div>`;
-    }).join('');
-    return `<div class="eyebrow">Before you fly</div><div class="display" style="margin-bottom:4px">Checklist</div>
-      <div class="muted" style="font-size:13px;margin-bottom:14px"><span id="prepDone">${done}</span> of ${total} done · saved on this device</div>
-      <div class="card pad">${secs}</div>`;
-  }
-  mount(){
-    this.el.addEventListener('change', e=>{
-      const row=e.target.closest('.check-row'); if(!row) return;
-      Storage.set('prep_'+this.trip.id+'_'+row.dataset.id, e.target.checked?'1':'0');
-      row.classList.toggle('done', e.target.checked);
-      const done=$$('.check-row input:checked',this.el).length;
-      const el=$('#prepDone',this.el); if(el) el.textContent=done;
-    });
-  }
-}
-
-/* ════════════ App controller ════════════ */
 class App {
   constructor(){
     this.store = new TripStore();
@@ -1178,17 +932,19 @@ class App {
     this._chrome();
   }
   _routes(){
-    this.router
-      .add('/', ()=>new TripsView(this,{}), 0)
-      .add('/trips', ()=>new TripsView(this,{}), 0)
-      .add('/trip/:id/overview', p=>new OverviewView(this,p), 1)
-      .add('/trip/:id/days', p=>new DaysView(this,p), 1)
-      .add('/trip/:id/day/:n', p=>new DayDetailView(this,p), 2)
-      .add('/trip/:id/map', p=>new MapView(this,p), 1)
-      .add('/trip/:id/map/:n', p=>new MapView(this,p), 1)
-      .add('/trip/:id/currency', p=>new CurrencyView(this,p), 1)
-      .add('/trip/:id/spend', p=>new SpendView(this,p), 1)
-      .add('/trip/:id/prep', p=>new PrepView(this,p), 1);
+    // One live route table; old bookmarks remain explicit aliases.
+    const routes = [
+      ['/', TripLibraryView, 0], ['/trips', TripLibraryView, 0],
+      ['/trip/:id/overview', CompanionTripView, 1], ['/trip/:id/days', CompanionTripView, 1],
+      ['/trip/:id/day/:n', CompanionTripView, 1], ['/trip/:id/day/:n/edit', DayDetailView, 2],
+      ['/trip/:id/summary', OverviewView, 2],
+      ['/trip/:id/map', MapView, 1], ['/trip/:id/map/:n', MapView, 1],
+      ['/trip/:id/currency', CompactConverterView, 1], ['/trip/:id/spend', CompanionSpendingView, 1],
+      ['/trip/:id/essentials', CompanionEssentialsView, 1], ['/trip/:id/prep', CompanionEssentialsView, 1, {section:'prep'}]
+    ];
+    routes.forEach(([path, ViewType, level, params])=>{
+      this.router.add(path, values=>new ViewType(this, params?{...values,...params}:values), level);
+    });
   }
   _chrome(){
     const back=$('#backBtn'), theme=$('#themeBtn');
@@ -1197,16 +953,11 @@ class App {
     this._syncThemeIcon();
   }
   start(){
-    if(!location.hash){
-      // Restore wherever the user left off last; fall back to the itineraries list
-      // (not a specific trip) on a first launch or if the saved trip is gone.
-      let dest = Storage.get('last_route') || '';
-      const m = dest.match(/^\/trip\/([^/]+)/);
-      if(m && !this.store.get(decodeURIComponent(m[1]))) dest = '';
-      location.hash = dest || '/trips';
-    }
+    const landing=TripLibraryModel.launch(location.hash);
+    if(landing!==location.hash)history.replaceState(null,'',landing);
     this.router.resolve();
     this.fx.refresh();
+    if(typeof TabNavigation!=='undefined')TabNavigation.install(this);
   }
   applyChrome(view){
     $('#appTitle').textContent = view.title || 'Travel';
@@ -1281,7 +1032,7 @@ class App {
   lastDay(id){ if(this._sessionLastDays && this._sessionLastDays.has(id)) return this._sessionLastDays.get(id); const v=Storage.get('lastday_'+id); return (v===''||v==null) ? null : parseInt(v,10); }
   setLastDay(id, idx){ if(!this._sessionLastDays) this._sessionLastDays=new Map(); this._sessionLastDays.set(id,idx); try{ Storage.set('lastday_'+id, String(idx)); return true; }catch(e){ return false; } }
   clearLastDay(id){ if(!this._sessionLastDays) this._sessionLastDays=new Map(); this._sessionLastDays.set(id,null); try{ Storage.set('lastday_'+id, ''); return true; }catch(e){ return false; } }
-  expensesFor(id){ return Storage.getJSON('expenses_'+id, []) || []; }
+  expensesFor(id){ const records=Storage.getJSON('expenses_'+id, []);return Array.isArray(records)?AppData.expenseIds(records.filter(item=>item&&typeof item==='object'&&!Array.isArray(item))):[]; }
   saveExpenses(id,arr){ Storage.setJSON('expenses_'+id, arr); }
   spentHome(trip, exp){ return (exp||[]).reduce((a,e)=>a + (this.fx.convert(e.amt, e.cur, trip.homeCurrency)||0), 0); }
   loadLeaflet(){
@@ -1295,65 +1046,12 @@ class App {
       if(tag==='link'){node.rel='stylesheet';node.href=url;}else node.src=url;
       timer=setTimeout(()=>done(new Error('Map loading timed out')),12000);document.head.appendChild(node);
     });
-    this._leafletP=Promise.all([load('link','https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'),window.L?Promise.resolve():load('script','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js')])
+    this._leafletP=Promise.all([load('link','./assets/vendor/leaflet/leaflet.css'),window.L?Promise.resolve():load('script','./assets/vendor/leaflet/leaflet.js')])
       .then(()=>{if(!window.L)throw new Error('Map assets unavailable');return window.L;})
       .catch(error=>{assets.forEach(node=>node.remove());this._leafletStylesReady=false;this._leafletP=null;throw error;});
     return this._leafletP;
   }
 
-  openExpenseSheet(trip, onDone, existing){
-    const editing=!!existing;
-    let cat = editing ? (existing.cat||'food') : 'food';
-    const dateISO = (editing && existing.date) ? existing.date : this.defaultExpenseDate(trip);
-    const back=h('<div class="sheet-backdrop"></div>');
-    const sheet=h(`<div class="sheet">
-      <div class="sheet-grip"></div>
-      <h3>${editing?'Edit expense':'Add expense'}</h3>
-      <div class="form-grid">
-        <div class="form-row"><label>Amount</label><input id="exAmt" inputmode="decimal" placeholder="0" autocomplete="off" value="${editing?esc(existing.amt):''}"></div>
-        <div class="form-row"><label>Date</label><input id="exDate" type="date" value="${esc(dateISO)}" autocomplete="off"></div>
-      </div>
-      <div class="form-row"><label>Currency</label><select id="exCur">${this.currencyOptions(editing?existing.cur:trip.baseCurrency)}</select></div>
-      <div class="form-row"><label>Category</label><div class="cat-pick" id="exCats">${Object.keys(CATS).map(k=>`<button data-c="${k}" class="${k===cat?'sel':''}" title="${esc(CATS[k].label)}">${svg(CATS[k].icon)}</button>`).join('')}</div></div>
-      <div class="form-row"><label>Note (optional)</label><input id="exNote" placeholder="e.g. Lunch in Lucerne" autocomplete="off" value="${editing?esc(existing.note||''):''}"></div>
-      <button class="btn block" id="exSave" style="margin-top:6px">${editing?'Save changes':'Save expense'}</button>
-      ${editing?'<button class="btn ghost block" id="exDel" style="margin-top:8px;color:var(--red)">Delete expense</button>':''}
-    </div>`);
-    const close=()=>{
-      if(sheet.classList.contains('closing')) return;
-      sheet.classList.add('closing'); back.classList.add('closing');
-      const done=()=>{ back.remove(); sheet.remove(); if(!document.querySelector('.sheet')) document.body.classList.remove('no-scroll'); };
-      sheet.addEventListener('animationend', done, { once:true });
-      setTimeout(done, 460);
-    };
-    back.addEventListener('click', close);
-    // Native date picker on phones — value is already ISO (yyyy-mm-dd).
-    const dEl=sheet.querySelector('#exDate');
-    sheet.querySelector('#exCats').addEventListener('click', e=>{ const b=e.target.closest('[data-c]'); if(!b) return; cat=b.dataset.c; $$('#exCats button',sheet).forEach(x=>x.classList.toggle('sel',x===b)); });
-    sheet.querySelector('#exSave').addEventListener('click', ()=>{
-      const amt=parseFloat(sheet.querySelector('#exAmt').value); if(!amt||amt<=0){ toast('Enter an amount'); return; }
-      const date=dEl.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ toast('Pick a date'); return; }
-      const cur=sheet.querySelector('#exCur').value, note=sheet.querySelector('#exNote').value.trim();
-      const arr=this.expensesFor(trip.id);
-      if(editing){
-        const it=arr.find(x=>x.id===existing.id);
-        if(it){ it.cat=cat; it.amt=amt; it.cur=cur; it.note=note; it.date=date; }
-      } else {
-        arr.unshift({ id:uid(), cat, amt, cur, note, date, ts:Date.now() });
-      }
-      this.saveExpenses(trip.id, arr);
-      close(); toast(editing?'Expense updated':'Expense added'); onDone && onDone();
-    });
-    const delBtn=sheet.querySelector('#exDel');
-    if(delBtn) delBtn.addEventListener('click', ()=>{
-      const arr=this.expensesFor(trip.id).filter(x=>x.id!==existing.id);
-      this.saveExpenses(trip.id, arr);
-      close(); toast('Expense removed'); onDone && onDone();
-    });
-    document.body.appendChild(back); document.body.appendChild(sheet); document.body.classList.add('no-scroll');
-    setTimeout(()=>sheet.querySelector('#exAmt').focus(), 80);
-  }
-  /* Open a print-friendly spending report; the browser's print dialog saves it as PDF. */
   exportSpendPDF(trip){
     const exp=this.expensesFor(trip.id).slice().sort(this._expCmp);
     if(!exp.length){ toast('No expenses to export'); return; }
@@ -1387,11 +1085,12 @@ class App {
     // Render the report inside the app as a full-screen overlay with a Back button,
     // so the user is never stranded (a popup window has no in-app way back, especially
     // in a standalone PWA). The toolbar's Save button triggers the browser print dialog.
-    const overlay=h('<div class="pdf-overlay"></div>');
+    const overlay=h('<div class="pdf-overlay" role="dialog" aria-modal="true" aria-labelledby="pdfTitle"></div>');
+    const reportTrigger=document.activeElement;
     overlay.innerHTML=`
       <div class="pdf-bar">
         <button class="appbar-btn" id="pdfBack" aria-label="Back">‹</button>
-        <span class="pdf-title">Spending report</span>
+        <span class="pdf-title" id="pdfTitle">Spending report</span>
         <button class="pdf-print" id="pdfPrint">${svg('file')} Save as PDF</button>
       </div>
       <div class="pdf-scroll">${report}</div>`;
@@ -1404,7 +1103,8 @@ class App {
     const backdrop=retained.length?(previous?.handoffBackdrop?.()||h('<div class="sheet-backdrop"></div>')):null;
     if(backdrop)document.body.appendChild(backdrop);
     document.body.appendChild(overlay);
-    document.body.classList.add('no-scroll');
+    OverlayScroll.acquire(overlay);
+    overlay.querySelector('#pdfBack').focus({preventScroll:true});
     let closed=false,reportMotion=null;
     const release=()=>{
       const predecessors=retained;retained=[];
@@ -1418,16 +1118,17 @@ class App {
     const cleanup=()=>{
       if(closed) return; closed=true;
       window.removeEventListener('popstate', onPop);
+      document.removeEventListener('keydown', onKey);
+      overlay.inert=true;
       // Continue every visible surface from its painted position when Back
       // interrupts entrance; neither the report nor its predecessor disappears.
       const from=getComputedStyle(overlay).transform;
       if(reportMotion){reportMotion.cancel();reportMotion=null;}
       const departures=retained.map(item=>item.close({restoreFocus:false,keepScrollLock:true}));
       const done=()=>{
-        release();overlay.remove();
-        if(!document.querySelector('.sheet') && !document.querySelector('.pdf-overlay'))document.body.classList.remove('no-scroll');
-        const target=previous?.returnFocus;
-        if(!this._activeSheet && target?.isConnected && location.hash===previous.returnRoute)target.focus({preventScroll:true});
+        release();overlay.remove();OverlayScroll.release(overlay);
+        const target=previous?.returnFocus || reportTrigger;
+        if(!this._activeSheet && target?.isConnected && (!previous || location.hash===previous.returnRoute))target.focus({preventScroll:true});
       };
       if(AppMotion.reduced() || typeof overlay.animate!=='function'){Promise.all(departures).then(done);return;}
       const y=from==='none'?0:new DOMMatrixReadOnly(from).m42;
@@ -1441,27 +1142,20 @@ class App {
     history.pushState({pdf:1}, '');
     window.addEventListener('popstate', onPop);
     const closeBtn=()=>{ if(history.state && history.state.pdf) history.back(); else cleanup(); };
+    const onKey=event=>{
+      if(event.key==='Escape'){event.preventDefault();closeBtn();}
+      else if(event.key==='Tab'){
+        const first=overlay.querySelector('#pdfBack'),last=overlay.querySelector('#pdfPrint');
+        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+      }
+    };
+    document.addEventListener('keydown',onKey);
     overlay.querySelector('#pdfBack').addEventListener('click', closeBtn);
     overlay.querySelector('#pdfPrint').addEventListener('click', ()=>{ try{ window.print(); }catch(e){} });
   }
   /* Sort expenses newest first by date, then by entry time. */
   _expCmp(a,b){ const da=a.date||'', db=b.date||''; if(da!==db) return db<da?-1:1; return (b.ts||0)-(a.ts||0); }
-
-  /* ── Generic bottom-sheet helper ── */
-  sheet(innerHTML){
-    const back=h('<div class="sheet-backdrop"></div>');
-    const sheet=h(`<div class="sheet"><div class="sheet-grip"></div>${innerHTML}</div>`);
-    const close=()=>{
-      if(sheet.classList.contains('closing')) return;
-      sheet.classList.add('closing'); back.classList.add('closing');
-      const done=()=>{ back.remove(); sheet.remove(); if(!document.querySelector('.sheet')) document.body.classList.remove('no-scroll'); };
-      sheet.addEventListener('animationend', done, { once:true });
-      setTimeout(done, 460);
-    };
-    back.addEventListener('click', close);
-    document.body.appendChild(back); document.body.appendChild(sheet); document.body.classList.add('no-scroll');
-    return { back, sheet, close, $:(s)=>sheet.querySelector(s) };
-  }
 
   /* ── Export / Import ── */
   download(filename, text){
@@ -1572,7 +1266,7 @@ class App {
                : v.length>=3 ? v.slice(0,2)+'/'+v.slice(2) : v;
     });
     maskDate(ui.$('#tfStart')); maskDate(ui.$('#tfEnd'));
-    ui.$('#tfSave').addEventListener('click', ()=>{
+    ui.$('#tfSave').addEventListener('click', ()=>AppData.write(()=>{
       const meta={
         name:ui.$('#tfName').value.trim(),
         tagline:ui.$('#tfTag').value.trim(),
@@ -1598,7 +1292,7 @@ class App {
           ui.close(); toast('Trip created'); onDone && onDone(t.id);
         }
       }catch(e){ toast(e.message||'Could not save'); }
-    });
+    }));
     if (ui.focus) ui.focus('#tfName');
   }
 
@@ -1623,9 +1317,7 @@ class App {
       else if(a==='export'){ ui.close(); this.exportTrip(trip); }
       else if(a==='active'){ this.store.setActive(trip.id); ui.close(); toast(trip.name+' is now active'); this.router.resolve(); }
       else if(a==='delete'){
-        if(!confirm('Delete "'+trip.name+'"? This removes its days and expenses on this device.')) return;
-        try { this.store.remove(trip.id); } catch(e){ toast(e.message || 'Could not delete trip'); return; }
-        ui.close(); toast('Trip deleted'); this.router.go('/trips');
+        this.openDeleteTrip(trip);
       }
     });
   }
@@ -1642,14 +1334,14 @@ class App {
     ui.$('#jeText').value = JSON.stringify(data, null, 2);
     ui.$('#jeCopy').addEventListener('click', ()=> this.copyText(ui.$('#jeText').value).then(()=>toast('JSON copied')).catch(()=>toast('Copy failed')) );
     ui.$('#jeCancel').addEventListener('click', ()=>{ ui.close(); if(onCancel) onCancel(); });
-    ui.$('#jeSave').addEventListener('click', ()=>{
+    ui.$('#jeSave').addEventListener('click', ()=>AppData.writeModal(ui,()=>{
       let obj; try{ obj=this._parseImport(ui.$('#jeText').value); }catch(e){ toast(e.message||'That isn\'t valid JSON'); return; }
       if(Array.isArray(obj)) obj=obj[0];
       let normalized; try{ normalized=this.store.normalizeTrip(obj); }catch(e){ toast(e.message||'Could not save'); return; }
       normalized.id = trip.id; // keep editing the same trip so expenses/checklist stay linked
       try { this.store.update(trip.id, normalized); } catch(e){ toast(e.message || 'Could not save'); return; }
       ui.close(); toast('Itinerary updated'); onDone && onDone(trip.id);
-    });
+    }));
     if (ui.focus) ui.focus('#jeText');
   }
 
@@ -1666,10 +1358,10 @@ class App {
     ui.$('#djText').value = JSON.stringify(data.days[idx], null, 2);
     ui.$('#djCopy').addEventListener('click', ()=> this.copyText(ui.$('#djText').value).then(()=>toast('JSON copied')).catch(()=>toast('Copy failed')) );
     ui.$('#djCancel').addEventListener('click', ui.close);
-    ui.$('#djSave').addEventListener('click', ()=>{
+    ui.$('#djSave').addEventListener('click', ()=>AppData.writeModal(ui,()=>{
       try { this.replaceDayJSON(trip.id, idx, this._parseImport(ui.$('#djText').value)); } catch(e){ toast(e.message || 'Could not update this day'); return; }
       ui.close(); toast('Day updated'); onDone && onDone(idx);
-    });
+    }));
     if (ui.focus) ui.focus('#djText');
   }
 

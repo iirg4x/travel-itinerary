@@ -60,7 +60,7 @@ function test(name, fn) { fn(); passed++; console.log('PASS '+name); }
   run("fetch=async()=>({ok:true,headers:{get:()=> 'saved'},json:async()=>({rates:{CHF:1,AED:999}})});");
   await run('rateProbe.refresh()');
   test('service-worker cached response cannot overwrite newer rates or appear freshly live',()=>{assert.equal(run('rateProbe.rates.AED'),4);assert.equal(run('rateProbe.fetchedAt'),1234);assert.equal(run('rateProbe.status'),'saved');});
-  run("fetch=async()=>({ok:true,headers:{get:()=>null},json:async()=>({rates:{CHF:1,AED:5}})});");
+  run("fetch=async()=>({ok:true,headers:{get:()=>null},json:async()=>({time_last_update_unix:Math.floor(Date.now()/1000),rates:{CHF:1,AED:5}})});");
   await run('rateProbe.refresh()');
   test('successful existing-provider response replaces rates and records live provenance',()=>{assert.equal(run('rateProbe.rates.AED'),5);assert.equal(run('rateProbe.status'),'live');assert.equal(run('rateProbe.rateSources.AED'),'live');assert(run('rateProbe.fetchedAt')>1234);});
   console.log(`${passed} converter checks passed.`);

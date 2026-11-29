@@ -33,4 +33,39 @@ test('Fallback is labelled as a schematic and contains no road connector',()=>{c
 test('Local marker names and parking text are escaped',()=>{const x=setup();x.trip.days[0].timeline[0].label='<img src=x onerror=alert(1)>';x.trip.days[0].timeline[0].stopInfo={parking:'<script>secret</script>'};const view=x.view(1),html=view.render();assert(html.includes('Parking · &lt;script&gt;secret&lt;/script&gt;'));assert(!html.includes('<script>'));assert(!html.includes('<img'));});
 test('Offline map loading returns locally before any Leaflet/provider request',()=>{const x=setup(),view=x.view(1);let requested=0,reason='';x.context.navigator={onLine:false};view.el={querySelector:()=>({})};view._showSchematic=value=>{reason=value;};x.app.loadLeaflet=()=>{requested++;throw Error('Must not request while offline');};view._loadMap();assert.equal(requested,0);assert.equal(reason,'Offline');});
 test('An unmapped map never loads the external provider',()=>{const x=setup(),view=x.view(1);let requested=0;x.context.navigator={onLine:true};view.el={querySelector:()=>null};x.app.loadLeaflet=()=>{requested++;};view._loadMap();assert.equal(requested,0);});
+function tileHarness(){
+ const x=setup(),view=x.view(1),events=new Map(),pending=[],fallbacks=[],statuses=[],render={ready:false,removed:false};
+ x.context.window.matchMedia=()=>({matches:false});x.context.queueMicrotask=fn=>pending.push(fn);
+ x.context.document.createElement=()=>({classList:{add(key){if(key==='ready')render.ready=true;}}});
+ view._alive=()=>true;view.records=view._records();view._showSchematic=value=>fallbacks.push(value);view._status=value=>statuses.push(value);
+ const tile={on(event,fn){events.set(event,fn);},addTo(){}};
+ const map={setView(){},fitBounds(){}};
+ const L={map:()=>map,tileLayer:()=>tile,divIcon:()=>({}),marker:()=>({addTo(){return this;},bindPopup(){},on(){}})};
+ const el={append(){},querySelector:()=>({remove(){render.removed=true;}})};
+ view._mountMap(L,el);
+ const finish=()=>clearTimeout(view._tilesTimer);
+ return {events,fallbacks,statuses,view,render,finish,flush(){while(pending.length)pending.shift()();}};
+}
+test('A failing tile keeps the schematic until the first useful tile arrives',()=>{
+ const h=tileHarness();try{
+  h.events.get('loading')();h.events.get('tileerror')();
+  assert.equal(h.render.ready,false);assert.deepEqual(h.fallbacks,[]);
+  h.events.get('tileload')();h.events.get('load')();
+  assert.equal(h.render.ready,true);assert.equal(h.render.removed,true);
+  assert.match(h.statuses.at(-1),/Some map tiles unavailable/);assert.deepEqual(h.fallbacks,[]);
+ }finally{h.finish();}
+});
+test('An exhausted tile batch with no useful tile falls back',()=>{
+ const h=tileHarness();try{
+  h.events.get('loading')();h.events.get('tileerror')();h.events.get('load')();
+  assert.deepEqual(h.fallbacks,[]);h.flush();assert.deepEqual(h.fallbacks,['Map tiles unavailable']);assert.equal(h.render.ready,false);
+ }finally{h.finish();}
+});
+test('After a map paints, partial pans keep it mounted and successful pans recover status',()=>{
+ const h=tileHarness();try{
+  h.events.get('loading')();h.events.get('tileload')();h.events.get('load')();assert.match(h.statuses.at(-1),/Online map/);
+  h.events.get('loading')();h.events.get('tileerror')();h.events.get('load')();assert.deepEqual(h.fallbacks,[]);assert.match(h.statuses.at(-1),/Some map tiles unavailable/);
+  h.events.get('loading')();h.events.get('tileload')();h.events.get('load')();assert.match(h.statuses.at(-1),/Online map/);
+ }finally{h.finish();}
+});
 const report={suite:'Map view model regression tests',passed:results.filter(x=>x.status==='passed').length,failed:results.filter(x=>x.status==='failed').length,results};console.log(JSON.stringify(report,null,2));if(report.failed)process.exitCode=1;

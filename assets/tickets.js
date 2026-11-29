@@ -53,8 +53,8 @@ const TicketFiles = (() => {
  async function validateBackup(raw,validateStorage){
   let value;try{value=typeof raw==='string'?JSON.parse(raw):raw;}catch(_){throw Error('Choose a valid itinerary backup JSON file.');}
   if(!value||value.format!=='travel-itinerary-backup'||![1,2].includes(value.version)||!value.storage||typeof value.storage!=='object'||Array.isArray(value.storage))throw Error('Choose a full itinerary backup.');
-  const storage={...value.storage};delete storage[GENERATION_KEY];
-  validateStorage({format:value.format,version:1,storage});
+  let storage={...value.storage};delete storage[GENERATION_KEY];
+  storage=validateStorage({format:value.format,version:1,storage})||storage;
   if(value.version===1){if(value.tickets!=null)throw Error('This backup has an unsupported ticket format.');return {version:1,storage,tickets:[]};}
   if(!Array.isArray(value.tickets)||value.tickets.length>LIMITS.count)throw Error('This backup contains too many or invalid tickets.');
   const ids=new Set();let total=0;const tickets=[];
@@ -76,7 +76,7 @@ const TripTickets = (() => {
  const announce=()=>{if(typeof window!=='undefined'&&typeof Event==='function')window.dispatchEvent(new Event('trip-tickets-changed'));};
  const serial=work=>{
   pending++;
-  const guarded=()=>typeof navigator!=='undefined'&&navigator.locks?.request?navigator.locks.request('travel-itinerary-tickets',{mode:'exclusive'},work):work();
+  const guarded=()=>typeof AppData!=='undefined'&&AppData.write?AppData.write(work):typeof navigator!=='undefined'&&navigator.locks?.request?navigator.locks.request('travel-itinerary-tickets',{mode:'exclusive'},work):work();
   const result=queue.then(guarded,guarded);queue=result.catch(()=>{});return result.finally(()=>{pending--;});
  };
  const sameStorage=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(key=>a[key]===b[key]);
@@ -157,7 +157,26 @@ const TripTickets = (() => {
    });
    // Refresh a stale window from persistent truth without discarding another
    // window's unrelated trip edits. No ticket references enter the trip data.
-   app.store.trips=JSON.parse(localStorage.getItem('trips_v1')||'{}');announce();return info;
+   const latest=JSON.parse(localStorage.getItem('trips_v1')||'{}');
+   if(appData().adoptTrips)appData().adoptTrips(app.store,latest);else app.store.trips=latest;
+   announce();return info;
+  });
+ }
+ // Stage an attachment purge in a fresh generation, then let the trip
+ // deletion switch both the trip collection and ticket pointer together.
+ async function deleteTrip(app,tripId,{keepTickets=true}={}){
+  return serial(async()=>{
+   const data=appData(),before=data.snapshot(),previous=generation();
+   if(keepTickets||!localStorage.getItem(GEN)){app.store.remove(tripId);announce();return;}
+   const files=await all(previous),remaining=files.filter(file=>file.tripId!==tripId);
+   if(files.length===remaining.length){app.store.remove(tripId);announce();return;}
+   const next=id();
+   await transaction('readwrite',store=>remaining.forEach(file=>store.add({...file,generation:next,key:next+':'+file.id})));
+   try{
+    if(!sameStorage(data.snapshot(),before))throw Error('Saved data changed. Try deleting the trip again.');
+    app.store.remove(tripId,{[GEN]:next});
+   }catch(error){await deleteGeneration(next).catch(()=>{});throw error;}
+   await deleteGeneration(previous).catch(()=>{});announce();
   });
  }
  async function remove(recordId){return serial(async()=>{const gen=generation();await transaction('readwrite',store=>store.delete(gen+':'+recordId));announce();});}
@@ -196,7 +215,7 @@ const TripTickets = (() => {
   await deleteGeneration(previous).catch(()=>{});
   announce();return {version:prepared.version,storage:{...prepared.storage,[GEN]:next},ticketCount:prepared.tickets.length};
  });}
- return Object.freeze({DB_NAME,DB_VERSION,GENERATION_KEY:GEN,LIMITS:TicketFiles.LIMITS,MIME:TicketFiles.MIME,busy:()=>pending>0,open,list,listAll:()=>list(),add,remove,createObjectURL,exportFile,validateBackup,exportBackup,restoreBackup});
+ return Object.freeze({DB_NAME,DB_VERSION,GENERATION_KEY:GEN,LIMITS:TicketFiles.LIMITS,MIME:TicketFiles.MIME,busy:()=>pending>0,open,list,listAll:()=>list(),add,remove,deleteTrip,createObjectURL,exportFile,validateBackup,exportBackup,restoreBackup});
 })();
 if(typeof AppData!=='undefined'){
  const ticketOwns=AppData.owns;

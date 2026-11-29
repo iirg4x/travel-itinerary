@@ -41,7 +41,7 @@ const TabMotion=(()=>{
   if(!state||state.finished)return;
   state.finished=true;state.animations.forEach(a=>a.cancel());
   if(!keepStage)state.stage.remove();
-  state.outlet.inert=state.wasInert;
+  if(typeof OverlayScroll!=='undefined')OverlayScroll.setBaseInert(state.outlet,state.wasInert);else state.outlet.inert=state.wasInert;
   if(!keepStage&&!state.wasInert&&state.focus?.isConnected&&typeof state.focus.focus==='function'&&document.activeElement===document.body)state.focus.focus({preventScroll:true});
   if(active===state)active=null;
   state.resolve();
@@ -63,8 +63,9 @@ const TabMotion=(()=>{
   if(preview){preview.style.position='absolute';preview.style.inset='0';stage.append(preview);}
   stage.append(outgoing);document.body.append(stage);
   let resolve;const done=new Promise(r=>{resolve=r;});
-  const state={outlet,outgoing,preview,stage,direction,width:innerWidth,offset:0,animations:[],finished:false,wasInert:outlet.inert,focus:outlet.contains(document.activeElement)?document.activeElement:null,done,resolve};
-  outlet.inert=true;active=state;return state;
+  const state={outlet,outgoing,preview,stage,direction,width:innerWidth,offset:0,animations:[],finished:false,wasInert:typeof OverlayScroll!=='undefined'?OverlayScroll.baseInert(outlet):outlet.inert,focus:outlet.contains(document.activeElement)?document.activeElement:null,done,resolve};
+  if(typeof OverlayScroll!=='undefined')OverlayScroll.setBaseInert(outlet,true);else outlet.inert=true;
+  active=state;return state;
  }
  function animate(state,offset,to,commitView){
   if(state.finished)return state.done;
@@ -202,5 +203,3 @@ const TabNavigation=(()=>{
  }
  return Object.freeze({family,direction,windowDirection,activate,install});
 })();
-const tabStart=App.prototype.start;
-App.prototype.start=function(){tabStart.call(this);TabNavigation.install(this);};

@@ -2,6 +2,7 @@
 const app = new App();
 window.__app = app;
 app.start();
+OverlayScroll.installViewport();
 
 // Tap-away to dismiss: tapping outside a focused field blurs it (hides the
 // keyboard / clears the focus ring) instead of leaving it stuck active.
