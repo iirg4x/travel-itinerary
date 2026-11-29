@@ -1,3 +1,4 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 'use strict';
 // Launch and landing-page behavior against application code; no user data/network.
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -9,10 +10,10 @@ const context={console,Date,Map,Set,Number,String,JSON,Math,Promise,Intl,URL,
  localStorage:{getItem:key=>memory.has(key)?memory.get(key):null,setItem:(key,value)=>memory.set(key,String(value)),removeItem:key=>memory.delete(key)},
  setTimeout,clearTimeout};
 vm.createContext(context);
-for(const file of ['legacy.js','companion.js','trip-library.js'])vm.runInContext(fs.readFileSync(path.join(root,'assets',file),'utf8'),context);
+for(const file of ['legacy.js','companion.js','trip-library.js'])vm.runInContext(fixtureSource(file),context);
 const run=source=>vm.runInContext(source,context);
 run(`
-window.isoLocal=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'2028-01-31';
+globalThis.isoLocal=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'2028-01-31';
 const sampleTrip=new Trip({id:'fiction / %',name:'Harbor & ridge',startDate:'2028-01-30',endDate:'2028-02-01',days:[{},{},{}]});
 const blankTrip=new Trip({id:'empty',name:'Blank trip',startDate:'2028-01-30',endDate:'2028-01-30',days:[]});
 let savedDay=2,resolveCount=0,refreshCount=0;

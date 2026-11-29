@@ -47,7 +47,7 @@ function details(source) {
   const releaseId = hash(JSON.stringify([workerTemplate, integrity])).slice(0, 24);
   const block = [
     '/* BEGIN GENERATED SHELL INTEGRITY */',
-    'const SHELL_CACHE = \'swiss-shell-v91-' + releaseId + '\';',
+    'const SHELL_CACHE = \'swiss-shell-v92-' + releaseId + '\';',
     'const SHELL_INTEGRITY = Object.freeze(' + JSON.stringify(integrity, null, 2) + ');',
     '/* END GENERATED SHELL INTEGRITY */'
   ].join('\n');

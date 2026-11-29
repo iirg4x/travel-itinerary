@@ -1,3 +1,4 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 'use strict';
 // Synthetic document/scrolling model; native touch and keyboard need browser QA.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
@@ -17,7 +18,7 @@ function fixture(withBarMotion=false){
  const barCalls=[];
  const ctx={document,window,Map,Math,Object,parseFloat,getComputedStyle:n=>({overflowX:'visible',overflowY:'visible',paddingRight:'0',...n._computed}),MutationObserver:class{constructor(fn){mutate=fn;}observe(){}}};
  if(withBarMotion)ctx.TabMotion={setBarVisible(visible,options){barCalls.push({visible,modal:options.modal,overlay:root.dataset.overlayOpen,inertBefore:bar.inert});bar.inert=true;}};
- vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/overlay-scroll.js'),'utf8'),ctx);const api=vm.runInContext('OverlayScroll',ctx);
+ vm.createContext(ctx);vm.runInContext(fixtureSource('overlay-scroll.js'),ctx);const api=vm.runInContext('OverlayScroll',ctx);
  const sheet=()=>{const n=node(body);elements.push(n);return n;};
  const event=(target,extra={})=>({target,cancelable:true,prevented:false,preventDefault(){this.prevented=true;},...extra});
  const drag=(target,startY,nextY)=>{events.touchstart(event(target,{touches:[{identifier:1,clientX:5,clientY:startY}]}));const e=event(target,{touches:[{identifier:1,clientX:5,clientY:nextY}]});events.touchmove(e);return e;};

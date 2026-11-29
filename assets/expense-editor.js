@@ -1,7 +1,14 @@
+import { isoLocal } from './dates.js';
+import { SpendingModel } from './spending-model.js';
+import { spendingCategory, spendingConversion, spendingCurrencyOptions, spendingDateLabel, spendingMoney } from './spending.js';
+import { AppData } from './storage-repository.js';
+import { cIcon } from './trip-presenters.js';
+import { CATS, esc, toast, uid } from './ui-primitives.js';
+
 'use strict';
 
 /* Expense editing uses the existing record format, validation and save lifecycle. */
-App.prototype.openExpenseSheet = function(trip, onDone, existing, options = {}) {
+function app_openExpenseSheet(trip, onDone, existing, options = {}) {
   const editing = !!existing;
   const initialCurrency = editing ? existing.cur : trip.baseCurrency;
   const suggested=options.date,parsedSuggestion=new Date(String(suggested)+'T12:00:00');
@@ -83,3 +90,5 @@ App.prototype.openExpenseSheet = function(trip, onDone, existing, options = {}) 
   // Keep native keyboards closed until the user chooses a text field.
   if (ui.focus) ui.focus('#exCancel');
 };
+
+export { app_openExpenseSheet };

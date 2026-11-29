@@ -1,8 +1,9 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 /* Synthetic DOM regressions for the real Trip mutation focus-restoration path.
    This harness checks focus ownership and identity, not browser/VoiceOver behavior. */
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'..'),source=fs.readFileSync(path.join(root,'assets/trip-editor.js'),'utf8');
+const root=path.resolve(__dirname,'..'),source=fixtureSource('trip-editor.js');
 const results=[];
 function test(name,run){try{run();results.push({name,status:'passed'});}catch(error){results.push({name,status:'failed',error:error.stack});}}
 const dataName=name=>name.slice(5).replace(/-([a-z])/g,(_,letter)=>letter.toUpperCase());
@@ -30,7 +31,7 @@ function setup({reduced=true}={}){
  const document={body,activeElement:body,scrollY:248,events:[]},fadeCalls=[];
  const attach=node=>{node.ownerDocument=document;node.children.forEach(attach);return node;};attach(body);
  class CompanionTripView{}
- const view=new CompanionTripView();view.el=el;view.trip={id:'sample'};view._editorMotion=[];view.refresh=options=>{document.events.push('refresh');view.refreshOptions=options;if(view.onRefresh)view.onRefresh();attach(body);};
+ const view=new CompanionTripView();view.itineraryEditor=true;view.el=el;view.trip={id:'sample'};view._editorMotion=[];view.refresh=options=>{document.events.push('refresh');view.refreshOptions=options;if(view.onRefresh)view.onRefresh();attach(body);};
  const app={router:{current:view,resolve:()=>{throw Error('Unexpected route replacement');}},_activeSheet:null};
  const AppMotion={reduced:()=>reduced,duration:180,easing:'ease',fadeSwap:(element,commit)=>{document.events.push('fade');fadeCalls.push({element,children:[...element.children],reduced});commit();return Promise.resolve(true);}};
  const context=vm.createContext({console,Map,Set,Array,Object,String,Number,Math,document,window:{scrollTo:({top})=>{document.scrollY=top;}},getComputedStyle:node=>({display:node.style.display||'block',visibility:node.style.visibility||'visible'}),CSS:{escape:value=>String(value)},CompanionTripView,AppMotion,scrollY:document.scrollY});

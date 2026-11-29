@@ -1,12 +1,13 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const source=fs.readFileSync(path.join(__dirname,'../assets/essentials.js'),'utf8');
-const companion=fs.readFileSync(path.join(__dirname,'../assets/companion.js'),'utf8');
+const source=fixtureSource('essentials.js');
+const companion=fixtureSource('companion.js');
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function setup({last=1,today='2027-08-10',days=2}={}){
  const data=new Map(),writes=[],calls=[];let fail=false;
  class View{constructor(app,params){this.app=app;this.params=params;}}
- const context={View,Object,Array,Number,String,Map,Promise,Date,esc:escape,cIcon:name=>'<svg class="ic">'+name+'</svg>',svg:name=>'<svg class="ic">'+name+'</svg>',companionRange:()=> '10–11 Aug 2027',companionURL:value=>/^https?:\/\//i.test(value||'')?value:'',Storage:{get:key=>data.get(key)||null,getJSON:(key,fallback)=>{try{return JSON.parse(data.get(key))??fallback}catch{return fallback}},set:(key,value)=>{if(fail)throw Error('Storage full');writes.push([key,value]);data.set(key,value);}},window:{isoLocal:date=>date?date.toISOString().slice(0,10):today},AppMotion:{reveal:(...args)=>calls.push(['reveal',...args])},toast:value=>calls.push(['toast',value])};
+ const context={View,Object,Array,Number,String,Map,Promise,Date,esc:escape,cIcon:name=>'<svg class="ic">'+name+'</svg>',svg:name=>'<svg class="ic">'+name+'</svg>',companionRange:()=> '10–11 Aug 2027',companionURL:value=>/^https?:\/\//i.test(value||'')?value:'',Storage:{get:key=>data.get(key)||null,getJSON:(key,fallback)=>{try{return JSON.parse(data.get(key))??fallback}catch{return fallback}},set:(key,value)=>{if(fail)throw Error('Storage full');writes.push([key,value]);data.set(key,value);}},isoLocal:date=>date?date.toISOString().slice(0,10):today,window:{},AppMotion:{reveal:(...args)=>calls.push(['reveal',...args])},toast:value=>calls.push(['toast',value])};
  vm.createContext(context);vm.runInContext(source+';globalThis.api={EssentialsModel,CompanionEssentialsView};',context);
  const trip={id:'fictional/coast',name:'Harbor sample',days:Array.from({length:days},(_,i)=>({title:'Sample day '+i,checklist:['Water','Tickets']})),hotels:[{name:'Harbor inn',nights:'2 nights',loc:'Old quay',url:'https://example.com/stay',unknown:{retain:true}}],bookings:[{label:'Museum reservation',url:'https://example.com/booking'}],notes:'Bring a light jacket.',prep:[{title:'Documents',items:[{id:'passport',text:'Passport',hint:'Keep accessible'},{id:0,text:'Travel details'},{text:'Unkeyed legacy item'}]}],dayDate:index=>new Date(Date.UTC(2027,7,10+index))};
  const app={lastDay:()=>last,store:{get:id=>id===trip.id?trip:null},router:{current:null},openTripSwitcher:()=>calls.push(['trips']),openSavedTickets:()=>calls.push(['tickets']),openTripMenu:t=>calls.push(['edit',t]),exportTrip:t=>calls.push(['export',t]),exportBackup:()=>calls.push(['backup']),openRestore:()=>calls.push(['restore']),toggleTheme:()=>calls.push(['theme']),openDayInformation:(t,i)=>{calls.push(['day',t,i]);return {closed:Promise.resolve()};}};

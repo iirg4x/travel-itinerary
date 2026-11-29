@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const Model = require('../assets/spending-model.js');
+const Model = require('../assets/spending-model.js').default;
 let passed = 0, failed = 0;
 const results = [];
 function test(name, fn) { try { fn(); passed++; results.push({name,status:'passed'}); console.log('PASS', name); } catch (error) { failed++; results.push({name,status:'failed',message:error.stack}); console.error('FAIL', name, error.stack); } }

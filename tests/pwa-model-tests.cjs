@@ -1,3 +1,4 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 const fs = require('fs');
 const path = require('node:path');
 const vm = require('vm');
@@ -5,7 +6,7 @@ const { webcrypto } = require('node:crypto');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const workerCode = fs.readFileSync(root + '/service-worker.js', 'utf8');
-const registerCode = fs.readFileSync(root + '/assets/register.js', 'utf8');
+const registerCode = fixtureSource('register.js');
 const results = [];
 async function test(name, run) { await run(); results.push({ name, result: 'PASS' }); console.log('PASS ' + name); }
 function setupWorker(options = {}) {
@@ -71,7 +72,7 @@ function setupPage({ editing = false, focus = false, ticketBusy = false, control
     const w = setupWorker(); await w.cache('swiss-shell-v74').put('./index.html', new Response('old')); w.state.putFail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v74')); assert(!w.stores.has(w.shell));
   });
   await test('HTML fallback masquerading as JavaScript rejects install', async () => {
-    const w = setupWorker(); w.state.html = '/assets/legacy.js'; await assert.rejects(w.fire('install')); assert(!w.stores.has(w.shell));
+    const w = setupWorker(); w.state.html = '/assets/app.js'; await assert.rejects(w.fire('install')); assert(!w.stores.has(w.shell));
   });
   await test('mixed release bytes preserve the old verified shell', async () => {
     const w = setupWorker();

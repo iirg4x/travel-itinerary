@@ -1,3 +1,4 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 /* Synthetic file and private-backup boundary checks; no browser/device data. */
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -7,7 +8,7 @@ const {webcrypto}=require('node:crypto');
 globalThis.crypto=webcrypto;
 const root=path.resolve(__dirname,'..');
 const {TicketFiles}=require(path.join(root,'assets/tickets.js'));
-const source=fs.readFileSync(path.join(root,'assets/tickets.js'),'utf8');
+const source=fixtureSource('tickets.js');
 const results=[];
 const png=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+afooAAAAASUVORK5CYII=','base64'));
 const pdf=new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n');

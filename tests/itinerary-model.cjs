@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const model = require('../assets/itinerary-model.js');
+const model = require('../assets/itinerary-model.js').default;
 const results=[];
 function test(name,fn){try{fn();results.push({name,status:'passed'});}catch(e){results.push({name,status:'failed',message:e.stack});}}
 const stop=(label,area='',subarea='')=>({label,area,subarea});

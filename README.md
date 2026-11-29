@@ -163,3 +163,19 @@ Before a release, verify full backup/restore, existing IDs and deep links, file 
 ## License
 
 MIT — see [LICENSE](./LICENSE).
+
+## Code ownership
+
+The app uses native JavaScript modules. `assets/boot.js` is the only runtime entry in HTML; `initial-state.js` applies the saved theme before paint. No framework or bundler is needed. New runtime modules belong in the offline asset list and must not introduce an import cycle.
+
+| Change | Start here |
+| --- | --- |
+| Route names, app startup, or how features connect | `assets/app.js`, `assets/router.js`, `assets/navigation-policy.js` |
+| Tab slides or gesture behavior | `assets/navigation-motion.js`, `assets/tab-navigation.js`, `assets/motion.js` |
+| Modal focus, scroll lock, keyboard or safe areas | `assets/sheet-dialog.js`, `assets/overlay-scroll.js` |
+| Trip persistence and cross-window writes | `assets/trip-store.js`, `assets/storage-repository.js` |
+| JSON import, day replacement, and backup validation | `assets/data.js`, `assets/backup-schema.js`; ticket-aware transfer is in `assets/ticket-transfer.js` |
+| Map, exchange rates, spending, or itinerary editing | `assets/map-view.js`, `assets/exchange-rates.js`, `assets/spending.js`, `assets/trip-editor.js` |
+| Published assets and deployment | `scripts/release.cjs`, `service-worker.js`, `.github/workflows/pages.yml` |
+
+Feature files export their functions and views. `App` delegates to those exports directly rather than overriding methods when a script loads. New trip writes go through the storage repository. After editing a runtime asset, run `node scripts/release.cjs --write` and `npm test`. The architecture test walks the actual module graph and checks offline coverage; the browser smoke test runs the same artifact that Pages publishes.

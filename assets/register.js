@@ -1,5 +1,8 @@
+import { AppData } from './storage-repository.js';
+import { TripTickets } from './tickets.js';
+
 /* Updates never replace an open editor or a partially downloaded shell. */
-(() => {
+function installUpdates(){
   if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
   let hadController = !!navigator.serviceWorker.controller;
   let requestedUpdate = false;
@@ -81,4 +84,6 @@
   }
   if (document.readyState === 'complete') register();
   else window.addEventListener('load', register, { once: true });
-})();
+}
+
+export { installUpdates };

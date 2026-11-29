@@ -1,3 +1,11 @@
+import { AppMotion } from './motion.js';
+import { View } from './router.js';
+import { spendingConversion, spendingMoney } from './spending.js';
+import { AppData } from './storage-repository.js';
+import { Storage } from './storage.js';
+import { cIcon, tripPath } from './trip-presenters.js';
+import { CURRENCIES, esc, svg, toast } from './ui-primitives.js';
+
 'use strict';
 
 /* A local calculator over the app's existing FX table. It never creates expenses. */
@@ -169,7 +177,7 @@ class CompactConverterView extends View {
 
 // Legacy menus and links converge on the same persistent tab, without opening
 // a second calculator or introducing a sheet-specific currency preference.
-App.prototype.openCurrencyConverter = function(trip, displayCurrency) {
+function app_openCurrencyConverter(trip, displayCurrency) {
   if (!trip?.id) return;
   if (displayCurrency && !Storage.get('conv_to_' + trip.id)) {
     this._converterDefaultTo = this._converterDefaultTo || new Map();
@@ -177,3 +185,5 @@ App.prototype.openCurrencyConverter = function(trip, displayCurrency) {
   }
   this.router.go(tripPath(trip.id, 'currency'));
 };
+
+export { CompactConverterView, ConverterModel, app_openCurrencyConverter };

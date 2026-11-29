@@ -1,0 +1,41 @@
+import { isoLocal } from './dates.js';
+import { Storage } from './storage.js';
+import { fmtMoney } from './ui-primitives.js';
+
+/* Travel companion. Existing storage and secondary routes stay compatible. */
+'use strict';
+function cIcon(name){
+ const paths={
+ list:'<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+ wallet:'<path d="M4 7V5l13-3v5M4 7h16v14H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><path d="M16 12h6v5h-6z"/>',
+ exchange:'<path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/>',
+ down:'<path d="m6 9 6 6 6-6"/>',chevron:'<path d="m9 5 7 7-7 7"/>',arrow:'<path d="M6 18 18 6M6 6h12v12"/>',
+ document:'<path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h8"/>',
+ plus:'<path d="M12 4v16M4 12h16"/>',dots:'<circle cx="4" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="12" r="1"/>',
+ check:'<path d="m5 12 4 4L19 6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',
+ bed:'<path d="M3 4v17M21 12v9M3 17h18M3 9h6v8M9 10h9a3 3 0 0 1 3 3v4"/>',
+ food:'<path d="M4 3v6q3 4 6 0V3M7 3v18M18 3v18M18 3q-6 6 0 10"/>',
+ train:'<rect x="5" y="2" width="14" height="17" rx="4"/><path d="M5 12h14M9 19l-3 3M15 19l3 3M9 6h6"/><circle cx="9" cy="15" r=".7"/><circle cx="15" cy="15" r=".7"/>',
+ ticket:'<path d="m2 7 10-5 10 5H2ZM4 21h16M6 9v9M12 9v9M18 9v9"/>',
+ folder:'<path d="M2 6h8l2 3h10v12H2zM2 6V3h8l2 3h10v3"/>'
+ };
+ return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.document)+'</svg>';
+}
+function companionURL(value){ if(typeof value!=='string'||!/^https?:\/\//i.test(value.trim()))return '';try{const u=new URL(value,location.href);return /^https?:$/.test(u.protocol)?u.href:'';}catch(e){return '';} }
+function companionVisits(id){const value=Storage.getJSON('visited_'+id,{});return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}
+function companionFee(value,currency){try{return new Intl.NumberFormat('en',{style:'currency',currency:currency||'EUR',maximumFractionDigits:2}).format(Number(value));}catch(e){return fmtMoney(value,currency);}}
+function tripPath(id,tail){return '/trip/'+encodeURIComponent(id)+'/'+tail;}
+function companionRange(t){
+ const a=t.start,b=t.end;
+ if(isNaN(a)||isNaN(b)) return '';
+ const month=new Intl.DateTimeFormat('en',{month:'short'});
+ return a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear()
+  ? a.getDate()+'–'+b.getDate()+' '+month.format(b)+' '+b.getFullYear()
+  : a.toLocaleDateString('en',{day:'numeric',month:'short'})+' – '+b.toLocaleDateString('en',{day:'numeric',month:'short',year:'numeric'});
+}
+function companionDayIndex(app,t){
+ const today=isoLocal(), current=t.days.findIndex((d,i)=>isoLocal(t.dayDate(i))===today);
+ return current>=0?current:Math.max(0,Math.min(t.dayCount-1,app.lastDay(t.id)||0));
+}
+
+export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath };

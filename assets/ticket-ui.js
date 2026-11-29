@@ -1,3 +1,9 @@
+import { AppMotion } from './motion.js';
+import { TripTickets } from './tickets.js';
+import { refreshTripEditor, tripEditorMotionNodes } from './trip-editor.js';
+import { cIcon } from './trip-presenters.js';
+import { esc, svg, toast } from './ui-primitives.js';
+
 'use strict';
 
 /* Tickets are local binary files. No file content or reference enters trip JSON. */
@@ -31,7 +37,7 @@ const TicketUI = (() => {
   entry.close=()=>{clearInterval(entry.timer);nativeLeases.delete(entry);releaseOwner();};nativeLeases.add(entry);
   entry.timer=setInterval(()=>{try{if(popup.closed)entry.close();}catch(_){entry.close();}},1000);
  }
- window.addEventListener('pagehide',()=>{for(const entry of [...nativeLeases])entry.close();});
+ function installTicketLifecycle(){window.addEventListener('pagehide',()=>{for(const entry of [...nativeLeases])entry.close();},{once:false});}
  async function open(app,record,returnTo){
   if(!record||typeof record.id!=='string')return;
   const token=app._ticketOpenToken=(app._ticketOpenToken||0)+1,route=location.hash,sourceSheet=app._activeSheet,sourceFocus=app._sheetFocusToken;
@@ -131,11 +137,11 @@ const TicketUI = (() => {
   }
   window.addEventListener('trip-tickets-changed',refresh);ui.closed.then(()=>{request++;listTurn++;listMotions.forEach(motion=>motion.cancel());window.removeEventListener('trip-tickets-changed',refresh);});refresh();return ui;
  }
- return Object.freeze({open,list});
+ return Object.freeze({open,list,installTicketLifecycle});
 })();
-App.prototype.openStopTickets=function(trip,dayIndex,stopIndex){return TicketUI.list(this,trip,dayIndex,stopIndex);};
-App.prototype.openSavedTickets=function(){return TicketUI.list(this);};
-App.prototype.openTicketFile=function(record){return TicketUI.open(this,record);};
+function app_openStopTickets(trip,dayIndex,stopIndex){return TicketUI.list(this,trip,dayIndex,stopIndex);};
+function app_openSavedTickets(){return TicketUI.list(this);};
+function app_openTicketFile(record){return TicketUI.open(this,record);};
 
 // Imported IDs may be duplicated. Keep the exact selected occurrence while it
 // exists; use a stable ID after rerenders only when it resolves uniquely.
@@ -149,13 +155,13 @@ function tripTicketLocate(app,tripId,originalStop,stopId){
  return matches.length===1?matches[0]:null;
 }
 function tripTicketClip(){return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 13 6.8-6.8a3 3 0 0 1 4.2 4.2L10.1 19.3a5 5 0 0 1-7.1-7.1l9.5-9.5"/><path d="m5.9 15.1 8.9-8.9"/></svg>';}
-App.prototype.unmountTripTickets=function(view){view?._ticketDispose?.();if(view)view._ticketDispose=null;};
-App.prototype.renderStopTicket=function(tripId,stop,index){
+function app_unmountTripTickets(view){view?._ticketDispose?.();if(view)view._ticketDispose=null;};
+function app_renderStopTicket(tripId,stop,index){
  const records=this._tripTicketRecords?.get(tripId)||[],files=stop?._visitId?records.filter(record=>record.stopId===stop._visitId):[];
  const label=(files.length===1?'Open ticket':'Open '+files.length+' tickets')+' for '+(stop?.label||'stop');
  return '<button type="button" class="stop-ticket-button" data-stop-tickets="'+index+'" aria-label="'+esc(label)+'"'+(files.length?'':' hidden')+'>'+tripTicketClip()+'<span>'+files.length+'</span></button>';
 };
-App.prototype.mountTripTickets=function(view){
+function app_mountTripTickets(view){
  this.unmountTripTickets(view);const app=this,tripId=view.trip?.id;if(!tripId)return;
  app._tripTicketRecords=app._tripTicketRecords||new Map();
  const cached=app._tripTicketRecords.get(tripId);let disposed=false,turn=0,hydrated=Array.isArray(cached);
@@ -195,10 +201,10 @@ App.prototype.mountTripTickets=function(view){
  window.addEventListener('trip-tickets-changed',refresh);
  if(Array.isArray(cached))draw(cached,true);refresh();
 };
-App.prototype.addStopTicket=function(trip,dayIndex,stopIndex){
+function app_addStopTicket(trip,dayIndex,stopIndex){
  const ui=this.openStopTickets(trip,dayIndex,stopIndex);ui.$('#ticketFile')?.click();return ui;
 };
-App.prototype.attachTicketDetails=function(ui,trip,dayIndex,stopIndex){
+function app_attachTicketDetails(ui,trip,dayIndex,stopIndex){
  if(!ui?.sheet||ui.sheet.querySelector('.ticket-detail-controls'))return;
  const app=this,controls=document.createElement('div');controls.className='ticket-detail-controls';
  controls.innerHTML='<button type="button" class="ticket-detail-open">'+tripTicketClip()+'<span>Tickets</span><span class="ticket-detail-count"></span></button><button type="button" class="ticket-detail-add" aria-label="Add ticket">'+cIcon('plus')+'</button>';
@@ -215,3 +221,5 @@ App.prototype.attachTicketDetails=function(ui,trip,dayIndex,stopIndex){
  controls.querySelector('.ticket-detail-add').onclick=()=>{const target=locate();if(target)app.addStopTicket(app.store.get(trip.id),target.day,target.index);else toast('This stop is no longer available.');};
  window.addEventListener('trip-tickets-changed',refresh);ui.closed.then(()=>{turn++;window.removeEventListener('trip-tickets-changed',refresh);});refresh();
 };
+
+export { TicketUI, app_addStopTicket, app_attachTicketDetails, app_mountTripTickets, app_openSavedTickets, app_openStopTickets, app_openTicketFile, app_renderStopTicket, app_unmountTripTickets, tripTicketClip, tripTicketLocate };

@@ -1,3 +1,5 @@
+import { TabMotion } from './navigation-motion.js';
+
 /* Overlay ownership outlives its exit animation. The document never scrolls
    beneath a sheet; the sheet's own scroll containers keep native scrolling. */
 'use strict';
@@ -131,6 +133,10 @@ const OverlayScroll=(()=>{
   if(!canScroll(event.target,dx,dy))prevent(event);
  };
  const wheel=event=>{if(saved&&!event.ctrlKey&&!canScroll(event.target,event.deltaX,event.deltaY))prevent(event);};
+ let installedEvents=false;
+ function installEvents(){
+  if(installedEvents)return;
+  installedEvents=true;
  document.addEventListener('touchstart',start,{capture:true,passive:true});
  document.addEventListener('touchmove',move,{capture:true,passive:false});
  document.addEventListener('touchend',()=>{touch=null;},{capture:true,passive:true});
@@ -142,5 +148,8 @@ const OverlayScroll=(()=>{
   document.querySelectorAll('.pdf-overlay').forEach(acquire);
   [...owners.keys()].filter(element=>!element.isConnected).forEach(release);
  }).observe(document.body,{childList:true});
- return Object.freeze({acquire,release,position,installViewport, baseInert, setBaseInert, isLocked:()=>!!saved});
+ }
+ return Object.freeze({acquire,release,position,installEvents,installViewport, baseInert, setBaseInert, isLocked:()=>!!saved});
 })();
+
+export { OverlayScroll };

@@ -1,6 +1,7 @@
 {
   "name": "travel-itinerary",
   "private": true,
+  "type": "module",
   "scripts": {
     "test": "node scripts/check.cjs",
     "test:browser": "node tests/browser-smoke.cjs",

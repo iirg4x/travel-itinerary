@@ -1,6 +1,7 @@
+const {fixtureSource}=require('./helpers/source.cjs');
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const read=name=>fs.readFileSync(path.join(__dirname,'..','assets',name),'utf8');
+const read=name=>fixtureSource(name);
 function setup({days=3,last=1,id='sample'}={}){
  class App{};App.prototype.start=function(){};
  const context={App,Map,Object,Number,Promise,Math,encodeURIComponent,esc:String,svg:x=>'<svg>'+x+'</svg>',cIcon:x=>'<svg>'+x+'</svg>',tripPath:(id,tail)=>'/trip/'+encodeURIComponent(id)+'/'+tail};vm.createContext(context);
