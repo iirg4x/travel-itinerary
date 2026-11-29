@@ -3,7 +3,7 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v113-42ce1e0a428cfbf92b874982';
+const SHELL_CACHE = 'swiss-shell-v114-77b1814ff500c01629dae0f7';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "dcfe8cdea1a5cde79a8150a8e75b6f4ee7127fdeb9f700dbf4680b400440f836",
   "./index.html": "dcfe8cdea1a5cde79a8150a8e75b6f4ee7127fdeb9f700dbf4680b400440f836",
@@ -11,11 +11,11 @@ const SHELL_INTEGRITY = Object.freeze({
   "./AI_JSON_GUIDE.md": "14aa8c851b114a69631f485198170ed5b404e85b472af7dd0e86973f53077932",
   "./assets/legacy.css": "7d82264d694ab10013c1a74076879713e66f8449c5f476e162e62b4c65754201",
   "./assets/companion.css": "315bf04da1720f5b7d25497578663ec23d9eced4e3039cc559c0eb88b359c000",
-  "./assets/spending.css": "8f04dc764048f4330871d9c96b37b04c3e280c02ad5b2f878ba8f02b290c8f5c",
+  "./assets/spending.css": "b02a8dd4211acba379b47cf57b9df95adc493412c2723a5b612254ab08d76520",
   "./assets/expense-editor.css": "4b9c3d0e8b7b6f04c737897610774f54020b845f32b8f25006ee456f21c60ead",
   "./assets/currency-converter.css": "1300db569c8b2a49bb7200964e8a483aab7264d294509ebd995ac1f21c85f315",
-  "./assets/app-scale.css": "17423f9d5f4590b44f8a5ef5c2671068cdc51a56a5be7079bee43dc17bcaf467",
-  "./assets/itinerary.css": "24962380acf464614f67ddaa176de6ffae7c62dce5d1555a827c1e6a704d87f0",
+  "./assets/app-scale.css": "1a381f986f6ee014651e62a62c98e2b81367697a1cecf8cf59551acefa333c31",
+  "./assets/itinerary.css": "6bce40d8bfaeec640304684f622b7606c1d7b0b926a750369034633e5589cd14",
   "./assets/map.css": "1ae9837d4e233b49d31f1321511c0c906bf68200aa089f3b56a78d3314d7a9d1",
   "./assets/trip-editor.css": "909ce200a878140651c25c96189ba9d0258a5c1db62a52b379d1930b9e315e35",
   "./assets/tab-navigation.css": "3107f765b01ceb65e557a66afc7c4754d80380425844cd5a958a24e92cbf172d",
@@ -28,7 +28,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/dates.js": "77940475a8eaf3bde34965cea08acd64243044627a4dcb15a1030a6a22280e0b",
   "./assets/exchange-rates.js": "94acb035c3044bc7162b91e253bb989cb495c0957360340c02b86a4d24890cdb",
   "./assets/map-view.js": "eff1087761c75b2dcd4dcf13df55b7d507887db397926a1dbb4c3bba0a16e2f3",
-  "./assets/router.js": "41f7619409b8fbf9832a89548da8f4e617c7b7cceef12500a8f1de1a3ed3c755",
+  "./assets/router.js": "fedcf197fe464517ac9eafa592085dbce137dbb47d84e0838a9ecb69614ac3c2",
   "./assets/sheet-dialog.js": "6a5508aeb9cadc8d47a7d1ddbcd3b18cb5aab19283ab98593e49bd8eb72aea93",
   "./assets/sheet-drag.js": "b1bc87421fa081fe4d5dcfdbabcd7469f53ece6d77bf3ba38652571cd161c1d3",
   "./assets/spending-report.js": "0fb855872bfd965e281f5dc5dbc66a2d239e01676a4b2ade747d48b29bde281b",
@@ -40,7 +40,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/ui-primitives.js": "0461b3e629e2e256a4b45837976b9fd79a3801cb1c5fa51446048a71d33a2ddc",
   "./assets/backup-schema.js": "bfda591c1b8b89cef49e2f6b0e02c9c715bdc52a0e9366766ee23aac224522d1",
   "./assets/storage-repository.js": "6f3b2b773b2603412e12e3ff0a1a97cf111bf32bd6c5d4fddaa07f40822db667",
-  "./assets/trip-presenters.js": "db49fe40805db7a42e0251b6c4a02a622f4cb7b0ba5570dbbc1290c0594aa1e1",
+  "./assets/trip-presenters.js": "ec7e17ff5da8f651f8c834b25de4ceb20434f9a22feec0eb351d3a801d905676",
   "./assets/timeline-progress.js": "dd44a7e2620c215666f2f17e129e582d9f4c5034d90dc7db4bc7d2ba290354b2",
   "./assets/trip-day-swipe.js": "60bc547565327f5d50f01d7a9d68cabb644f92adfd5e3834b68807195e8f8ab2",
   "./assets/navigation-motion.js": "eec4ab10106f9cb03e9cb0fb85718b993801bc554a96f6e3995ab28cb881d58f",
@@ -57,7 +57,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/map-basemap.js": "b9d634c8c6d6235d2c0d3f600302165b6b2785e8a3c9bbd979ba361543ac93da",
   "./assets/atlas/overview.json": "bfa1b266f91b0be1b84cfc451865a1ca841c1b4e516f6c5a62adb339127ba47d",
   "./assets/spending-model.js": "fe49c866b1ab2926a93f077070f0b561f67cbe090ac228b6df53d35d5d785741",
-  "./assets/spending.js": "d2b1f6dbdad2ad2d6b5e9551e203469f55f8f6ca20614a0d7a7af86dda19f93a",
+  "./assets/spending.js": "c7154646d6fdf17bf39f306f9be0357801f89b09637c849935c361af6294d4de",
   "./assets/expense-editor.js": "8521b355c589f23a4df17e93f757cf8182c127d549e913b5074fdec84b8b1fe9",
   "./assets/currency-converter.js": "631b8f06db0ed6e3b1bc5eba27063d3c311dcb61cebab918d42c6705eacba296",
   "./assets/trip-editor.js": "8ce48e7e9d7e63d006cc0a995d2725776880a9c17cb689db3b6089c54c269237",

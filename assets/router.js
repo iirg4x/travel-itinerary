@@ -3,6 +3,7 @@ import { TabMotion } from './navigation-motion.js';
 import { direction, windowDirection } from './navigation-policy.js';
 import { OverlayScroll } from './overlay-scroll.js';
 import { Storage } from './storage.js';
+import { captureTripDayPaint, animateTripDayPaint } from './trip-presenters.js';
 import { h } from './ui-primitives.js';
 
 class View {
@@ -118,14 +119,9 @@ class Router {
     const outlet=document.getElementById('outlet');
     const revision=this._navigationRevision=(this._navigationRevision||0)+1;
     const mapDay=opts?.mapDay&&!opts?.instant&&this.current?.tab==='map'&&view.tab==='map'&&this.current.trip?.id===view.trip?.id&&this.current.focus!==view.focus;
-    const dayPaint=new Map(),oldView=this.current?.el;
-    if(tripDay||mapDay){
-      const strip=oldView?.querySelector('.day-selector');
-      view.dayStripStart=strip?.scrollLeft;
-      if(!AppMotion.reduced())strip?.querySelectorAll('.selected,[data-day-painting],[data-day="'+(mapDay?view.focus:view.idx)+'"]').forEach(tile=>{
-        const {backgroundColor,color}=getComputedStyle(tile);dayPaint.set(tile.dataset.day,{backgroundColor,color});
-      });
-    }
+    const oldView=this.current?.el;
+    const dayPaint=tripDay||mapDay?captureTripDayPaint(oldView,mapDay?view.focus:view.idx):null;
+    if(dayPaint)view.dayStripStart=oldView?.querySelector('.day-selector')?.scrollLeft;
     if(tripDay||mapDay)this.current.dayTarget=mapDay?view.focus:view.idx;
     else AppMotion.cancelDayScale?.(outlet);
     this._selectionFeedback(view,path,!!(tripDay||mapDay));
@@ -136,14 +132,7 @@ class Router {
       this.current=view;this._scrollKey=key;this._renderPath=path;
       this.app.applyChrome(view);
       try{view.mount();}catch(e){console.error(e);}
-      for(const [index,from] of dayPaint){
-        const tile=node.querySelector('[data-day="'+index+'"]');
-        if(!tile?.animate)continue;
-        const {backgroundColor,color}=getComputedStyle(tile);
-        if(backgroundColor===from.backgroundColor&&color===from.color)continue;
-        tile.dataset.dayPainting='true';
-        tile.animate([from,{backgroundColor,color}],{duration:300,easing:AppMotion.easing}).finished.catch(()=>{}).then(()=>delete tile.dataset.dayPainting);
-      }
+      if(dayPaint)animateTripDayPaint(node,dayPaint,AppMotion.easing);
       if(focusDay!==undefined&&focusDay!==false)node.querySelector('[data-day="'+focusDay+'"]')?.focus({preventScroll:true});
       window.scrollTo({top:target,left:0,behavior:'instant'});
     };

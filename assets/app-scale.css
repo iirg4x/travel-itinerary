@@ -71,7 +71,6 @@ button.chip,a.chip {min-height:var(--touch-target);}
 .tabbar .tab {font-weight:550;}
 .tabbar .tab.active {font-weight:650;}
 /* Genuine breakdown dimensions: 260px ring, 52px categories, 76px ledger rows. */
-.spend-period-select {font-size:var(--text-secondary);}
 .spend-summary {padding-block:var(--space-1);}
 .spend-ring-frame {width:min(100%,16.25rem);}
 .spend-home-currency {font-size:var(--text-small);}

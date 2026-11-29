@@ -55,15 +55,15 @@ function companionDayIndex(app,t){
 function tripHeading(t){
  return '<header class="trip-header"><h1><button type="button" class="trip-switch" id="tripSwitch" aria-label="'+esc(t.name+', back to Your Trips')+'" data-library-return><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><strong>'+esc(t.name)+'</strong></button></h1><button type="button" class="trip-menu-trigger" id="tripMenuTrigger" aria-label="Trip &amp; data" aria-haspopup="dialog">'+cIcon('dots')+'</button><p class="trip-date-range">'+esc(companionRange(t,'month-first'))+'</p></header>';
 }
-function tripDaySelector(t,index){
+function tripDaySelector(t,index,{anchor}={}){
  const tiles=t.days.map((day,i)=>{
   const date=t.dayDate(i),selected=i===index;
-  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong></button>';
+  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'"'+(i===anchor?' data-day-anchor':'')+' aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong></button>';
  }).join('');
  return '<div class="day-selector" aria-label="Choose day">'+tiles+'</div>';
 }
 function centerTripDay(root,{from,smooth=false}={}){
- const strip=root.querySelector('.day-selector'),selected=strip?.querySelector('.day-choice.selected');
+ const strip=root.querySelector('.day-selector'),selected=(strip?.querySelector('.day-choice.selected')||strip?.querySelector('[data-day-anchor]'));
  if(!selected)return;
  if(Number.isFinite(from))strip.scrollLeft=from;
  const frame=strip.getBoundingClientRect(),tile=selected.getBoundingClientRect();
@@ -83,4 +83,24 @@ function mountTripDayAnchor(root,options){
  return ()=>observer.disconnect();
 }
 
-export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripHeading, tripDaySelector, centerTripDay, mountTripDayAnchor };
+function captureTripDayPaint(root,nextIndex){
+ const paint=new Map();
+ if(!root||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return paint;
+ root.querySelector('.day-selector')?.querySelectorAll('.selected,[data-day-painting],[data-day="'+nextIndex+'"]').forEach(tile=>{
+  const {backgroundColor,color}=getComputedStyle(tile);
+  paint.set(tile.dataset.day,{backgroundColor,color});
+ });
+ return paint;
+}
+function animateTripDayPaint(root,paint,easing){
+ for(const [index,from] of paint){
+  const tile=root.querySelector('[data-day="'+index+'"]');
+  if(!tile?.animate)continue;
+  const {backgroundColor,color}=getComputedStyle(tile);
+  if(backgroundColor===from.backgroundColor&&color===from.color)continue;
+  tile.dataset.dayPainting='true';
+  tile.animate([from,{backgroundColor,color}],{duration:300,easing}).finished.catch(()=>{}).then(()=>delete tile.dataset.dayPainting);
+ }
+}
+
+export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripHeading, tripDaySelector, centerTripDay, mountTripDayAnchor, captureTripDayPaint, animateTripDayPaint };

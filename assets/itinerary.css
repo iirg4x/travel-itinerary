@@ -14,21 +14,22 @@
 :is(.trip-view,.map-route) .trip-switch strong {display:block;font-size:1.8125rem;line-height:1.12;letter-spacing:-.035em;font-weight:750;}
 :is(.trip-view,.map-route) .trip-switch .ic {width:16px;height:20px;flex:none;color:var(--text);}
 .trip-date-range {margin:2px 0 0;color:var(--text-muted);font-size:.875rem;line-height:1.4;}
-:is(.trip-view,.map-route) .day-selector {
+:is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-selector {
+ --trip-date-gap:7px;
  --day-tile-width:clamp(44px,calc((100% - 6 * var(--trip-date-gap)) / 7),64px);
  gap:var(--trip-date-gap);padding:0 0 3px;min-width:0;
 }
 /* Empty end space lets the first and last tile reach the same center. */
-:is(.trip-view,.map-route) .day-selector:has(.day-choice)::before,
-:is(.trip-view,.map-route) .day-selector:has(.day-choice)::after {
+:is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-selector:has(.day-choice)::before,
+:is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-selector:has(.day-choice)::after {
  content:"";flex:0 0 max(0px,calc((100% - var(--day-tile-width)) / 2 - var(--trip-date-gap)));
 }
-:is(.trip-view,.map-route) .day-choice {flex:0 0 var(--day-tile-width);min-height:50px;padding:6px 2px;gap:3px;border-radius:9px;background:var(--trip-tile);}
-:is(.trip-view,.map-route) .day-choice.selected {background:var(--accent);color:var(--primary-ink);}
-:is(.trip-view,.map-route) .day-choice>span {font-size:.6875rem;line-height:1.2;}
-:is(.trip-view,.map-route) .day-choice>strong {font-size:.9375rem;font-weight:675;line-height:1.2;}
-:is(.trip-view,.map-route) .day-caption {align-items:center;justify-content:space-between;gap:4px 8px;min-height:44px;margin:0 0 3px;}
-:is(.trip-view,.map-route) .day-counter {min-height:44px;padding:0;color:var(--text-muted);font-size:.75rem;text-align:left;}
+:is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-choice {flex:0 0 var(--day-tile-width);min-height:50px;padding:6px 2px;gap:3px;border-radius:9px;background:var(--trip-tile,var(--card));}
+:is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-choice.selected {background:var(--accent);color:var(--primary-ink);}
+:is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-choice>span {font-size:.6875rem;line-height:1.2;}
+:is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-choice>strong {font-size:.9375rem;font-weight:675;line-height:1.2;}
+:is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-caption {align-items:center;justify-content:space-between;gap:4px 8px;min-height:44px;margin:0 0 3px;}
+:is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-counter {min-height:44px;padding:0;color:var(--text-muted);font-size:.75rem;text-align:left;}
 .trip-view .day-view-controls {display:flex;align-items:center;gap:0;justify-content:flex-end;margin-inline-end:-5px;}
 .trip-view .day-map-link,.trip-view .trip-edit-toggle {display:inline-flex;justify-content:center;align-items:center;min-width:44px;min-height:44px;padding:6px;color:var(--accent);border-radius:8px;}
 .trip-view .day-map-link .ic,.trip-view .trip-edit-toggle .ic {width:20px;height:20px;}

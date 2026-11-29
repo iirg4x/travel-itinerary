@@ -574,25 +574,28 @@ async function run(engine, base) {
     await page.waitForURL('**/#/trip/bellora/map/3');
 
     await page.locator('#tabbar [data-tab="spend"]').tap();
+    const spendDates=page.locator('.spending-view .day-selector');
+    await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
+    await selectedDayIsCentered();
+    await spendDates.locator('[data-day="0"]').tap();
+    await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
+    await selectedDayIsCentered();
+    assert.equal(await page.evaluate(()=>__app.lastDay('bellora')),0);
+    await page.getByRole('button',{name:'Whole trip',exact:true}).tap();
+    await page.getByRole('button',{name:'Whole trip',exact:true,pressed:true}).waitFor();
+    assert.equal(await spendDates.locator('[aria-current="date"]').count(),0);
+    assert.equal(await page.evaluate(()=>__app.lastDay('bellora')),0,'Whole trip does not change the remembered trip day');
+    await spendDates.locator('[data-day="2"]').tap();
+    await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
+    await selectedDayIsCentered();
     const periodPicker=page.getByRole('dialog',{name:'Spending period'});
     const pickPeriod=async(trigger,choice)=>{
       await trigger.tap();
-      const options=periodPicker.locator('.spend-day-choice');
-      await options.first().waitFor();
+      await periodPicker.locator('.day-selector .day-choice').first().waitFor();
       assert.equal(await periodPicker.locator('select').count(),0);
-      const paints=await options.evaluateAll(rows=>rows.map(row=>{
-        const style=getComputedStyle(row);return {background:style.backgroundColor,tapHighlight:style.webkitTapHighlightColor};
-      }));
-      assert.equal(new Set(paints.map(paint=>paint.background)).size,1,'no highlighted selected period');
-      assert.ok(paints.every(paint=>paint.tapHighlight==='rgba(0, 0, 0, 0)'), 'no native tap highlight');
       await periodPicker.getByRole('button',{name:choice}).tap();
       await periodPicker.waitFor({state:'detached'});
     };
-    const periodButton=page.getByRole('button',{name:/^Spending period:/});
-    await pickPeriod(periodButton,'Whole trip');
-    await page.getByRole('button',{name:'Spending period: Whole trip'}).waitFor();
-    await pickPeriod(periodButton,/^Day 3 ·/);
-    await page.getByRole('button',{name:/^Spending period: Day 3 ·/}).waitFor();
     const exporter=page.getByRole('button',{name:'Export spending report'});
     const exportAndReturn=async()=>{
       await exporter.waitFor();
