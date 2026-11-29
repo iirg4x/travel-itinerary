@@ -131,16 +131,15 @@ const AppMotion = (() => {
   layer.append(cover);document.body.append(layer);
   return {layer,cover,frames:[position(top-feather),position(bottom)]};
  }
- async function transitionDay(owner,commit,incoming,{curtain=true}={}){
+ async function transitionDay(owner,commit,incoming){
   cancelDayTransition(owner);
   commit();
   if(reduced())return;
   const next=incoming();
   if(!next?.animate)return;
-  const reveal=curtain?makeDayCurtain(next):null;
+  const reveal=makeDayCurtain(next);
   const state={layer:reveal?.layer,animations:[]};dayTransitions.set(owner,state);
-  const timing=curtain?{duration:dayCurtainDuration,easing:dayCurtainEasing,fill:'both'}
-    :{duration:260,easing,fill:'both'};
+  const timing={duration:dayCurtainDuration,easing:dayCurtainEasing,fill:'both'};
   try{
    if(reveal)state.animations.push(reveal.cover.animate(reveal.frames,timing));
    state.animations.push(next.animate([{opacity:0},{opacity:1}],timing));

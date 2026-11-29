@@ -613,11 +613,20 @@ async function run(engine, base) {
     });
     const mapURL=await openGoogle(page.locator('.map-card'),{position:{x:12,y:6}});
     assert.equal(mapURL.searchParams.get('query'),'45,12');
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await page.locator('#mapStopLink').focus();
     await page.keyboard.press('ArrowRight');
     await page.locator('#mapStopLink').getByText('Bellora gardens').waitFor();
+    assert.equal(await page.locator('#mapStopLink').evaluate(node=>node.getAnimations().length),0,'Map stop changes do not fade');
     await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
-    await page.locator('[data-day="1"]').tap();
+    const mapMotion=await page.evaluate(()=>{
+      const old=document.querySelector('#outlet .map-stage');
+      document.querySelector('#outlet [data-day="1"]').click();
+      const next=document.querySelector('#outlet .map-stage');
+      return {oldRemoved:!old.isConnected,animations:next.getAnimations().length,
+        layer:!!document.querySelector('[data-day-wipe],.motion-snapshot,.tab-motion-stage')};
+    });
+    assert.deepEqual(mapMotion,{oldRemoved:true,animations:0,layer:false});
     await page.waitForURL('**/#/trip/bellora/map/2');
     await selectedDayIsCentered();
     await page.getByText('Day 2 of 7',{exact:true}).waitFor();
@@ -625,6 +634,7 @@ async function run(engine, base) {
     await page.waitForURL('**/#/trip/bellora/map/3');
 
     await page.locator('#tabbar [data-tab="spend"]').tap();
+    await page.waitForFunction(()=>!document.querySelector('.tab-motion-stage'));
     const spendDates=page.locator('.spending-view .day-selector');
     await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
@@ -632,14 +642,10 @@ async function run(engine, base) {
     const spendDayMotion=await page.evaluate(()=>{
       const spending=document.querySelector('.spending-view'),old=spending.querySelector('.spend-day-content');
       spending.querySelector('[data-day="0"]').click();
-      const animation=spending.querySelector('.spend-day-content').getAnimations()[0];
-      return {oldRemoved:!old.isConnected,wipe:!!document.querySelector('[data-day-wipe]'),
-        frames:animation?.effect.getKeyframes().map(({opacity,clipPath,transform})=>({opacity,clipPath,transform}))};
+      return {oldRemoved:!old.isConnected,animations:spending.querySelector('.spend-day-content').getAnimations().length,
+        layer:!!document.querySelector('[data-day-wipe],.motion-snapshot')};
     });
-    assert.equal(spendDayMotion.wipe,false,'Spending never draws the curtain');
-    assert.equal(spendDayMotion.oldRemoved,true);
-    assert.deepEqual(spendDayMotion.frames,[{opacity:'0',clipPath:undefined,transform:undefined},{opacity:'1',clipPath:undefined,transform:undefined}]);
-    await page.waitForFunction(()=>!document.querySelector('.spend-day-content').getAnimations().length);
+    assert.deepEqual(spendDayMotion,{oldRemoved:true,animations:0,layer:false});
     await page.emulateMedia({reducedMotion:'reduce'});
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
