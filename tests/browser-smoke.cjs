@@ -237,6 +237,23 @@ async function run(engine, base) {
     await page.locator('#outlet [data-day="2"]').tap();
     await page.waitForURL('**/#/trip/bellora/day/3');
     await selectedDayIsCentered();
+    const swipeTripDay=async(dx,dy,selector='.companion-timeline')=>page.evaluate(({dx,dy,selector})=>{
+      const view=document.querySelector('#outlet .trip-view'),target=selector===':scope'?view:view.querySelector(selector),rect=target.getBoundingClientRect();
+      const x=rect.left+rect.width/2,y=rect.top+Math.min(24,rect.height/2);
+      const base={pointerId:17,isPrimary:true,pointerType:'touch',button:0,bubbles:true,cancelable:true};
+      target.dispatchEvent(new PointerEvent('pointerdown',{...base,clientX:x,clientY:y}));
+      view.dispatchEvent(new PointerEvent('pointermove',{...base,clientX:x+dx,clientY:y+dy}));
+      view.dispatchEvent(new PointerEvent('pointerup',{...base,clientX:x+dx,clientY:y+dy}));
+    },{dx,dy,selector});
+    await swipeTripDay(115,0,'.day-selector');
+    await swipeTripDay(12,112);
+    assert.match(page.url(),/\/day\/3$/,'vertical swipes and day-strip gestures do not navigate');
+    await swipeTripDay(117,6,':scope');
+    await page.waitForURL('**/#/trip/bellora/day/2');
+    await selectedDayIsCentered();
+    await swipeTripDay(-117,6);
+    await page.waitForURL('**/#/trip/bellora/day/3');
+    await selectedDayIsCentered();
     for (const [key, route] of [['map', 'map/3'], ['spend', 'spend'], ['convert', 'currency'], ['trip', 'day/3']]) {
       await page.locator('#tabbar [data-tab="' + key + '"]').tap();
       await page.waitForURL('**/#/trip/bellora/' + route);
@@ -370,6 +387,30 @@ async function run(engine, base) {
     await dragDrawer('pointerup',150);
     await appSettings.waitFor({state:'detached'});
     await page.waitForFunction(()=>!document.documentElement.dataset.overlayOpen && !document.querySelector('#outlet').inert && /^#/.test(document.querySelector('#themeColorMeta').content));
+    const checkDrawerExit=async trigger=>{
+      await opener.tap();
+      await page.waitForFunction(()=>{const sheet=document.querySelector('.sheet[data-edge-painted]');return sheet&&!sheet.getAnimations().length;});
+      const trace=await page.evaluate(trigger=>{
+        const sheet=document.querySelector('.sheet'),top=sheet.getBoundingClientRect().top;
+        if(trigger==='backdrop')document.querySelector('.sheet-backdrop').click();
+        else sheet.querySelector('button[aria-label="Close"]').click();
+        const animation=sheet.getAnimations()[0];
+        if(!animation)return {animated:false};
+        const last=animation.effect.getKeyframes().at(-1).transform;
+        const distance=new DOMMatrixReadOnly(last).m42;
+        animation.pause();animation.currentTime=animation.effect.getTiming().duration/2;
+        const now=sheet.getBoundingClientRect().top;
+        animation.play();
+        return {animated:true,distance,expected:innerHeight-top,down:now>top&&now<innerHeight,locked:document.documentElement.dataset.overlayOpen==='true'};
+      },trigger);
+      assert.equal(trace.animated,true);
+      assert.equal(trace.down,true,'drawer is still visible and moving down halfway through exit');
+      assert.ok(Math.abs(trace.distance-trace.expected)<5,'exit excludes the offscreen foot');
+      assert.equal(trace.locked,true);
+      await appSettings.waitFor({state:'detached'});
+    };
+    await checkDrawerExit('backdrop');
+    await checkDrawerExit('button');
     await page.emulateMedia({reducedMotion:'reduce'});
     await opener.tap();
     await appSettings.getByRole('button',{name:theme==='dark'?'Light':'Dark',exact:true}).tap();

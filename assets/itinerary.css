@@ -107,3 +107,6 @@
 .trip-view a.stop-title {text-decoration:none;}
 .trip-view a.stop-title::after {content:"";position:absolute;inset:0;}
 .trip-view .visit-toggle {position:relative;z-index:1;}
+
+/* The independently scrolling date strip retains its native horizontal pan. */
+.trip-view {touch-action:pan-y pinch-zoom;}
