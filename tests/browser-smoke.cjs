@@ -48,7 +48,8 @@ async function run(engine, base) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await context.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
-  await context.route('https://tile.openstreetmap.org/**', route => route.fulfill({contentType:'image/png',body:testTile}));
+  let mapTilesWorking=false;
+  await context.route('https://tile.openstreetmap.org/**', route => mapTilesWorking?route.fulfill({contentType:'image/png',body:testTile}):route.abort());
   await context.addInitScript(entries => {
     // Stub provider availability; real network loss is exercised separately.
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
@@ -140,7 +141,13 @@ async function run(engine, base) {
     // Offline and online map use the same stop order and grouped controls.
     await page.locator('#tabbar [data-tab="map"]').tap();
     await page.getByText('Day 3 of 7', {exact:true}).waitFor();
-    await page.getByText('Offline', {exact:false}).first().waitFor();
+    await page.locator('.online-map-canvas[data-coverage="atlas"]').waitFor();
+    await page.getByText('Offline map', {exact:false}).first().waitFor();
+    assert.ok(await page.locator('.atlas-land').count() > 0, 'offline map draws real land geometry');
+    assert.equal(await page.locator('#mapRecenter').evaluate(button=>{
+      const r=button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }),true,'recenter remains above the basemap panes');
     const frame=await page.locator('.map-plot').boundingBox();
     const bar=await page.locator('#tabbar').boundingBox();
     const card=await page.locator('.map-card').boundingBox();
@@ -150,7 +157,7 @@ async function run(engine, base) {
     const shortCard=await page.locator('.map-card').boundingBox(),shortBar=await page.locator('#tabbar').boundingBox();
     assert.ok(shortCard.y+shortCard.height<shortBar.y, 'card remains above the bar on a short 320px phone');
     await page.setViewportSize(initialViewport);
-    const group=page.locator('.schematic-pin').filter({hasText:'1 · 2'});
+    const group=page.locator('.itinerary-map-marker').filter({hasText:'1 · 2'});
     await group.tap();
     await page.getByRole('button', {name:/Bellora gardens/}).filter({has:page.locator('strong')}).waitFor();
     assert.match(await page.locator('#mapDirections').getAttribute('href'), /maps\/dir\/\?api=1&destination=45%2C12/);
@@ -166,7 +173,12 @@ async function run(engine, base) {
       Object.defineProperty(navigator, 'onLine', {configurable:true,get:()=>true});
       dispatchEvent(new Event('online'));
     });
-    await page.locator('.online-map-canvas.ready').waitFor();
+    await page.getByRole('button',{name:'Retry map'}).waitFor();
+    assert.equal(await page.locator('.online-map-canvas[data-coverage="atlas"]').isVisible(),true);
+    await page.locator('#mapStopDetails').getByText('Lunch at the harbour').waitFor();
+    mapTilesWorking=true;
+    await page.getByRole('button',{name:'Retry map'}).tap();
+    await page.locator('.online-map-canvas[data-coverage="live"]').waitFor();
     assert.equal(await page.locator('.itinerary-map-marker').count(),2);
     await page.locator('.itinerary-map-marker').filter({hasText:'1 · 2'}).tap();
     await page.locator('#mapStopDetails').getByText('Morning market').waitFor();
@@ -206,8 +218,11 @@ async function run(engine, base) {
       id, name: id, startDate:'2027-06-01', endDate:'2027-06-01', days:[]
     }));}, id);
     const imported = await Promise.all([addTrip(page, 'release-smoke-first'), addTrip(second, 'release-smoke-second')]);
-    assert.equal(await page.evaluate(async () => {const {AppData}=await import('./assets/storage-repository.js');return ['release-smoke-first','release-smoke-second']
-      .every(id => Object.hasOwn(AppData.tripSnapshot().trips,id));}), true, 'both simultaneous trip writes persist: '+JSON.stringify(imported));
+    assert.deepEqual(imported,['release-smoke-first','release-smoke-second']);
+    await page.waitForFunction(() => {
+      const trips=JSON.parse(localStorage.getItem('trips_v1')||'{}');
+      return ['release-smoke-first','release-smoke-second'].every(id => Object.hasOwn(trips,id));
+    }, null, {timeout:5000});
     await page.evaluate(async () => {const {AppData}=await import('./assets/storage-repository.js');return AppData.write(() => __app.store.update('bellora', {
       ...__app.store.trips.bellora, name:'Bellora renamed in first window'
     }));});
@@ -227,6 +242,8 @@ async function run(engine, base) {
       await page.getByRole('navigation', { name: 'Main navigation' }).waitFor();
       await page.locator('#tabbar [data-tab="trip"]').tap();
       await page.getByText('Morning market', { exact: true }).first().waitFor();
+      await page.locator('#tabbar [data-tab="map"]').tap();
+      await page.locator('.online-map-canvas[data-coverage="atlas"] .atlas-land').first().waitFor();
     }
     assert.deepEqual(errors, [], engine + ' unexpected page errors');
     console.log(engine + ': landing, saved day, day curtain, grouped map controls, five tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));

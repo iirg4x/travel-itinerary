@@ -34,7 +34,7 @@ The existing import and editing paths remain distinct:
 
 A single-day paste is a day object, not a complete trip or backup. Existing hash links to trips, days, maps, spending, currency and prep remain supported; the Trip tab is the main itinerary view.
 
-The Map tab shows one day at a time. Pins sharing the same saved coordinates are grouped; tapping a grouped pin again cycles through its activities. The card arrows include stops without coordinates. The dashed line shows stop order, not a road route. When a day includes a saved navigation route, open it from **Day information**. An offline schematic preserves the pins and activity controls when basemap tiles are unavailable.
+The Map tab shows one day at a time. Pins sharing the same saved coordinates are grouped; tapping a grouped pin again cycles through its activities. The card arrows include stops without coordinates. The dashed line shows stop order, not a road route. When a day includes a saved navigation route, open it from **Day information**. When detailed tiles are unavailable, the bundled Natural Earth overview still shows land, lakes and major towns, along with the same pins and activity controls. The overview is not for turn-by-turn navigation. If the overview cannot load either, the pins-only schematic remains available.
 
 Existing untagged trips can show source-supported place headings without reimporting or rewriting their data. Explicit area/subarea fields take precedence; limited recognized regional aliases and shared named places supply conservative fallbacks. Unknown or ambiguous locations stay unresolved. The app does not geocode stops or invent coordinates.
 
@@ -116,7 +116,7 @@ Network use includes:
 - `tile.openstreetmap.org` for map tiles. Leaflet 1.9.4 is served with the app, not from a third-party CDN.
 - External map or booking destinations when you open their links.
 
-Opening maps or directions shares the selected area or place with the corresponding provider.
+Opening an online map or directions shares the displayed area or chosen place with the corresponding provider. The offline overview is bundled with the app and makes no map-provider requests. It uses [Natural Earth 5.1.2 public-domain geometry](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson); see `scripts/build-atlas.py` for the reproducible build.
 
 The service worker retains a legacy live-data allowlist; that does not mean weather or another FX provider is implemented. There is no weather feature in the current app. Do not add real personal trip records, exports or backups to the repository or preview fixtures.
 

@@ -45,41 +45,12 @@ test('Tapping a selected group cycles among its occurrences without skipping chr
  view._chooseGroup(view.groups[0]);assert.equal(view.selected,2);
  view._chooseGroup(view.groups[0]);assert.equal(view.selected,0);
 });
-test('Offline map loading returns locally before any Leaflet/provider request',()=>{const x=setup(),view=x.view(1);let requested=0,reason='';x.context.navigator={onLine:false};view.el={querySelector:()=>({})};view._showSchematic=value=>{reason=value;};x.app.loadLeaflet=()=>{requested++;throw Error('Must not request while offline');};view._loadMap();assert.equal(requested,0);assert.equal(reason,'Offline');});
-test('An unmapped map never loads the external provider',()=>{const x=setup(),view=x.view(1);let requested=0;x.context.navigator={onLine:true};view.el={querySelector:()=>null};x.app.loadLeaflet=()=>{requested++;};view._loadMap();assert.equal(requested,0);});
-function tileHarness(){
- const x=setup(),view=x.view(1),events=new Map(),pending=[],fallbacks=[],statuses=[],render={ready:false,removed:false};
- x.context.window.matchMedia=()=>({matches:false});x.context.queueMicrotask=fn=>pending.push(fn);
- x.context.document.createElement=()=>({classList:{add(key){if(key==='ready')render.ready=true;}}});
- view._alive=()=>true;view.render();view._paintSelection=()=>{};view.el={querySelector:()=>({})};x.context.document.activeElement=null;view._showSchematic=value=>fallbacks.push(value);view._status=value=>statuses.push(value);
- const tile={on(event,fn){events.set(event,fn);},addTo(){}};
- const map={setView(){},fitBounds(){}};
- const L={map:()=>map,tileLayer:()=>tile,divIcon:()=>({}),marker:()=>({addTo(){return this;},getElement:()=>({setAttribute(){},addEventListener(){}}),on(){}})};
- const el={append(){},querySelector:()=>({contains:()=>false,remove(){render.removed=true;}})};
- view._mountMap(L,el);
- const finish=()=>clearTimeout(view._tilesTimer);
- return {events,fallbacks,statuses,view,render,finish,flush(){while(pending.length)pending.shift()();}};
-}
-test('A failing tile keeps the schematic until the first useful tile arrives',()=>{
- const h=tileHarness();try{
-  h.events.get('loading')();h.events.get('tileerror')();
-  assert.equal(h.render.ready,false);assert.deepEqual(h.fallbacks,[]);
-  h.events.get('tileload')();h.events.get('load')();
-  assert.equal(h.render.ready,true);assert.equal(h.render.removed,true);
-  assert.match(h.statuses.at(-1),/Some map tiles unavailable/);assert.deepEqual(h.fallbacks,[]);
- }finally{h.finish();}
+test('A day center provides map context without making up a stop pin',()=>{
+ const x=setup();x.trip.days[0].timeline=[{label:'Unpinned stop'}];Object.assign(x.trip.days[0],{lat:45,lon:11});
+ const view=x.view(1);assert.match(view.render(),/id="mapEl"/);assert.deepEqual(plain(view.center),[45,11]);assert.equal(view.groups.length,0);
 });
-test('An exhausted tile batch with no useful tile falls back',()=>{
- const h=tileHarness();try{
-  h.events.get('loading')();h.events.get('tileerror')();h.events.get('load')();
-  assert.deepEqual(h.fallbacks,[]);h.flush();assert.deepEqual(h.fallbacks,['Map tiles unavailable']);assert.equal(h.render.ready,false);
- }finally{h.finish();}
-});
-test('After a map paints, partial pans keep it mounted and successful pans recover status',()=>{
- const h=tileHarness();try{
-  h.events.get('loading')();h.events.get('tileload')();h.events.get('load')();assert.equal(h.statuses.at(-1),'');
-  h.events.get('loading')();h.events.get('tileerror')();h.events.get('load')();assert.deepEqual(h.fallbacks,[]);assert.match(h.statuses.at(-1),/Some map tiles unavailable/);
-  h.events.get('loading')();h.events.get('tileload')();h.events.get('load')();assert.equal(h.statuses.at(-1),'');
- }finally{h.finish();}
+test('A day without saved coordinates or a center does not request a map',()=>{
+ const x=setup(),view=x.view(1);let requested=0;x.context.navigator={onLine:true};view.el={querySelector:()=>null};x.app.loadLeaflet=()=>{requested++;};
+ view._loadMap();assert.equal(requested,0);
 });
 const report={suite:'Map view model regression tests',passed:results.filter(x=>x.status==='passed').length,failed:results.filter(x=>x.status==='failed').length,results};console.log(JSON.stringify(report,null,2));if(report.failed)process.exitCode=1;

@@ -91,3 +91,14 @@ html[data-theme="dark"] .map-route .leaflet-tile-pane {filter:invert(.94) hue-ro
  .map-plot {margin-inline:0;}
  .map-recenter {right:12px;}
 }
+/* Offline overview: real vector geography below the detailed raster tiles. */
+.map-route {--atlas-water:#cfdee5;--atlas-land:#e6ebe1;--atlas-coast:#a6bab0;--atlas-label:#344c48;}
+html[data-theme="dark"] .map-route {--atlas-water:#122b35;--atlas-land:#1b2825;--atlas-coast:#3d554b;--atlas-label:#bdccc7;}
+.map-route .map-canvas {isolation:isolate;z-index:0;}
+.map-route .online-map-canvas {background:var(--atlas-water);}
+.atlas-land {fill:var(--atlas-land);stroke:var(--atlas-coast);}
+.atlas-water {fill:var(--atlas-water);stroke:var(--atlas-coast);}
+.atlas-label {pointer-events:none;font:600 .6875rem/1.1 var(--font-ui);color:var(--atlas-label);white-space:nowrap;}
+.atlas-label span {display:block;width:max-content;transform:translate(-50%,-60%);text-shadow:0 1px 4px var(--atlas-land),0 -1px 4px var(--atlas-land);}
+.map-credits {display:flex;align-items:center;gap:8px;margin-inline-start:auto;}
+.map-credits a {color:inherit;white-space:nowrap;text-decoration:underline;}
