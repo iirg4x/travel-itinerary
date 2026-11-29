@@ -3,7 +3,7 @@ import { loadAtlas, mountAtlas } from './map-atlas.js';
 /* The bundled atlas is independent of the provider. A tile failure never
    removes the map, pins, recenter control, viewport, or selected activity. */
 function connectBasemap(L,map,onChange){
-  let disposed=false,atlas='loading',provider='idle',tiles=null,timer;
+  let disposed=false,atlas='loading',provider='idle',tiles=null,timer,detachAtlas;
   const paint=()=>{
     if(disposed)return;
     const live=provider==='live'||provider==='partial',local=atlas==='ready';
@@ -56,11 +56,11 @@ function connectBasemap(L,map,onChange){
   }
   loadAtlas().then(data=>{
     if(disposed)return;
-    mountAtlas(L,map,data);atlas='ready';paint();
+    detachAtlas=mountAtlas(L,map,data);atlas='ready';paint();
   }).catch(()=>{
     if(disposed)return;
     atlas='failed';paint();
   });
-  return {setOnline,dispose(){disposed=true;dropTiles();}};
+  return {setOnline,dispose(){disposed=true;detachAtlas?.();dropTiles();}};
 }
 export { connectBasemap };

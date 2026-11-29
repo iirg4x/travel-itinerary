@@ -71,6 +71,6 @@ function mountAtlas(L,map,atlas){
   };
   map.on('moveend resize',update);
   update();
-  return pane;
+  return ()=>map.off('moveend resize',update);
 }
 export { loadAtlas, mountAtlas };

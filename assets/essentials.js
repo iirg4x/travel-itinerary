@@ -42,21 +42,32 @@ class CompanionEssentialsView extends View {
   this.idx=this.trip?EssentialsModel.day(app,this.trip):null;
  }
  build(){const el=super.build();el.classList.add('companion-view','essentials-view');return el;}
- action(id,icon,label,detail=''){
-  return '<button type="button" class="essentials-action" id="'+id+'">'+(icon==='moon'?svg('moon'):cIcon(icon))+'<span><strong>'+esc(label)+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</span>'+cIcon('chevron')+'</button>';
+ action(id,icon,label,detail='',value=''){
+  return '<button type="button" class="essentials-action essentials-row" id="'+id+'">'+(icon==='moon'?svg('moon'):cIcon(icon))+'<span class="essentials-row-copy"><strong>'+esc(label)+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</span>'+(value?'<span class="essentials-row-value">'+esc(value)+'</span>':'')+cIcon('chevron')+'</button>';
+ }
+ appearance(){return (document.documentElement.getAttribute('data-theme')||Storage.get('theme'))==='light'?'Light':'Dark';}
+ openAppearance(){
+  const dark=this.appearance()==='Dark';
+  const sheet=this.app.sheet('<div class="sheet-title-row"><h3>Appearance</h3><button class="icon-btn" id="essentialsCloseTheme" aria-label="Close">'+cIcon('close')+'</button></div>'+
+   '<div class="menu-list">'+['Light','Dark'].map(name=>'<button type="button" data-essentials-theme="'+name+'" aria-pressed="'+String(name===(dark?'Dark':'Light'))+'">'+svg(name==='Light'?'sun':'moon')+name+(name===(dark?'Dark':'Light')?' '+cIcon('check'):'')+'</button>').join('')+'</div>');
+  sheet.$('#essentialsCloseTheme').onclick=sheet.close;
+  sheet.sheet.querySelectorAll('[data-essentials-theme]').forEach(button=>button.onclick=()=>{
+   const next=button.dataset.essentialsTheme;
+   if(this.appearance()!==next)this.app.toggleTheme();
+   this.el.querySelector('#essentialsTheme .essentials-row-value').textContent=this.appearance();
+   sheet.close();
+  });
  }
  records(items){
   return items.map(item=>'<div class="essentials-record">'+(item.url?'<a href="'+esc(item.url)+'" target="_blank" rel="noopener" class="essentials-record-link"><span>'+esc(item.label)+'</span>'+cIcon('arrow')+'</a>':'<strong>'+esc(item.label)+'</strong>')+(item.meta?'<p>'+esc(item.meta)+'</p>':'')+'</div>').join('');
  }
  daySummary(){
   if(this.idx===null)return '';
-  const day=this.trip.days[this.idx],checks=Array.isArray(day.checklist)?day.checklist:[],saved=Storage.getJSON('chk_'+this.trip.id+'_'+this.idx,[]);
-  const complete=Array.isArray(saved)?checks.filter((_,index)=>saved.includes(index)).length:0;
-  const date=this.trip.dayDate(this.idx),formatted=Number.isNaN(date.getTime())?'':date.toLocaleDateString('en',{weekday:'short',day:'numeric',month:'short'});
-  return [formatted,checks.length?complete+' of '+checks.length+' checked':''].filter(Boolean).join(' · ');
+  const date=this.trip.dayDate(this.idx);
+  return Number.isNaN(date.getTime())?'':date.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
  }
- disclosure(key,title,content,open=false,detail=''){
-  return '<section class="essentials-section essentials-disclosure"><button class="essentials-disclosure-toggle" data-disclosure="'+key+'" aria-expanded="'+open+'" aria-controls="essentials-'+key+'"><span><strong>'+esc(title)+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</span>'+cIcon(open?'down':'chevron')+'</button><div id="essentials-'+key+'" class="essentials-disclosure-content"'+(open?'':' hidden')+'>'+content+'</div></section>';
+ disclosure(key,icon,title,content,open=false,detail=''){
+  return '<section class="essentials-disclosure"><button type="button" class="essentials-row essentials-disclosure-toggle" data-disclosure="'+key+'" aria-expanded="'+open+'" aria-controls="essentials-'+key+'">'+cIcon(icon)+'<span class="essentials-row-copy"><strong>'+esc(title)+'</strong></span>'+(detail?'<span class="essentials-row-value">'+esc(detail)+'</span>':'')+'<span class="essentials-row-chevron">'+cIcon(open?'down':'chevron')+'</span></button><div id="essentials-'+key+'" class="essentials-disclosure-content"'+(open?'':' hidden')+'>'+content+'</div></section>';
  }
  render(){
   const t=this.trip;if(!t)return this.app.notFound();
@@ -66,35 +77,36 @@ class CompanionEssentialsView extends View {
    return item.id===null?'<p class="essentials-untracked-item">'+esc(item.text)+(item.hint?'<small>'+esc(item.hint)+'</small>':'')+'</p>':'<label class="essentials-check"><input type="checkbox" data-essential-prep="'+esc(item.id)+'" '+(checked?'checked ':'')+'><span>'+esc(item.text)+(item.hint?'<small>'+esc(item.hint)+'</small>':'')+'</span></label>';
   }).join('')+'</section>').join('');
   const total=prep.reduce((sum,section)=>sum+section.items.filter(item=>item.id!==null).length,0),done=prep.reduce((sum,section)=>sum+section.items.filter(item=>item.id!==null&&Storage.get('prep_'+t.id+'_'+item.id)==='1').length,0);
-  return '<h1 class="sr-only">Essentials</h1><header class="essentials-header"><div><h2>'+esc(t.name)+'</h2><p>'+esc(companionRange(t))+'</p></div><button type="button" class="icon-btn" id="essentialsTrips" aria-label="Your trips">'+cIcon('list')+'</button></header>'+
-   '<section class="essentials-section essentials-quick-actions">'+(this.idx!==null?this.action('essentialsDay','list','Day '+(this.idx+1)+' information',this.daySummary()):'')+this.action('essentialsTickets','document','Saved tickets')+'</section>'+
-   (stays.length?'<section class="essentials-section"><h2>Where you’re staying</h2>'+this.records(stays)+'</section>':'')+
-   (bookings.length?'<section class="essentials-section"><h2>Bookings</h2>'+this.records(bookings)+'</section>':'')+
-   (!stays.length&&!bookings.length&&!notes?'<p class="essentials-empty">No trip-wide accommodation, bookings or notes were included.</p>':'')+
-   (notes?this.disclosure('notes','Trip notes','<p class="essentials-notes">'+esc(notes)+'</p>'):'')+
-   this.disclosure('prep','Pre-departure checklist',preparation||'<p class="essentials-empty">No pre-departure list was included.</p>',this.params.section==='prep',total?done+' of '+total+' checked':'')+
-   this.disclosure('tools','Trip & data',this.action('essentialsEdit','document','Edit trip / JSON')+this.action('essentialsExport','arrow','Export itinerary JSON')+this.action('essentialsBackup','document','Back up all data')+this.action('essentialsRestore','folder','Restore a backup'))+
-   '<section class="essentials-section essentials-settings">'+this.action('essentialsTheme','moon','Switch appearance')+'</section>';
+  const progress=total?'<p class="essentials-prep-progress" id="essentialsPrepProgress" aria-live="polite">'+done+' of '+total+' checked</p>':'';
+  const tripDetails=(stays.length?'<section class="essentials-detail"><h3>Where you’re staying</h3>'+this.records(stays)+'</section>':'')+
+   (bookings.length?'<section class="essentials-detail"><h3>Bookings</h3>'+this.records(bookings)+'</section>':'')+
+   (notes?'<section class="essentials-detail"><h3>Trip notes</h3><p class="essentials-notes">'+esc(notes)+'</p></section>':'');
+  return '<h1 class="sr-only">Essentials</h1><header class="essentials-header"><div><h2>'+esc(t.name)+'</h2><p>'+esc(companionRange(t,'month-first'))+'</p></div><button type="button" class="icon-btn" id="essentialsTrips" aria-label="Your trips">'+cIcon('list')+'</button></header>'+
+   (this.idx!==null?'<section class="essentials-group essentials-day">'+this.action('essentialsDay','list','Day '+(this.idx+1)+' information',this.daySummary())+'</section>':'')+
+   '<section class="essentials-group essentials-utilities" aria-label="Trip utilities">'+this.action('essentialsTickets','ticketStub','Saved tickets')+
+   this.disclosure('prep','checklist','Pre-departure checklist',progress+(preparation||'<p class="essentials-empty">No pre-departure list was included.</p>'),this.params.section==='prep')+
+   this.disclosure('tools','archive','Trip & data',tripDetails+this.action('essentialsEdit','document','Edit trip / JSON')+this.action('essentialsExport','arrow','Export itinerary JSON')+this.action('essentialsBackup','document','Back up all data')+this.action('essentialsRestore','folder','Restore a backup'))+'</section>'+
+   '<section class="essentials-group essentials-settings">'+this.action('essentialsTheme','moon','Appearance','',this.appearance())+'</section>';
  }
  mount(){
   if(!this.trip)return;
   const t=this.trip,$=selector=>this.el.querySelector(selector);
   $('#essentialsTrips').onclick=()=>this.app.openTripSwitcher();
-  const day=$('#essentialsDay');if(day)day.onclick=()=>{const sheet=this.app.openDayInformation(t,this.idx);sheet?.closed?.then(()=>{if(this.app.router.current===this&&day.isConnected){const detail=day.querySelector('small');if(detail)detail.textContent=this.daySummary();}});};
+  const day=$('#essentialsDay');if(day)day.onclick=()=>this.app.openDayInformation(t,this.idx);
   $('#essentialsTickets').onclick=()=>this.app.openSavedTickets();
   $('#essentialsEdit').onclick=()=>this.app.openTripMenu(t);
   $('#essentialsExport').onclick=()=>this.app.exportTrip(t);
   $('#essentialsBackup').onclick=()=>this.app.exportBackup();
   $('#essentialsRestore').onclick=()=>this.app.openRestore();
-  $('#essentialsTheme').onclick=()=>this.app.toggleTheme();
+  $('#essentialsTheme').onclick=()=>this.openAppearance();
   this.el.querySelectorAll('[data-disclosure]').forEach(button=>button.onclick=()=>{
    const open=button.getAttribute('aria-expanded')!=='true',panel=$('#'+button.getAttribute('aria-controls'));
-   button.setAttribute('aria-expanded',String(open));button.querySelector('.ic').outerHTML=cIcon(open?'down':'chevron');AppMotion.reveal(panel,open);
+   button.setAttribute('aria-expanded',String(open));button.querySelector('.essentials-row-chevron').innerHTML=cIcon(open?'down':'chevron');AppMotion.reveal(panel,open);
   });
   this.el.querySelectorAll('[data-essential-prep]').forEach(input=>input.onchange=()=>{
    try{Storage.set('prep_'+t.id+'_'+input.dataset.essentialPrep,input.checked?'1':'0');
     this.el.querySelectorAll('[data-essential-prep]').forEach(other=>{if(other.dataset.essentialPrep===input.dataset.essentialPrep)other.checked=input.checked;});
-    const all=[...this.el.querySelectorAll('[data-essential-prep]')],detail=$('[data-disclosure="prep"] small');if(detail)detail.textContent=all.filter(item=>item.checked).length+' of '+all.length+' checked';
+    const all=[...this.el.querySelectorAll('[data-essential-prep]')],detail=$('#essentialsPrepProgress');if(detail)detail.textContent=all.filter(item=>item.checked).length+' of '+all.length+' checked';
    }catch(error){input.checked=!input.checked;toast(error.message);}
   });
  }
