@@ -174,14 +174,16 @@ async function run(engine, base) {
       let wipe=null;
       if(layer){
         const [retained,strip]=layer.children;
-        const animations=[retained,strip].map(node=>node.getAnimations()[0]);
+        const paint=retained.querySelector(':scope > [data-day-wipe-paint]');
+        const animations=[retained,strip,paint,live].map(node=>node.getAnimations()[0]);
         const duration=animations[0].effect.getTiming().duration;
         const top=clip=>parseFloat(clip.slice(6));
         animations.forEach(animation=>animation.pause());
         const frameAt=fraction=>{
           animations.forEach(animation=>animation.currentTime=duration*fraction);
           return {trail:strip.getBoundingClientRect().top,lead:top(getComputedStyle(retained).clipPath),
-            anchor:retained.querySelector('.companion-timeline').getBoundingClientRect().top};
+            anchor:retained.querySelector('.companion-timeline').getBoundingClientRect().top,
+            incoming:Number(getComputedStyle(live).opacity),outgoing:Number(getComputedStyle(paint).opacity)};
         };
         const start=frameAt(0),early=frameAt(.25),middle=frameAt(.5),late=frameAt(.75),end=frameAt(1);
         const gradient=getComputedStyle(strip).backgroundImage;
@@ -191,7 +193,7 @@ async function run(engine, base) {
           startsIntact:start.trail+strip.offsetHeight<=top(getComputedStyle(layer).clipPath)+1,
           anchored:Math.abs(start.anchor-middle.anchor)<.05&&Math.abs(start.anchor-late.anchor)<.05,
           oldVisible:!!retained.querySelector('[data-day="'+oldDay+'"].selected'),newMounted:live!==oldTimeline,
-          noWholeFade:animations.every(a=>a.effect.getKeyframes().every(frame=>!('opacity' in frame)))};
+          shield:getComputedStyle(retained).backgroundColor};
         animations.forEach(animation=>{animation.currentTime=0;});
       }
       const date=outlet.querySelector('.day-choice.selected').getAnimations()[0];
@@ -212,8 +214,12 @@ async function run(engine, base) {
     const curtains=await sampleDay(0);
     await page.waitForURL('**/#/trip/bellora/day/1');
     const wipe=curtains.wipe;
-    assert.ok(wipe?.noWholeFade,'the curtain does not crossfade the timelines');
-    assert.ok(wipe.duration>=500&&wipe.gap>56,'the gap and relaxed timing are preserved');
+    assert.ok(wipe&&wipe.duration>=500&&wipe.gap>=112,'the curtain uses a wider gap without speeding up');
+    assert.equal(wipe.start.outgoing,1);
+    assert.equal(wipe.end.incoming,1);
+    assert.ok(wipe.start.incoming<wipe.early.incoming&&wipe.early.incoming<wipe.middle.incoming&&wipe.middle.incoming<wipe.late.incoming,'the new timeline gradually fades in');
+    assert.ok(wipe.start.outgoing>wipe.early.outgoing&&wipe.early.outgoing>wipe.middle.outgoing&&wipe.middle.outgoing>wipe.late.outgoing,'the old timeline gradually fades out');
+    assert.match(wipe.shield,/^rgb\(/,'the old backdrop stays opaque so new stops do not ghost through');
     assert.match(wipe.gradient,/linear-gradient/,'the curtain feathers rather than slicing through stops');
     assert.ok(wipe.feather>=28&&wipe.seamCovered&&wipe.startsIntact&&wipe.anchored,'the soft edges cover the seam and keep the stops fixed');
     assert.ok(wipe.start.trail<wipe.early.trail&&wipe.early.trail<wipe.middle.trail&&wipe.middle.trail<wipe.late.trail,'the incoming edge only moves downward');
@@ -226,7 +232,7 @@ async function run(engine, base) {
     assert.equal(curtains.focused,true);
     assert.ok((await sampleDay(1)).wipe,'a second choice can interrupt the wipe');
     await page.waitForURL('**/#/trip/bellora/day/2');
-    await page.waitForFunction(()=>!document.querySelector('[data-day-wipe]'));
+    await page.waitForFunction(()=>!document.querySelector('[data-day-wipe],[data-day-fading]'));
     assert.equal((await sampleDay(1)).wipe,null,'tapping the selected day does not replay the wipe');
     const tabSlide = await page.evaluate(() => {
       document.querySelector('#tabbar [data-tab="convert"]').click();
