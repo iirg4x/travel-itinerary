@@ -3,7 +3,7 @@
 const AppMotion = (() => {
  let transitionCapture=null;
  function connectTransitionCapture(captureLayer){transitionCapture=captureLayer;}
- const dayCurtainDuration=520,dayCurtainEasing='cubic-bezier(.33,.08,.3,1)';
+ const dayCurtainDuration=520,dayCurtainEasing='cubic-bezier(.38,0,.38,1)';
  const duration=180,easing='cubic-bezier(.2,.7,.2,1)';
  const fades=new WeakMap(),activeFades=new Set(),reveals=new WeakMap(),dayCurtains=new WeakMap();
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -109,19 +109,19 @@ const AppMotion = (() => {
   while((pending=[...activeFades].filter(s=>s.element===element||element?.contains(s.element)||s.element.contains(element))).length)await Promise.all(pending.map(s=>s.done));
  }
  function finishFade(element){cancelFade(element);}
- /* The outgoing edge leads the incoming edge down the page. A strip of
-    page background between them keeps adjacent days from touching. */
+ /* Only the two soft edges travel. Counter-moving the old snapshot
+    keeps stops in place and lets browsers animate transforms, not clips. */
  function cancelDayCurtain(owner,{keep=false}={}){
   const state=dayCurtains.get(owner);
   if(!state)return;
   dayCurtains.delete(owner);
   if(state.onScroll)window.removeEventListener('scroll',state.onScroll);
   if(keep){
-   state.layer.style.clipPath=getComputedStyle(state.layer).clipPath;
-   if(state.strip)state.strip.style.transform=getComputedStyle(state.strip).transform;
+   const parts=state.animations.map(({effect})=>effect.target);
+   const positions=parts.map(part=>getComputedStyle(part).transform);
+   parts.forEach((part,i)=>{part.style.transform=positions[i];});
   }
-  state.animation?.cancel();
-  state.stripAnimation?.cancel();
+  state.animations.forEach(animation=>animation.cancel());
   if(!keep)state.layer.remove();
   return keep?state.layer:undefined;
  }
@@ -130,11 +130,13 @@ const AppMotion = (() => {
    cancelDayCurtain(owner);commit();return;
   }
   const previous=cancelDayCurtain(owner,{keep:true});
-  const source=outgoing.closest('.companion-view')||owner;
-  const layer=snapshot(source);
-  if(previous)layer.append(previous);
-  layer.dataset.dayWipe='true';
-  const state={layer,animation:null};dayCurtains.set(owner,state);
+  const old=snapshot(outgoing.closest('.companion-view')||owner);
+  if(previous)old.append(previous);
+  const layer=document.createElement('div');
+  layer.className='motion-snapshot';layer.inert=true;
+  layer.setAttribute('aria-hidden','true');layer.dataset.dayWipe='true';
+  Object.assign(layer.style,{position:'fixed',inset:'0',zIndex:'40',overflow:'hidden',pointerEvents:'none',contain:'strict'});
+  const state={layer,animations:[]};dayCurtains.set(owner,state);
   const current=()=>dayCurtains.get(owner)===state;
   try{
    commit();
@@ -142,24 +144,29 @@ const AppMotion = (() => {
    if(!next)return;
    const top=Math.max(0,next.getBoundingClientRect().top-6),bottom=window.innerHeight;
    if(top>=bottom)return;
-   const mask=y=>'inset('+y+'px 0 0)';
-   const gap=Math.min(80,(bottom-top)*.19);
-   const strip=state.strip=document.createElement('div');
-   strip.dataset.dayWipeGap='true';
-   Object.assign(strip.style,{position:'absolute',top:'0',left:'0',right:'0',height:gap+'px',background:'var(--bg)',zIndex:'41'});
-   layer.append(strip);
-   // Start with the strip clipped away so no row disappears on the first
-   // frame. Let its leading edge move ahead, then carry the gap offscreen.
-   const offset=.2,join=top+(bottom-top)*offset;
+   layer.style.clipPath='inset('+top+'px 0 0)';
+   const gap=Math.min(80,(bottom-top)*.19),feather=Math.min(32,gap*.5);
+   const mask='linear-gradient(to bottom, transparent, black '+feather+'px)';
+   const panel=edge=>{
+    const node=document.createElement('div');node.dataset.dayWipeEdge=edge;
+    Object.assign(node.style,{position:'absolute',inset:'0',maskImage:mask,webkitMaskImage:mask});
+    layer.append(node);return node;
+   };
+   const reveal=panel('incoming'),depart=panel('outgoing');
+   reveal.style.background='var(--bg)';
+   depart.append(old);
+   document.body.append(layer);
+   // Both masks begin above the cropped region, so the old first frame
+   // is intact. The gap follows the outgoing edge all the way offscreen.
+   const lead=top-feather,trail=lead-gap-feather,travel=bottom-trail;
    const timing={duration:dayCurtainDuration,easing:dayCurtainEasing,fill:'both'};
-   const position=y=>'translateY('+y+'px)';
-   state.animation=layer.animate([{clipPath:mask(top)},{clipPath:mask(join),offset},{clipPath:mask(bottom)}],timing);
-   state.stripAnimation=strip.animate([{transform:position(top-gap)},{transform:position(join),offset},{transform:position(bottom)}],timing);
+   const move=(node,from,to)=>node.animate([from,to].map(y=>({transform:'translateY('+y+'px)'})),timing);
+   state.animations=[move(reveal,trail,trail+travel),move(depart,lead,lead+travel),move(old,-lead,-lead-travel)];
    const start=window.scrollY;
    state.onScroll=()=>{if(current()&&window.scrollY!==start)cancelDayCurtain(owner);};
    window.addEventListener('scroll',state.onScroll,{passive:true});
-   await state.animation.finished.catch(()=>{});
-  }finally{if(current())cancelDayCurtain(owner);}
+   await Promise.all(state.animations.map(a=>a.finished.catch(()=>{})));
+  }finally{if(old.parentElement===document.body)old.remove();if(current())cancelDayCurtain(owner);}
  }
  function reveal(element,open){
   const from=element.hidden?0:element.getBoundingClientRect().height,previous=reveals.get(element);

@@ -161,7 +161,7 @@ async function run(engine, base) {
       return Math.abs((a.left+a.width/2)-(b.left+b.width/2))<=1.2;
     });
     await selectedDayIsCentered();
-    // Two downward boundaries keep a short strip of empty space between days.
+    // A single downward pass uses soft, spaced edges without shifting the stops.
     const sampleDay=day=>page.evaluate(day=>{
       const outlet=document.querySelector('#outlet');
       const choice=outlet.querySelector('[data-day="'+day+'"]');
@@ -170,25 +170,26 @@ async function run(engine, base) {
       const oldTimeline=outlet.querySelector('.companion-timeline');
       const oldDay=outlet.querySelector('.day-choice.selected').dataset.day;
       choice.click();
-      const layer=[...document.querySelectorAll('[data-day-wipe]')].find(node=>node.parentElement===document.body);
-      const animation=layer?.getAnimations()[0],live=outlet.querySelector('.companion-timeline');
+      const layer=document.querySelector('body > [data-day-wipe]'),live=outlet.querySelector('.companion-timeline');
       let wipe=null;
-      if(animation){
-        const frames=animation.effect.getKeyframes(),top=clip=>parseFloat(clip.slice(6));
-        const strip=layer.querySelector(':scope > [data-day-wipe-gap]'),gapMotion=strip.getAnimations()[0];
-        const duration=animation.effect.getTiming().duration;
-        animation.pause();gapMotion.pause();
+      if(layer){
+        const [incoming,outgoing]=layer.children,retained=outgoing.firstElementChild;
+        const animations=[incoming,outgoing,retained].map(node=>node.getAnimations()[0]);
+        const duration=animations[0].effect.getTiming().duration;
+        animations.forEach(animation=>animation.pause());
         const frameAt=fraction=>{
-          animation.currentTime=gapMotion.currentTime=duration*fraction;
-          const edge=top(getComputedStyle(layer).clipPath),bounds=strip.getBoundingClientRect();
-          return {edge,lead:bounds.bottom,gap:Math.max(0,bounds.bottom-Math.max(edge,bounds.top))};
+          animations.forEach(animation=>animation.currentTime=duration*fraction);
+          return {trail:incoming.getBoundingClientRect().top,lead:outgoing.getBoundingClientRect().top,
+            anchor:retained.querySelector('.companion-timeline').getBoundingClientRect().top};
         };
-        const start=frameAt(0),early=frameAt(.25),middle=frameAt(.5),late=frameAt(.75);
-        frameAt(.5);
-        wipe={duration,start,early,middle,late,from:top(frames[0].clipPath),to:top(frames.at(-1).clipPath),mid:top(getComputedStyle(layer).clipPath),
-          opacity:Number(getComputedStyle(layer).opacity),oldVisible:!!layer.querySelector('[data-day="'+oldDay+'"].selected'),newMounted:live!==oldTimeline,
-          clipOnly:frames.every(frame=>!('opacity' in frame)&&!('scale' in frame)&&!('transform' in frame))};
-        animation.play();gapMotion.play();
+        const start=frameAt(0),early=frameAt(.25),middle=frameAt(.5),late=frameAt(.75),end=frameAt(1);
+        const mask=getComputedStyle(outgoing).maskImage, feather=Number(mask.match(/([\d.]+)px/)?.[1]);
+        wipe={duration,start,early,middle,late,end,height:innerHeight,
+          gap:middle.lead-middle.trail-feather,mask,matchingMasks:mask===getComputedStyle(incoming).maskImage,
+          anchored:Math.abs(start.anchor-middle.anchor)<.05&&Math.abs(start.anchor-late.anchor)<.05,
+          oldVisible:!!retained.querySelector('[data-day="'+oldDay+'"].selected'),newMounted:live!==oldTimeline,
+          transformOnly:animations.every(a=>a.effect.getKeyframes().every(frame=>'transform' in frame&&!('opacity' in frame)&&!('clipPath' in frame)))};
+        animations.forEach(animation=>{animation.currentTime=duration/2;animation.play();});
       }
       const date=outlet.querySelector('.day-choice.selected').getAnimations()[0];
       let colorFades=false;
@@ -208,13 +209,14 @@ async function run(engine, base) {
     const curtains=await sampleDay(0);
     await page.waitForURL('**/#/trip/bellora/day/1');
     const wipe=curtains.wipe;
-    assert.ok(wipe?.clipOnly&&wipe.from<wipe.mid&&wipe.mid<wipe.to,'the reveal moves downward without a slide or fade');
-    assert.ok(wipe.duration>=500,'the curtain has time to breathe');
-    assert.ok(wipe.start.gap<1&&wipe.middle.gap>56,'the gap grows from zero to roughly a row');
-    assert.ok(wipe.early.edge<wipe.middle.edge&&wipe.middle.edge<wipe.late.edge,'the incoming day never moves upward');
-    assert.ok(wipe.early.lead<wipe.middle.lead&&wipe.middle.lead<wipe.late.lead,'the outgoing day never moves upward');
+    assert.ok(wipe?.transformOnly,'curtain uses transforms without moving the timeline');
+    assert.ok(wipe.duration>=500&&wipe.gap>56,'the gap and relaxed timing are preserved');
+    assert.match(wipe.mask,/linear-gradient/,'the curtain feathers rather than slicing through stops');
+    assert.ok(wipe.matchingMasks&&wipe.anchored,'both edges are soft and the old stops stay fixed');
+    assert.ok(wipe.start.trail<wipe.early.trail&&wipe.early.trail<wipe.middle.trail&&wipe.middle.trail<wipe.late.trail,'the incoming edge only moves downward');
+    assert.ok(wipe.start.lead<wipe.early.lead&&wipe.early.lead<wipe.middle.lead&&wipe.middle.lead<wipe.late.lead,'the outgoing edge only moves downward');
+    assert.ok(wipe.end.trail>=wipe.height-.2,'the curtain runs off the bottom');
     assert.ok(wipe.oldVisible&&wipe.newMounted,'both days are painted at the midpoint');
-    assert.equal(wipe.opacity,1);
     assert.equal(curtains.colorFades,true);
     assert.equal(curtains.headerMoved,false);
     assert.equal(curtains.slides,0);
