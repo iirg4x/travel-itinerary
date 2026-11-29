@@ -151,6 +151,14 @@ async function run(engine, base) {
     await page.locator('#closeDayInfo').tap();
     await page.getByRole('navigation', {name:'Main navigation'}).waitFor();
 
+    const selectedDayIsCentered=()=>page.waitForFunction(()=>{
+      const strip=document.querySelector('#outlet .day-selector');
+      const tile=strip?.querySelector('.day-choice.selected');
+      if(!tile)return false;
+      const a=strip.getBoundingClientRect(),b=tile.getBoundingClientRect();
+      return Math.abs((a.left+a.width/2)-(b.left+b.width/2))<=1.2;
+    });
+    await selectedDayIsCentered();
     // Day taps reveal the timeline, not the surrounding Trip chrome. Sample
     // all animations in the click task so the assertion cannot miss a frame.
     const sampleDay = day => page.evaluate(day => {
@@ -194,6 +202,7 @@ async function run(engine, base) {
     assert.equal(curtain.headerMoved, false);
     assert.equal(curtain.slides, 0);
     assert.equal(curtain.focused, true);
+    await selectedDayIsCentered();
     assert.equal((await sampleDay(1)).clip, true, 'a second choice can interrupt the reveal');
     await page.waitForURL('**/#/trip/bellora/day/2');
     await page.waitForFunction(() => !document.querySelector('.companion-timeline').getAnimations({subtree:true}).length);
@@ -213,10 +222,26 @@ async function run(engine, base) {
     assert.equal(reducedDay.clip, false);
     assert.equal(reducedDay.delays.length, 0);
 
+    await selectedDayIsCentered();
+    const savedViewport=page.viewportSize();
+    await page.locator('#outlet [data-day="6"]').tap();
+    await page.waitForURL('**/#/trip/bellora/day/7');
+    await selectedDayIsCentered();
+    const stripEnd=page.locator('#outlet .day-selector');
+    await stripEnd.evaluate(strip=>{strip.scrollLeft-=55;});
+    await stripEnd.locator('.day-choice.selected').tap();
+    await selectedDayIsCentered();
+    await page.setViewportSize({width:320,height:568});
+    await selectedDayIsCentered();
+    await page.setViewportSize(savedViewport);
+    await page.locator('#outlet [data-day="2"]').tap();
+    await page.waitForURL('**/#/trip/bellora/day/3');
+    await selectedDayIsCentered();
     for (const [key, route] of [['map', 'map/3'], ['spend', 'spend'], ['convert', 'currency'], ['trip', 'day/3']]) {
       await page.locator('#tabbar [data-tab="' + key + '"]').tap();
       await page.waitForURL('**/#/trip/bellora/' + route);
       await page.waitForFunction(tab => document.querySelector('#tabbar [aria-current="page"]')?.dataset.tab === tab, key);
+      if(key==='map'||key==='trip')await selectedDayIsCentered();
       assert.equal(await page.locator('#outlet .trip-header').count(),key==='trip'?1:0);
       assert.equal(await page.locator('#outlet .essentials-header').count(),0);
 
@@ -495,6 +520,7 @@ async function run(engine, base) {
     await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
     await page.locator('[data-day="1"]').tap();
     await page.waitForURL('**/#/trip/bellora/map/2');
+    await selectedDayIsCentered();
     await page.getByText('Day 2 of 7',{exact:true}).waitFor();
     await page.locator('[data-day="2"]').tap();
     await page.waitForURL('**/#/trip/bellora/map/3');
