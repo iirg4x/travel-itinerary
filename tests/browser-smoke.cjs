@@ -53,6 +53,14 @@ async function run(engine, base) {
     await page.locator('[data-trip="bellora"]').tap();
     await page.waitForURL('**/#/trip/bellora/day/3');
     await page.getByRole('link', { name: 'Trip', exact: true }).waitFor();
+    await page.locator('.trip-view h1').getByText('Bellora', { exact: false }).waitFor();
+    await page.getByRole('link', { name: 'Show day on map' }).waitFor();
+    await page.getByRole('button', { name: 'Edit itinerary' }).waitFor();
+    await page.getByRole('button', { name: /^Day information:/ }).tap();
+    await page.getByRole('button', { name: 'Share this day' }).waitFor();
+    await page.locator('#closeDayInfo').tap();
+    await page.getByRole('navigation', {name:'Main navigation'}).waitFor();
+
     for (const [key, route] of [['map', 'map/3'], ['spend', 'spend'], ['convert', 'currency'], ['essentials', 'essentials'], ['trip', 'day/3']]) {
       await page.locator('#tabbar [data-tab="' + key + '"]').tap();
       await page.waitForURL('**/#/trip/bellora/' + route);
