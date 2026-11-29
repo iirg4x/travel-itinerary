@@ -3,6 +3,7 @@
 const AppMotion = (() => {
  let transitionCapture=null;
  function connectTransitionCapture(captureLayer){transitionCapture=captureLayer;}
+ const dayCurtainDuration=520,dayCurtainEasing='cubic-bezier(.33,.08,.3,1)';
  const duration=180,easing='cubic-bezier(.2,.7,.2,1)';
  const fades=new WeakMap(),activeFades=new Set(),reveals=new WeakMap(),dayCurtains=new WeakMap();
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -108,15 +109,19 @@ const AppMotion = (() => {
   while((pending=[...activeFades].filter(s=>s.element===element||element?.contains(s.element)||s.element.contains(element))).length)await Promise.all(pending.map(s=>s.done));
  }
  function finishFade(element){cancelFade(element);}
- /* One downward wipe: the opaque old day covers everything below the
-    moving edge, and the live new day is already painted above it. */
+ /* The outgoing edge leads the incoming edge down the page. A strip of
+    page background between them keeps adjacent days from touching. */
  function cancelDayCurtain(owner,{keep=false}={}){
   const state=dayCurtains.get(owner);
   if(!state)return;
   dayCurtains.delete(owner);
   if(state.onScroll)window.removeEventListener('scroll',state.onScroll);
-  if(keep)state.layer.style.clipPath=getComputedStyle(state.layer).clipPath;
+  if(keep){
+   state.layer.style.clipPath=getComputedStyle(state.layer).clipPath;
+   if(state.strip)state.strip.style.transform=getComputedStyle(state.strip).transform;
+  }
   state.animation?.cancel();
+  state.stripAnimation?.cancel();
   if(!keep)state.layer.remove();
   return keep?state.layer:undefined;
  }
@@ -138,10 +143,18 @@ const AppMotion = (() => {
    const top=Math.max(0,next.getBoundingClientRect().top-6),bottom=window.innerHeight;
    if(top>=bottom)return;
    const mask=y=>'inset('+y+'px 0 0)';
-   // Set both bounds in the same task as the live swap. The incoming
-   // content needs no second animation: the old layer is its moving mask.
-   state.animation=layer.animate([{clipPath:mask(top)},{clipPath:mask(bottom)}],
-     {duration:265,easing:'cubic-bezier(.33,.08,.28,1)',fill:'both'});
+   const gap=Math.min(80,(bottom-top)*.19);
+   const strip=state.strip=document.createElement('div');
+   strip.dataset.dayWipeGap='true';
+   Object.assign(strip.style,{position:'absolute',top:'0',left:'0',right:'0',height:gap+'px',background:'var(--bg)',zIndex:'41'});
+   layer.append(strip);
+   // Start with the strip clipped away so no row disappears on the first
+   // frame. Let its leading edge move ahead, then carry the gap offscreen.
+   const offset=.2,join=top+(bottom-top)*offset;
+   const timing={duration:dayCurtainDuration,easing:dayCurtainEasing,fill:'both'};
+   const position=y=>'translateY('+y+'px)';
+   state.animation=layer.animate([{clipPath:mask(top)},{clipPath:mask(join),offset},{clipPath:mask(bottom)}],timing);
+   state.stripAnimation=strip.animate([{transform:position(top-gap)},{transform:position(join),offset},{transform:position(bottom)}],timing);
    const start=window.scrollY;
    state.onScroll=()=>{if(current()&&window.scrollY!==start)cancelDayCurtain(owner);};
    window.addEventListener('scroll',state.onScroll,{passive:true});
