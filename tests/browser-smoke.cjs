@@ -161,7 +161,7 @@ async function run(engine, base) {
       return Math.abs((a.left+a.width/2)-(b.left+b.width/2))<=1.2;
     });
     await selectedDayIsCentered();
-    // A single descending edge separates the two opaque days.
+    // Two downward boundaries keep a short strip of empty space between days.
     const sampleDay=day=>page.evaluate(day=>{
       const outlet=document.querySelector('#outlet');
       const choice=outlet.querySelector('[data-day="'+day+'"]');
@@ -175,11 +175,20 @@ async function run(engine, base) {
       let wipe=null;
       if(animation){
         const frames=animation.effect.getKeyframes(),top=clip=>parseFloat(clip.slice(6));
-        animation.pause();animation.currentTime=animation.effect.getTiming().duration/2;
-        wipe={from:top(frames[0].clipPath),to:top(frames.at(-1).clipPath),mid:top(getComputedStyle(layer).clipPath),
+        const strip=layer.querySelector(':scope > [data-day-wipe-gap]'),gapMotion=strip.getAnimations()[0];
+        const duration=animation.effect.getTiming().duration;
+        animation.pause();gapMotion.pause();
+        const frameAt=fraction=>{
+          animation.currentTime=gapMotion.currentTime=duration*fraction;
+          const edge=top(getComputedStyle(layer).clipPath),bounds=strip.getBoundingClientRect();
+          return {edge,lead:bounds.bottom,gap:Math.max(0,bounds.bottom-Math.max(edge,bounds.top))};
+        };
+        const start=frameAt(0),early=frameAt(.25),middle=frameAt(.5),late=frameAt(.75);
+        frameAt(.5);
+        wipe={duration,start,early,middle,late,from:top(frames[0].clipPath),to:top(frames.at(-1).clipPath),mid:top(getComputedStyle(layer).clipPath),
           opacity:Number(getComputedStyle(layer).opacity),oldVisible:!!layer.querySelector('[data-day="'+oldDay+'"].selected'),newMounted:live!==oldTimeline,
           clipOnly:frames.every(frame=>!('opacity' in frame)&&!('scale' in frame)&&!('transform' in frame))};
-        animation.play();
+        animation.play();gapMotion.play();
       }
       const date=outlet.querySelector('.day-choice.selected').getAnimations()[0];
       let colorFades=false;
@@ -199,7 +208,11 @@ async function run(engine, base) {
     const curtains=await sampleDay(0);
     await page.waitForURL('**/#/trip/bellora/day/1');
     const wipe=curtains.wipe;
-    assert.ok(wipe?.clipOnly&&wipe.from<wipe.mid&&wipe.mid<wipe.to,'one edge travels downward');
+    assert.ok(wipe?.clipOnly&&wipe.from<wipe.mid&&wipe.mid<wipe.to,'the reveal moves downward without a slide or fade');
+    assert.ok(wipe.duration>=500,'the curtain has time to breathe');
+    assert.ok(wipe.start.gap<1&&wipe.middle.gap>56,'the gap grows from zero to roughly a row');
+    assert.ok(wipe.early.edge<wipe.middle.edge&&wipe.middle.edge<wipe.late.edge,'the incoming day never moves upward');
+    assert.ok(wipe.early.lead<wipe.middle.lead&&wipe.middle.lead<wipe.late.lead,'the outgoing day never moves upward');
     assert.ok(wipe.oldVisible&&wipe.newMounted,'both days are painted at the midpoint');
     assert.equal(wipe.opacity,1);
     assert.equal(curtains.colorFades,true);
