@@ -73,7 +73,6 @@ button.chip,a.chip {min-height:var(--touch-target);}
 /* Genuine breakdown dimensions: 260px ring, 52px categories, 76px ledger rows. */
 .spend-summary {padding-block:var(--space-1);}
 .spend-ring-frame {width:min(100%,16.25rem);}
-.spend-home-currency {font-size:var(--text-small);}
 .spend-total {font-size:clamp(var(--text-small),calc(116cqw / var(--amount-characters)),2.625rem);}
 .spend-description {font-size:var(--text-secondary);}
 .spend-original-totals {gap:var(--space-2) var(--space-4);margin:var(--space-3) 0 0;font-size:var(--text-small);}

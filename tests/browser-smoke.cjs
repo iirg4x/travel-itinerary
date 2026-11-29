@@ -665,6 +665,16 @@ async function run(engine, base) {
       await periodPicker.getByRole('button',{name:choice}).tap();
       await periodPicker.waitFor({state:'detached'});
     };
+    const savedTripBeforeCurrency=await page.evaluate(()=>localStorage.getItem('trips_v1'));
+    const budgetCurrency=await page.evaluate(()=>__app.router.current.trip.homeCurrency);
+    const overviewCode=budgetCurrency==='CHF'?'AED':'CHF';
+    await page.getByRole('button',{name:/^Total currency:/}).tap();
+    const overviewCurrencies=page.getByRole('dialog',{name:'Total currency',exact:true});
+    await overviewCurrencies.locator('.spend-day-choices').waitFor();
+    await regionalCurrencies(overviewCurrencies);
+    await overviewCurrencies.getByRole('button',{name:overviewCode,exact:true}).tap();
+    await page.getByRole('button',{name:'Total currency: '+overviewCode}).waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('trips_v1')),savedTripBeforeCurrency,'viewing in another currency does not rewrite the trip or budget');
     const exporter=page.getByRole('button',{name:'Export spending report'});
     const exportAndReturn=async()=>{
       await exporter.waitFor();
@@ -674,6 +684,7 @@ async function run(engine, base) {
       await exporter.tap();
       const report=page.getByRole('dialog',{name:'Spending report'});
       await report.getByRole('heading',{name:'All expenses'}).waitFor();
+      await report.getByRole('columnheader',{name:budgetCurrency,exact:true}).waitFor();
       assert.ok(await report.locator('tbody tr').count()>1);
       assert.equal(await page.locator('.sheet').count(),0);
       await report.getByRole('button',{name:'Save as PDF'}).tap();

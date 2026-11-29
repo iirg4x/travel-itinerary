@@ -49,6 +49,8 @@ const result = vm.runInContext(`(() => {
   };
   const view = new CompanionSpendingView(app, {id:'synthetic'});
   const overview = view.render();
+  view.state.overviewCurrency = 'EUR';
+  const alternate = view.render();
   view.state.panel = 'activity';
   const html = view.render();
   const unsupported = spendingSummary(app, trip, [...expenses, {amt:12, cur:'ZZZ'}]);
@@ -68,7 +70,8 @@ const result = vm.runInContext(`(() => {
     escaped:escaped.includes('&lt;img')&&!escaped.includes('<img src=x'),
     sameCurrency:spendingConversion(app, 10, 'AED', 'AED'),
     hasRing:overview.includes('class="spend-ring"'),
-    currency:overview.includes('id="spendHomeCurrency"')
+    currency:overview.includes('aria-label="Total currency: AED"'),
+    alternate:alternate.includes('aria-label="Total currency: EUR"')&&alternate.includes('>321.00</div>')&&trip.homeCurrency==='AED'
   };
 })()`, context);
 assert.equal(result.total, 1284, 'AED total uses the saved fixture rate');
@@ -82,7 +85,8 @@ assert.equal(result.unknownTotal, 1284, 'only available conversions contribute t
 assert.equal(result.escaped, true, 'expense note is escaped as text');
 assert.equal(result.sameCurrency, 10, 'same-currency amounts need no exchange rate');
 assert.equal(result.hasRing, true, 'source-verified category ring is present on overview');
-assert.equal(result.currency, true, 'home currency selection is retained');
+assert.equal(result.currency, true, 'total currency defaults to home currency');
+assert.equal(result.alternate,true,'display converts the total without changing home currency');
 const days = vm.runInContext(`(() => {
   const trip=new Trip({id:'days',startDate:'2027-01-31',endDate:'2027-02-02',homeCurrency:'AED',baseCurrency:'CHF',days:[{},{},{}]});
   const records=[{id:'first',amt:10,cur:'CHF',cat:'food',date:'2027-01-31',note:'First day'}, {id:'second',amt:30,cur:'AED',cat:'tickets',date:'2027-02-01',note:'Second day'}, {id:'pre',amt:100,cur:'AED',cat:'hotel',date:'2027-01-01',note:'Prepaid'}, {id:'undated',amt:50,cur:'AED',cat:'other',date:'',note:'Undated'}];
