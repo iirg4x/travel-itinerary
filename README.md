@@ -1,16 +1,19 @@
 # Travel Itinerary
 
-A self-hosted travel companion with three main tabs: **Trip**, **Spending** and **Converter**. Import an itinerary, follow the day's stops, mark places visited, and keep a local expense log. It is a static, installable PWA with no build step, account, application backend or cloud sync.
+A self-hosted travel companion with four main tabs: **Trip**, **Map**, **Spending** and **Converter**. Import an itinerary, follow the day's stops, mark places visited, and keep a local expense log. It is a static, installable PWA with no build step, account, application backend or cloud sync.
 
 ## Using the app
 
 - **Trip:** choose a day, read stops under main-area and optional subarea headings, open directions, and mark or unmark a visit. **Map** shows the selected day; **Edit** provides stop editing and **Group stops** for assigning several adjacent stops together. Stop details can include opening hours, parking, entry fees, duration, notes and booking links.
+- **Map:** open the selected day from its own tab; switch to the whole trip when useful. Trip and Map keep the same selected day. Saved stops remain available in the labelled offline schematic and ordered list.
 - **Essentials:** reach accommodation, bookings, daily and pre-departure checklists, appearance settings and the existing trip tools. Trip/day/stop editing, JSON editing, maps and other trip utilities remain available here.
 - **Spending:** add an amount, currency and optional note; tap a transaction to edit it. Date and category are available in the expense sheet. The log groups transactions by date and keeps their original amounts and currencies alongside converted totals.
 - **Converter:** enter an amount, choose currencies or swap them. The calculator uses the same rate table as Spending, remembers the currency pair and never creates an expense. Saved, estimated and missing rates remain explicit.
 - **Share a day:** open **Day information → Share this day**. Review the snapshot, then Share, Copy or Save. It contains only stop names, valid times and rebuilt coordinate-only map links; notes, bookings, expenses and other hidden fields are excluded. The full itinerary JSON export is separate and can contain private plan information.
 - **Spending report:** open Spending options, then **Export spending report**. The report uses the browser's print/save-as-PDF flow and includes a return control.
 - **Appearance:** light and dark modes follow the saved choice, initially using the device preference.
+
+Tap a bottom tab or swipe horizontally on the bottom bar to move to a neighboring tab. Content slides in the corresponding direction; a short canceled swipe returns to the current view. Swiping the map or page keeps its normal behavior. Reduced Motion switches views immediately. Tap Spending again to leave Activity, filters or options and return to its overview. Unsaved expense changes require confirmation before leaving.
 
 The interface is currently English. Arabic translations and RTL layout are not implemented.
 
@@ -122,8 +125,10 @@ index.html                 Static application shell
 assets/legacy.js           Existing models, routes and supporting editor/tool views
 assets/legacy.css          Supporting view and editor styles
 assets/data.js             Compatible import, backup/restore and data helpers
-assets/companion.js        Trip, Essentials, import and three-tab navigation
+assets/companion.js        Trip, Essentials, import and four-tab navigation
 assets/companion.css       Companion layout and visual styles
+assets/tab-navigation.js  Directional tab transitions and bar-only gestures
+assets/tab-navigation.css Four-tab bar and transition layers
 assets/spending.js         Expense log, entry/editing and currency display
 assets/spending.css        Spending screen and expense sheet styles
 assets/currency-converter.js Shared-rate Converter tab

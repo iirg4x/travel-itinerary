@@ -51,11 +51,7 @@ const AppMotion = (() => {
    if(visible<.025)child.remove();else pruneSnapshots(child,visible);
   }
  }
- function fadeSwap(element,commit){
-  if(reduced()||!element.animate){
-   [...activeFades].filter(s=>s.element===element||element.contains(s.element)||s.element.contains(element)).forEach(s=>settle(s));
-   commit();return Promise.resolve(true);
-  }
+ function capture(element){
   const layer=snapshot(element);
   // Rapid reversals start with the exact currently painted composite. Freeze
   // and retain the old fading layer above the newly captured mounted screen.
@@ -64,6 +60,14 @@ const AppMotion = (() => {
    state.snapshot.style.opacity=opacity;settle(state,true);layer.append(state.snapshot);
   });
   pruneSnapshots(layer);
+  return layer;
+ }
+ function fadeSwap(element,commit){
+  if(reduced()||!element.animate){
+   [...activeFades].filter(s=>s.element===element||element.contains(s.element)||s.element.contains(element)).forEach(s=>settle(s));
+   commit();return Promise.resolve(true);
+  }
+  const layer=typeof TabMotion!=='undefined'?TabMotion.capture(element):capture(element);
   let resolve;const done=new Promise(r=>{resolve=r;});
   const state={element,snapshot:layer,animation:null,done,resolve};fades.set(element,state);activeFades.add(state);
   try{
@@ -88,5 +92,5 @@ const AppMotion = (() => {
   const animation=element.animate([{height:from+'px'},{height:to+'px'}],{duration,easing});reveals.set(element,animation);
   animation.finished.catch(()=>{}).then(()=>{if(reveals.get(element)!==animation)return;reveals.delete(element);element.hidden=!open;element.style.removeProperty('height');element.style.removeProperty('overflow');});
  }
- return Object.freeze({duration,easing,reduced,fadeSwap,cancelFade,finishFade,whenFadeEnds,reveal,isFading:element=>fades.has(element)});
+ return Object.freeze({duration,easing,reduced,capture,fadeSwap,cancelFade,finishFade,whenFadeEnds,reveal,isFading:element=>fades.has(element)});
 })();

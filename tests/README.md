@@ -17,6 +17,7 @@ node tests/converter-model.cjs
 node tests/day-sharing.cjs
 node tests/tickets-model.cjs
 node tests/ticket-transfer.cjs
+node tests/tab-navigation.cjs
 node tests/pwa-model-tests.cjs
 ```
 
@@ -36,6 +37,7 @@ Each script resolves the repository relative to its own location, so it also wor
 | `day-sharing.cjs` | Whitelisted snapshot, private-field exclusion, safe coordinate URL rebuilding and explicit share/copy/save behavior |
 | `tickets-model.cjs` | File type/size/integrity validation, private backup envelopes and ticket metadata boundaries |
 | `ticket-transfer.cjs` | Async backup publication/activation, confirmation/cancel, validation limits and failure retries |
+| `tab-navigation.cjs` | Four destinations, shared day, direction, dirty-sheet admission, Spending reselection, converter state and redundant Map taps |
 | `pwa-model-tests.cjs` | Complete shell installation, missing/corrupt assets, cache failures, cached navigation, online-only tiles, guarded updates and editor-safe reload behavior |
 
 The scripts execute application JavaScript with isolated in-memory storage, mock network responses and small DOM/service-worker stubs. They do not access a browser profile or the user's saved trips.

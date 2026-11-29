@@ -346,10 +346,19 @@ class Router {
     this.routes.push({ rx, keys, factory, level: level||0 });
     return this;
   }
+  admitNavigation(){
+    const sheet=this.app._activeSheet?.sheet;
+    if(sheet?.dataset.dismissLocked==='true')return false;
+    if(sheet?.dataset.dirty==='true'){
+      if(!confirm('Discard your unsaved changes?'))return false;
+      delete sheet.dataset.dirty;
+    }
+    return true;
+  }
   go(path, opts){
-    if(this.app._activeSheet?.sheet?.dataset.dismissLocked==='true')return;
+    if(!opts?.admitted&&!this.admitNavigation())return false;
     if(('#'+path) !== location.hash) history.pushState(null, '', '#'+path);
-    this.resolve(opts);
+    this.resolve(opts);return true;
   }
   resolve(opts){
     const locked=this.app._activeSheet;
@@ -362,6 +371,9 @@ class Router {
     // Match the encoded path first: decoding the whole path turns an ID's %2F
     // into a route separator and double-decodes literal percent signs.
     const path = location.hash.replace(/^#/, '') || '/';
+    if(path!==this._renderPath&&!opts?.admitted&&!this.admitNavigation()){
+      history.replaceState(null,'','#'+(this._renderPath||'/trips'));return;
+    }
     let match = null, params = {}, def = null;
     for(const r of this.routes){
       const m = path.match(r.rx);
@@ -394,7 +406,7 @@ class Router {
         button.setAttribute('aria-current',selected?'date':'false');
       });
     }
-    this.current?.el?.querySelectorAll('a.map-chip').forEach(link=>{
+    if(view.tab==='map'&&this.current?.tab==='map')this.current.el?.querySelectorAll('a.map-chip').forEach(link=>{
       const selected=link.getAttribute('href')==='#'+path;
       link.classList.toggle('on',selected);
       if(selected)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
@@ -404,9 +416,11 @@ class Router {
   async whenTransitionEnds(){
     let pending;do{pending=this._transitionPromise;await pending;}while(pending!==this._transitionPromise);
     await AppMotion.whenFadeEnds(document.getElementById('outlet'));
+    if(typeof TabMotion!=='undefined')await TabMotion.whenEnds();
   }
   _render(view, dir, opts){
     const prevY=window.scrollY,path=location.hash.slice(1);
+    const tabDirection=typeof TabNavigation!=='undefined'?TabNavigation.direction(this.current,view):0;
     const focusDay=opts?.resetScroll&&document.activeElement?.dataset?.day;
     const key=view.companion&&view.tab==='trip'&&view.trip
       ? 'trip:'+view.trip.id+':day:'+view.idx:path;
@@ -428,6 +442,8 @@ class Router {
     const change=()=>{
       if(revision!==this._navigationRevision)return;
       if(this._renderPath===path&&AppMotion.isFading(outlet)&&!opts?.instant)return AppMotion.whenFadeEnds(outlet);
+      if(opts?.tabGesture&&typeof TabMotion!=='undefined')return TabMotion.commit(opts.tabGesture,outlet,commit);
+      if(this.current&&!opts?.instant&&(tabDirection||opts?.tabReselect)&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,tabDirection||-1);
       if(this.current&&this._renderPath!==path&&!opts?.instant)return AppMotion.fadeSwap(outlet,commit);
       AppMotion.cancelFade(outlet);commit();
     };
@@ -730,7 +746,7 @@ class DayDetailView extends View {
 /* Map */
 class MapView extends View {
   constructor(app,p){
-    super(app,p); this.trip=app.store.get(p.id); this.tab='map'; this.showBack=true;
+    super(app,p); this.trip=app.store.get(p.id); this.tab='map'; this.showBack=false; this.companion=true;
     const count=this.trip?.days.length||0;
     this.focus=p.n!=null?Math.max(0,Math.min(Math.max(0,count-1),(parseInt(p.n,10)||1)-1)):null;
     this.title=this.focus!=null?'Day '+(this.focus+1)+' · Map':'Trip map';
@@ -739,7 +755,7 @@ class MapView extends View {
     if(this.trip&&this.focus!=null)app.setLastDay(p.id,this.focus);
     this._markers=new Map(); this._mounted=false;
   }
-  build(){const el=super.build();el.classList.add('map-route');return el;}
+  build(){const el=super.build();el.classList.add('map-route','companion-view');return el;}
   // Keep every occurrence, including unlocated stops. Pin numbers are itinerary
   // positions, never the index of a filtered set of coordinates.
   _records(){

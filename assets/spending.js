@@ -46,6 +46,14 @@ function spendingArc(start, end) {
   return `M ${point(start)} A 106 106 0 ${end - start > .5 ? 1 : 0} 1 ${point(end)}`;
 }
 
+/* Admitted tab reselection resets navigation, never expense data. */
+App.prototype.resetSpendingOverview=function(id){
+ const state=this._spendingStates?.get(id);if(!state)return false;
+ const changed=state.panel!=='overview'||state.activityPeriod!=='all'||state.category!=='all'||!!state.search||!!state.filters;
+ Object.assign(state,{panel:'overview',activityPeriod:'all',category:'all',search:'',filters:false,overviewScroll:0,overviewCategory:null});
+ return changed;
+};
+
 class CompanionSpendingView extends View {
   constructor(app, params) {
     super(app, params);
