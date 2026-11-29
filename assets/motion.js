@@ -8,12 +8,13 @@ const AppMotion = (() => {
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  function settle(state,keepSnapshot=false){
   state.animation?.cancel();
+  if(state.onScroll)window.removeEventListener('scroll',state.onScroll);
   if(!keepSnapshot)state.snapshot.remove();
   if(fades.get(state.element)===state)fades.delete(state.element);
   activeFades.delete(state);state.resolve();
  }
  function cancelFade(element){const state=fades.get(element);if(state)settle(state);}
- function snapshot(element,{bounded=false}={}){
+ function snapshot(element,{bounded=false,dayTop}={}){
   const rect=element.getBoundingClientRect();
   const originals=[],copies=[];
   const rows=bounded?[]:[...element.querySelectorAll('.companion-stop,.spend-row,.map-stop')];
@@ -51,6 +52,10 @@ const AppMotion = (() => {
     const transform=getComputedStyle(node).transform;
     if(transform!=='none')clone.style.transform=transform;
    }
+   if(Number.isFinite(dayTop)&&node.matches?.('.companion-timeline,.companion-empty-day,.companion-stop,.itinerary-area-title,.itinerary-subarea-title,.itinerary-leg')){
+    const style=getComputedStyle(node);
+    Object.assign(clone.style,{opacity:style.opacity,scale:style.scale,clipPath:style.clipPath,transformOrigin:style.transformOrigin});
+   }
    if(reveals.has(node))clone.style.height=getComputedStyle(node).height;
    if(node.id==='editItineraryDay')clone.style.color=getComputedStyle(node).color;
    if(node.tagName.toLowerCase()==='svg'&&['spendBack','spendPrevious'].includes(node.parentElement?.id))clone.style.transform=getComputedStyle(node).transform;
@@ -64,7 +69,12 @@ const AppMotion = (() => {
   const layer=document.createElement('div');layer.className='motion-snapshot';layer.inert=true;layer.setAttribute('aria-hidden','true');
   Object.assign(layer.style,{position:'fixed',inset:'0',zIndex:'40',overflow:'hidden',pointerEvents:'none',background:'var(--bg)',contain:'strict'});
   if(bounded){Object.assign(layer.style,{inset:'auto',top:rect.top+'px',left:rect.left+'px',width:rect.width+'px',height:rect.height+'px'});Object.assign(copy.style,{top:'0',left:'0'});}
-  layer.append(copy);document.body.append(layer);
+  if(Number.isFinite(dayTop)){
+   const mask=document.createElement('div');
+   Object.assign(mask.style,{position:'absolute',inset:'0',background:'var(--bg)',clipPath:'inset('+Math.max(0,dayTop)+'px 0 0)'});
+   layer.style.background='transparent';mask.append(copy);layer.append(mask);
+  }else layer.append(copy);
+  document.body.append(layer);
   originals.forEach((node,i)=>{if(node.scrollTop)copies[i].scrollTop=node.scrollTop;if(node.scrollLeft)copies[i].scrollLeft=node.scrollLeft;});
   return layer;
  }
@@ -79,26 +89,33 @@ const AppMotion = (() => {
   const layer=snapshot(element,options);
   // Rapid reversals start with the exact currently painted composite. Freeze
   // and retain the old fading layer above the newly captured mounted screen.
-  [...activeFades].filter(s=>s.element===element||element.contains(s.element)||s.element.contains(element)).forEach(state=>{
+  const owner=options?.owner||element;
+  [...activeFades].filter(s=>s.element===owner||owner.contains(s.element)||s.element.contains(owner)).forEach(state=>{
    const opacity=getComputedStyle(state.snapshot).opacity;
    state.snapshot.style.opacity=opacity;settle(state,true);layer.append(state.snapshot);
   });
   pruneSnapshots(layer);
   return layer;
  }
- function fadeSwap(element,commit,bounded=false){
+ function fadeSwap(element,commit,bounded=false,day){
   if(reduced()||!element.animate){
    [...activeFades].filter(s=>s.element===element||element.contains(s.element)||s.element.contains(element)).forEach(s=>settle(s));
    commit();return Promise.resolve(true);
   }
-  const layer=bounded?capture(element,{bounded:true}):(transitionCapture||capture)(element);
+  const layer=day?capture(day.view,{dayTop:day.top,owner:element}):bounded?capture(element,{bounded:true}):(transitionCapture||capture)(element);
   let resolve;const done=new Promise(r=>{resolve=r;});
+  if(day)layer.dataset.dayOutgoing='true';
   const state={element,snapshot:layer,animation:null,done,resolve};fades.set(element,state);activeFades.add(state);
   try{
    // Incoming content stays fully painted underneath the opaque outgoing copy.
    // Fading that copy reveals it continuously: no all-transparent midpoint.
    commit();
-   state.animation=layer.animate([{opacity:1},{opacity:0}],{duration,easing,fill:'both'});
+   if(day){
+    const start=window.scrollY;
+    state.onScroll=()=>{if(window.scrollY!==start&&fades.get(element)===state)settle(state);};
+    window.addEventListener('scroll',state.onScroll,{passive:true});
+   }
+   state.animation=layer.animate([{opacity:1},{opacity:0}],{duration:day?285:duration,easing:day?'cubic-bezier(.34,.18,.3,1)':easing,fill:'both'});
    state.animation.finished.catch(()=>{}).then(()=>{if(fades.get(element)===state)settle(state);});
   }catch(error){settle(state);throw error;}
   return done.then(()=>true);
@@ -155,7 +172,7 @@ const AppMotion = (() => {
   const animation=element.animate([{height:from+'px'},{height:to+'px'}],{duration,easing});reveals.set(element,animation);
   animation.finished.catch(()=>{}).then(()=>{if(reveals.get(element)!==animation)return;reveals.delete(element);element.hidden=!open;element.style.removeProperty('height');element.style.removeProperty('overflow');});
  }
- return Object.freeze({connectTransitionCapture,duration,easing,reduced,capture,fadeSwap,fadeContent:(element,commit)=>fadeSwap(element,commit,true),cancelFade,finishFade,whenFadeEnds,curtain,reveal,isFading:element=>fades.has(element)});
+ return Object.freeze({connectTransitionCapture,duration,easing,reduced,capture,fadeSwap,fadeDay:(outlet,view,top,commit)=>fadeSwap(outlet,commit,false,{view,top}),fadeContent:(element,commit)=>fadeSwap(element,commit,true),cancelFade,finishFade,whenFadeEnds,curtain,reveal,isFading:element=>fades.has(element)});
 })();
 
 export { AppMotion };
