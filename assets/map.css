@@ -1,9 +1,11 @@
+/* Keep the status-bar inset, but without the extra Trip header breathing room. */
+body:has(#outlet > .map-route) {--screen-top:calc(var(--app-safe-top) + 16px);}
 /* Map chrome reuses the Trip date strip and leaves the existing tab bar alone. */
-.map-route {--map-gutter-start:max(20px,var(--app-safe-left));--map-gutter-end:max(20px,var(--app-safe-right));--map-base:#dee7e4;max-width:900px;}
+.map-route {--map-gutter-start:max(20px,var(--app-safe-left));--map-gutter-end:max(20px,var(--app-safe-right));--map-base:#dee7e4;--map-clearance:calc(var(--tabbar-footprint,var(--tabbar-h)) + var(--tabbar-bottom) + 10px);padding-bottom:var(--map-clearance);max-width:900px;}
 html[data-theme="dark"] .map-route {--map-base:#142322;}
 .map-route .map-view {
  display:flex;flex-direction:column;
- min-height:calc(100dvh - var(--screen-top) - var(--tabbar-clearance));
+ min-height:calc(100dvh - var(--screen-top) - var(--map-clearance));
  padding:0;min-width:0;
 }
 .map-day-picker {position:relative;z-index:1;}
@@ -66,7 +68,7 @@ html[data-theme="dark"] .map-route .leaflet-tile-pane {filter:invert(.94) hue-ro
 .map-card-area {margin-top:4px;}
 .map-card {
  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;
- padding:7px 10px 7px 15px;min-height:102px;border-radius:16px;
+ padding:8px 12px 8px 15px;min-height:104px;border-radius:16px;overflow:hidden;touch-action:pan-y pinch-zoom;
  background:color-mix(in srgb,var(--bg) 91%,var(--text));
 }
 .map-card-empty {display:flex;color:var(--text-muted);font-size:var(--text-small);}
@@ -75,10 +77,11 @@ html[data-theme="dark"] .map-route .leaflet-tile-pane {filter:invert(.94) hue-ro
  width:100%;min-width:0;min-height:44px;padding:3px 0;color:var(--text);
  text-align:left;overflow-wrap:anywhere;border-radius:6px;
 }
-.map-card-stop strong {font-size:var(--text-body);font-weight:720;line-height:1.2;}
+.map-card-stop strong {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:var(--text-body);font-weight:720;line-height:1.2;}
 .map-card-time,.map-card-place {font-size:.8125rem;color:var(--text-muted);line-height:1.3;}
+.map-card-place {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .map-card-time:empty,.map-card-place:empty {display:none;}
-.map-card-actions {display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:88px;}
+.map-card-actions {position:relative;z-index:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:88px;}
 .map-stepper {display:flex;align-items:center;justify-content:center;gap:0;font-size:.875rem;font-weight:700;}
 .map-stepper button {display:grid;place-items:center;min-width:44px;min-height:44px;color:var(--text);padding:0;border-radius:7px;}
 .map-stepper button[aria-disabled="true"] {opacity:.38;cursor:default;}

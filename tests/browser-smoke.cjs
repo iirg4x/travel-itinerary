@@ -319,10 +319,42 @@ async function run(engine, base) {
     const bar=await page.locator('#tabbar').boundingBox();
     const card=await page.locator('.map-card').boundingBox();
     assert.ok(frame.height > page.viewportSize().height * .31 && frame.width >= page.viewportSize().width - 1 && card.y + card.height < bar.y, 'map fills the viewport above the compact card and original tab bar: '+JSON.stringify({frame,card,bar}));
+    assert.ok(Math.abs(bar.y-card.y-card.height-10)<=2,'map card has a consistent ten-pixel gap above the tab bar');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const swipeMapCard=async (dx,dy)=>{
+      await page.evaluate(({dx,dy})=>{
+        const card=document.querySelector('.map-card'),label=card.querySelector('#mapStopDetails');
+        const box=label.getBoundingClientRect(),x=box.x+box.width/2,y=box.y+box.height/2;
+        const init={pointerId:27,pointerType:'touch',button:0,isPrimary:true,bubbles:true,cancelable:true};
+        label.dispatchEvent(new PointerEvent('pointerdown',{...init,clientX:x,clientY:y}));
+        card.dispatchEvent(new PointerEvent('pointermove',{...init,clientX:x+dx,clientY:y+dy}));
+        // Touch starts with implicit capture on the inner button. Moving it
+        // to the card emits a bubbling loss event from the old target.
+        label.dispatchEvent(new PointerEvent('lostpointercapture',{...init,clientX:x+dx,clientY:y+dy}));
+        card.dispatchEvent(new PointerEvent('pointerup',{...init,clientX:x+dx,clientY:y+dy}));
+      },{dx,dy});
+      await page.waitForFunction(()=>{
+        const label=document.querySelector('#mapStopDetails');
+        return label.getAnimations().length===0&&!label.style.transform;
+      });
+    };
+    await swipeMapCard(130,0);
+    assert.equal(await page.locator('#mapNumber').textContent(),'1','no wrapping at the beginning');
+    await swipeMapCard(-28,95);
+    assert.equal(await page.locator('#mapNumber').textContent(),'1','vertical touches do not select stops');
+    await swipeMapCard(-120,0);
+    await page.locator('#mapStopDetails').getByText('Bellora gardens').waitFor();
+    await swipeMapCard(120,0);
+    await page.locator('#mapStopDetails').getByText('Morning market').waitFor();
+    await page.emulateMedia({reducedMotion:'reduce'});
     const initialViewport=page.viewportSize();
     await page.setViewportSize({width:320,height:568});
-    const shortCard=await page.locator('.map-card').boundingBox(),shortBar=await page.locator('#tabbar').boundingBox();
-    assert.ok(shortCard.y+shortCard.height<shortBar.y, 'card remains above the bar on a short 320px phone');
+    // The bar's ResizeObserver updates the reserved height after the labels wrap.
+    await page.waitForFunction(()=>{
+      const card=document.querySelector('.map-card').getBoundingClientRect();
+      const bar=document.querySelector('#tabbar').getBoundingClientRect();
+      return card.bottom<bar.top;
+    },null,{timeout:4000});
     await page.setViewportSize(initialViewport);
     const group=page.locator('.itinerary-map-marker').filter({hasText:'1 · 2'});
     await group.tap();
