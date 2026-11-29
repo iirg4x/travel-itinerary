@@ -1,5 +1,5 @@
 /* Shared ordering for tabs and route direction. */
- const keys=['trip','map','spend','convert','essentials'];
+ const keys=['trip','map','spend','convert'];
  const family=view=>view?.tab?(keys.includes(view.tab)?view.tab:'trip'):null;
  function direction(from,to){
   if(!from||!to||from.params?.id!==to.params?.id)return 0;
@@ -8,6 +8,7 @@
  function windowDirection(from,to){
   if(!from||!to)return 0;
   const tabs=direction(from,to);if(tabs)return tabs;
+  if(from.params?.id&&from.params.id===to.params?.id&&from.level!==to.level)return to.level>from.level?1:-1;
   if(!family(from)&&family(to))return 1;
   if(family(from)&&!family(to))return -1;
   if(from.level!==to.level)return to.level>from.level?1:-1;

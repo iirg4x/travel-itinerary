@@ -6,6 +6,7 @@ function setup({last=1,days=2}={}){
  const storage=new Map(),events=[];let fail=false;
  class View{constructor(app,params){this.app=app;this.params=params;}}
  const c=vm.createContext({View,Object,Array,Number,String,Map,Promise,Date,esc,cIcon:n=>'<svg>'+n+'</svg>',svg:n=>'<svg>'+n+'</svg>',
+  tripPath:(id,tail)=>'/trip/'+encodeURIComponent(id)+'/'+tail,
   companionURL:value=>typeof value==='string'&&/^https?:\/\//i.test(value)?value:'',
   isoLocal:date=>date?date.toISOString().slice(0,10):'2027-08-10',
   Storage:{get:key=>storage.get(key)||null,set:(key,val)=>{if(fail)throw Error('No space');storage.set(key,val);events.push(['write',key,val]);}},
@@ -29,6 +30,7 @@ check('selected day drives the featured ticket and respects the original record'
  const x=setup(),before=JSON.stringify(x.trip);
  const active={id:'active',name:'Day two ticket.pdf',stopId:'dock1'},other={id:'other',name:'Other',stopId:'dock0'};
  x.view.files=[other,active];const html=x.view.render();
+ assert.match(html,/href="#\/trip\/fictional\/day\/2"/);
  assert.match(html,/Day 2 · Wed, Aug 11/);assert.match(html,/data-hub-file="active"/);
  assert.doesNotMatch(html,/data-hub-file="other"|Harbor sample|essentials-header/);
  assert.equal(JSON.stringify(x.trip),before);

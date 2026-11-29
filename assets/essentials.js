@@ -2,7 +2,7 @@ import { isoLocal } from './dates.js';
 import { View } from './router.js';
 import { AppData } from './storage-repository.js';
 import { TripTickets } from './tickets.js';
-import { cIcon, companionURL } from './trip-presenters.js';
+import { cIcon, companionURL, tripPath } from './trip-presenters.js';
 import { esc, toast, uid } from './ui-primitives.js';
 
 const EssentialsModel=Object.freeze({
@@ -53,7 +53,7 @@ const EssentialsModel=Object.freeze({
 
 class CompanionEssentialsView extends View{
  constructor(app,params){
-  super(app,params);this.trip=app.store.get(params.id);this.title='Essentials';this.tab='essentials';this.companion=true;
+  super(app,params);this.trip=app.store.get(params.id);this.title='Essentials';this.companion=true;
   this.idx=this.trip?EssentialsModel.day(app,this.trip):null;
   this.files=app._tripTicketRecords?.get(params.id)||[];
  }
@@ -96,7 +96,8 @@ class CompanionEssentialsView extends View{
  }
  render(){
   if(!this.trip)return this.app.notFound();
-  return '<h1 class="sr-only">Essentials</h1><div class="hub-top"><span>'+esc(this.daySummary())+'</span><button type="button" id="hubAdd" aria-haspopup="dialog">'+cIcon('plus')+'Add</button></div><div id="hubContent">'+this.content()+'</div>';
+  const back=tripPath(this.trip.id,'day/'+((this.idx??0)+1));
+  return '<h1 class="sr-only">Essentials</h1><div class="hub-top"><a class="hub-back" href="#'+esc(back)+'">'+cIcon('chevron')+'Trip</a><span>'+esc(this.daySummary())+'</span><button type="button" id="hubAdd" aria-haspopup="dialog">'+cIcon('plus')+'Add</button></div><div id="hubContent">'+this.content()+'</div>';
  }
  paint(){
   const target=this.el.querySelector('#hubContent');

@@ -165,7 +165,7 @@ async function run(engine, base) {
     assert.equal(reducedDay.clip, false);
     assert.equal(reducedDay.delays.length, 0);
 
-    for (const [key, route] of [['map', 'map/3'], ['spend', 'spend'], ['convert', 'currency'], ['essentials', 'essentials'], ['trip', 'day/3']]) {
+    for (const [key, route] of [['map', 'map/3'], ['spend', 'spend'], ['convert', 'currency'], ['trip', 'day/3']]) {
       await page.locator('#tabbar [data-tab="' + key + '"]').tap();
       await page.waitForURL('**/#/trip/bellora/' + route);
       await page.waitForFunction(tab => document.querySelector('#tabbar [aria-current="page"]')?.dataset.tab === tab, key);
@@ -222,9 +222,11 @@ async function run(engine, base) {
     await page.setViewportSize(originalViewport);
     await page.evaluate(() => __app.router.go('/trip/bellora/day/3',{instant:true}));
 
-    await page.locator('#tabbar [data-tab="essentials"]').tap();
+    assert.deepEqual(await page.locator('#tabbar [data-tab]').evaluateAll(links=>links.map(link=>link.dataset.tab)),['trip','map','spend','convert']);
+    await page.evaluate(()=>__app.router.go('/trip/bellora/essentials'));
     const essentials=page.locator('.essentials-view');
     await essentials.getByRole('heading',{name:'Saved'}).waitFor();
+    assert.equal(await page.locator('#tabbar').isVisible(),false,'old Essentials link remains available without a tab bar');
     await essentials.getByRole('button',{name:/Harbour House/}).waitFor();
     assert.equal(await essentials.locator('.hub-feature').count(),1);
     assert.equal(await essentials.getByRole('button',{name:'Appearance'}).count(),0);
@@ -271,7 +273,8 @@ async function run(engine, base) {
         backup.tickets.some(ticket=>ticket.name==='Day-ticket.png'&&ticket.blob.size===ticket.size)&&
         JSON.parse(backup.storage.trips_v1).bellora.quickAccess.notes[0].title==='Weather reminder';
     }),true);
-    await page.locator('#tabbar [data-tab="trip"]').tap();
+    await essentials.getByRole('link',{name:'Trip',exact:true}).tap();
+    await page.waitForURL('**/#/trip/bellora/day/3');
     await page.getByRole('button',{name:'Trip & data'}).tap();
     const tripData=page.getByRole('dialog',{name:'Trip & data'});
     await tripData.getByRole('button',{name:'Trip preparation'}).tap();
@@ -446,7 +449,7 @@ async function run(engine, base) {
       await page.locator('.online-map-canvas[data-coverage="atlas"] .atlas-land').first().waitFor();
     }
     assert.deepEqual(errors, [], engine + ' unexpected page errors');
-    console.log(engine + ': landing, saved day, day curtain, grouped map controls, five tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
+    console.log(engine + ': landing, saved day, day curtain, grouped map controls, four tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
   } catch (error) {
     await screenshotError(page, engine);
     throw error;

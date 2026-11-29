@@ -1,12 +1,12 @@
 # Travel Itinerary
 
-A self-hosted travel companion with five trip tabs: **Trip**, **Map**, **Spending**, **Converter** and **Essentials**. Import an itinerary, follow the day's stops, mark places visited, and keep a local expense log. It is a static, installable PWA with no build step, account, application backend or cloud sync.
+A self-hosted travel companion with four trip tabs: **Trip**, **Map**, **Spending** and **Converter**. Import an itinerary, follow the day's stops, mark places visited, and keep a local expense log. It is a static, installable PWA with no build step, account, application backend or cloud sync.
 
 ## Using the app
 
 - **Trip:** choose a day, read stops under main-area and optional subarea headings, open directions, and mark or unmark a visit. **Map** shows the selected day; **Edit** provides stop editing and **Group stops** for assigning several adjacent stops together. Stop details can include opening hours, parking, entry fees, duration, notes and booking links.
 - **Map:** shows the selected day and keeps the same date as Trip. Stops with known locations appear as pins; the activity card includes unpinned stops too. The bundled geographic overview works without street tiles.
-- **Essentials:** the selected day’s available ticket opens from the featured card. Saved stays, bookings and documents open individually; pinned notes are readable inline. Use Add to attach a document, save a booking or write a note.
+Existing Essentials bookmarks still open saved documents, bookings and notes. They remain included in backups.
 - **Spending:** starts on the selected itinerary day, with adjacent-day arrows and matching totals, categories and Activity. **Whole trip** remains a secondary period for all expenses, including prepaid, undated and out-of-range entries. New expenses start on the selected day; existing expense dates are unchanged. Original currencies remain visible alongside converted totals.
 - **Converter:** tap either amount to edit it; the other updates using the selected currencies. Each card has a native currency picker, and the borderless keypad includes backspace and Clear for the active amount. The keypad sits in the lower portrait thumb area; short screens and enlarged text scroll instead of clipping. It uses the same rate table as Spending, remembers the pair and never creates an expense. Unavailable conversions show an inline error.
 - **Share a day:** open **Day information → Share this day**. Review the snapshot, then Share, Copy or Save. It contains only stop names, valid times and rebuilt coordinate-only map links; notes, bookings, expenses and other hidden fields are excluded. The full itinerary JSON export is separate and can contain private plan information.

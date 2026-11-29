@@ -41,7 +41,7 @@ class CompanionTripView extends View {
        '<div class="itinerary-pois">'+subgroup.entries.map(({stop,index})=>this.renderStop(stop,index,next,visits)).join('')+'</div></div>';
      }).join('')+'</section>';
    }).join('')+'</div>'+
-   (!stops.length?'<div class="companion-empty-day"><h2>No stops for this day</h2><p>Your imported information is available in Essentials.</p></div>':'');
+   (!stops.length?'<div class="companion-empty-day"><h2>No stops for this day</h2></div>':'');
  }
  renderStop(s,i,next,visits){
   const done=!!(s._visitId&&visits[s._visitId]),active=i===next;
@@ -173,16 +173,12 @@ function app_tabItems(id){
   {key:'trip',icon:'list',label:'Trip',path:tripPath(id,'day/'+(day+1))},
   {key:'map',icon:'map',label:'Map',path:tripPath(id,count?'map/'+(day+1):'map')},
   {key:'spend',icon:'wallet',label:'Spending',path:tripPath(id,'spend')},
-  {key:'convert',icon:'exchange',label:'Converter',path:tripPath(id,'currency')},
-  {key:'essentials',icon:'document',label:'Essentials',path:tripPath(id,'essentials')}
+  {key:'convert',icon:'exchange',label:'Converter',path:tripPath(id,'currency')}
  ];
 };
 function app__tabs(id,active){
  const items=this.tabItems(id),selected=items.some(item=>item.key===active)?active:'trip';
  return items.map(({key,icon,label,path})=>'<a class="tab'+(key===selected?' active':'')+'" data-tab="'+key+'" '+(key===selected?'aria-current="page"':'')+' href="#'+esc(path)+'"><span class="tab-selection">'+(key==='map'?svg(icon):cIcon(icon))+'<span>'+label+'</span></span></a>').join('');
-};
-function app_openEssentials(t){
- if(t?.id)this.router.go(tripPath(t.id,'essentials'));
 };
 function app_openDayInformation(t,i){
  const d=t.days[i]||{},checks=Array.isArray(d.checklist)?d.checklist:[],saved=Storage.getJSON('chk_'+t.id+'_'+i,[]);
@@ -226,4 +222,4 @@ function app_openCompanionTools(t,i){
  ui.$('#toolsConvert').onclick=()=>{ui.close();this.router.go(tripPath(t.id,'currency'));};
 };
 
-export { CompanionTripView, app__tabs, app_applyChrome, app_openCompanionTools, app_openDayInformation, app_openEssentials, app_openStopDetails, app_tabItems };
+export { CompanionTripView, app__tabs, app_applyChrome, app_openCompanionTools, app_openDayInformation, app_openStopDetails, app_tabItems };

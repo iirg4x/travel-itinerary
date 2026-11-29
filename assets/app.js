@@ -1,4 +1,4 @@
-import { CompanionTripView, app__tabs, app_applyChrome, app_openCompanionTools, app_openDayInformation, app_openEssentials, app_openStopDetails, app_tabItems } from './companion.js';
+import { CompanionTripView, app__tabs, app_applyChrome, app_openCompanionTools, app_openDayInformation, app_openStopDetails, app_tabItems } from './companion.js';
 import { CompactConverterView, app_openCurrencyConverter } from './currency-converter.js';
 import { app_applyBackupStorage, app_deleteDayWithProgress, app_deleteStop, app_importTripJSON, app_openImport, app_replaceDayJSON } from './data.js';
 import { app_openDayShare } from './day-sharing.js';
@@ -41,7 +41,7 @@ class App {
       ['/trip/:id/summary', OverviewView, 2],
       ['/trip/:id/map', MapView, 1], ['/trip/:id/map/:n', MapView, 1],
       ['/trip/:id/currency', CompactConverterView, 1], ['/trip/:id/spend', CompanionSpendingView, 1],
-      ['/trip/:id/essentials', CompanionEssentialsView, 1], ['/trip/:id/prep', CompanionTripView, 1, {section:'prep'}]
+      ['/trip/:id/essentials', CompanionEssentialsView, 2], ['/trip/:id/prep', CompanionTripView, 1, {section:'prep'}]
     ];
     routes.forEach(([path, ViewType, level, params])=>{
       this.router.add(path, values=>new ViewType(this, params?{...values,...params}:values), level);
@@ -205,7 +205,6 @@ class App {
   openDayJsonEditor(...args){return app_openDayJsonEditor.apply(this,args);}
   openDayShare(...args){return app_openDayShare.apply(this,args);}
   openDeleteTrip(...args){return app_openDeleteTrip.apply(this,args);}
-  openEssentials(...args){return app_openEssentials.apply(this,args);}
   openExpenseSheet(...args){return app_openExpenseSheet.apply(this,args);}
   openGroupStops(...args){return app_openGroupStops.apply(this,args);}
   openImport(...args){return app_openImport.apply(this,args);}
