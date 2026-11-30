@@ -46,11 +46,11 @@ test('Whole-trip includes prebooking, after-trip and undated records without a t
   const rows=[expense('pre',1,'AED','hotel','2026-12-30'),expense('trip',2),expense('post',3,'AED','food','2027-08-01'),expense('undated',4,'AED','other','')];
   assert.deepEqual(Model.inPeriod(rows).map(row=>row.id),['pre','trip','post','undated']); assert.equal(Model.summarize(Model.inPeriod(rows),'AED',fx).total,10);
 });
-test('Day choices use actual itinerary days across month/year boundaries, with a Whole trip period', () => {
+test('Day choices use actual itinerary days across month/year boundaries, with a All Days period', () => {
   const trip={startDate:'2026-12-31',endDate:'2027-01-02',days:[{},{},{}]};
   const choices=Model.periods(trip,[expense('pre',1,'AED','hotel','2026-10-01'),expense('post',1,'AED','food','2027-04-01')]);
   assert.deepEqual(choices.map(choice=>choice.value),['day:0:2026-12-31','day:1:2027-01-01','day:2:2027-01-02','all']);
-  assert.equal(choices[1].label,'Day 2 · 1 Jan 2027'); assert.equal(choices.at(-1).label,'Whole trip');
+  assert.equal(choices[1].label,'Day 2 · 1 Jan 2027'); assert.equal(choices.at(-1).label,'All Days');
 });
 test('Day filtering uses exact valid calendar dates and excludes prepaid, undated and malformed dates', () => {
   const rows=[expense('pre',10,'AED','hotel','2026-12-30'),expense('dec',1,'AED','food','2026-12-31'),expense('jan',2,'AED','food','2027-01-01'),expense('later',3,'AED','food','2027-01-02'),expense('undated',4,'AED','other',''),expense('invalid',5,'AED','food','2027-02-30')];
@@ -63,7 +63,7 @@ test('Explicit dates win and a missing date does not create an expense-derived i
   assert.deepEqual(Model.periods({},[expense('valid',1,'AED','food','2028-02-29')]).map(choice=>choice.value),['all']);
   assert.deepEqual(Model.periods({startDate:'2027-03-01',days:[]}).map(choice=>choice.value),['all']);
 });
-test('Swipes follow the date rail, starting with Whole trip and never wrapping', () => {
+test('Swipes follow the date rail, starting with All Days and never wrapping', () => {
   const trip={startDate:'2027-01-31',days:[{},{date:'2027-02-04'},{date:'2027-02-07'}]}, options=Model.periods(trip);
   assert.equal(Model.adjacentPeriod(trip,options[0].value,-1),'all');
   assert.equal(Model.adjacentPeriod(trip,options[0].value,1),options[1].value);

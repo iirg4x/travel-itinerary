@@ -639,40 +639,54 @@ async function run(engine, base) {
     const spendDates=page.locator('.spending-view .day-selector');
     await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
+    const spendingTileSizes=()=>spendDates.evaluate(rail=>{
+      const selected=rail.querySelector('.day-choice.selected .spend-day-face').getBoundingClientRect();
+      const rest=[...rail.querySelectorAll('.day-choice:not(.selected) .spend-day-face')];
+      return rest.every(face=>{
+        const rect=face.getBoundingClientRect(), target=face.parentElement.getBoundingClientRect();
+        return selected.width>rect.width*1.15&&selected.height>rect.height*1.15&&target.width>=44&&target.height>=44;
+      });
+    });
+    assert.equal(await spendingTileSizes(),true);
     await page.emulateMedia({reducedMotion:'no-preference'});
     const spendDayMotion=await page.evaluate(()=>{
       const spending=document.querySelector('.spending-view'),old=spending.querySelector('.spend-day-content');
       spending.querySelector('[data-day="0"]').click();
+      const tileScales=[...spending.querySelectorAll('.spend-day-face')].flatMap(face=>face.getAnimations()).map(animation=>animation.effect.getKeyframes());
       return {oldRemoved:!old.isConnected,animations:spending.querySelector('.spend-day-content').getAnimations().length,
-        layer:!!document.querySelector('[data-day-wipe],.motion-snapshot')};
+        layer:!!document.querySelector('[data-day-wipe],.motion-snapshot'),tileScales:tileScales.length,
+        scaleOnly:tileScales.every(frames=>frames.every(frame=>frame.transform&&!('opacity' in frame)))};
     });
-    assert.deepEqual(spendDayMotion,{oldRemoved:true,animations:0,layer:false});
+    assert.deepEqual(spendDayMotion,{oldRemoved:true,animations:0,layer:false,tileScales:2,scaleOnly:true});
+    await page.waitForFunction(()=>[...document.querySelectorAll('.spending-view .spend-day-face')].every(node=>!node.getAnimations().length));
+    assert.equal(await spendingTileSizes(),true);
     await page.emulateMedia({reducedMotion:'reduce'});
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
     assert.equal(await page.evaluate(()=>__app.lastDay('bellora')),0);
-    const wholeTrip=spendDates.getByRole('button',{name:'Whole trip',exact:true});
+    const allDays=spendDates.getByRole('button',{name:'All Days',exact:true});
     const stepSpending=(dx,dy,selector='.spend-summary')=>swipeDay('#outlet .spending-view',dx,dy,selector);
-    assert.equal(await spendDates.locator('.day-choice').first().getAttribute('data-whole-trip'),'');
-    assert.equal(await page.getByRole('button',{name:'Whole trip',exact:true}).count(),1);
+    assert.equal(await spendDates.locator('.day-choice').first().getAttribute('data-all-days'),'');
+    assert.equal(await page.getByRole('button',{name:'All Days',exact:true}).count(),1);
     await stepSpending(117,0,'.day-selector');
     await stepSpending(12,112);
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
     assert.equal(await page.locator('.spending-view').evaluate(view=>getComputedStyle(view).touchAction),'pan-y pinch-zoom');
     await stepSpending(117,6);
-    await wholeTrip.and(spendDates.locator('[aria-current="true"]')).waitFor();
+    await allDays.and(spendDates.locator('[aria-current="true"]')).waitFor();
     await selectedDayIsCentered();
     assert.equal(await spendDates.locator('[aria-current="date"]').count(),0);
-    assert.equal(await page.evaluate(()=>__app.lastDay('bellora')),0,'Whole trip does not change the remembered trip day');
+    assert.equal(await spendingTileSizes(),true);
+    assert.equal(await page.evaluate(()=>__app.lastDay('bellora')),0,'All Days does not change the remembered trip day');
     await stepSpending(117,6);
-    await wholeTrip.and(spendDates.locator('[aria-current="true"]')).waitFor();
+    await allDays.and(spendDates.locator('[aria-current="true"]')).waitFor();
     await stepSpending(-117,6);
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
     await stepSpending(-117,6,'.spend-overview-top');
     await spendDates.locator('[data-day="1"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
-    await wholeTrip.tap();
-    await wholeTrip.and(spendDates.locator('[aria-current="true"]')).waitFor();
+    await allDays.tap();
+    await allDays.and(spendDates.locator('[aria-current="true"]')).waitFor();
     await selectedDayIsCentered();
     await spendDates.locator('[data-day="2"]').tap();
     await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
@@ -682,7 +696,7 @@ async function run(engine, base) {
       await trigger.tap();
       await periodPicker.locator('.day-selector .day-choice').first().waitFor();
       assert.equal(await periodPicker.locator('select').count(),0);
-      assert.equal(await periodPicker.locator('.day-choice').first().getAttribute('data-whole-trip'),'');
+      assert.equal(await periodPicker.locator('.day-choice').first().getAttribute('data-all-days'),'');
       await periodPicker.getByRole('button',{name:choice}).tap();
       await periodPicker.waitFor({state:'detached'});
     };
@@ -718,8 +732,8 @@ async function run(engine, base) {
     await page.getByRole('button',{name:'See all'}).tap();
     await page.getByRole('heading',{name:'Expenses',exact:true}).waitFor();
     const activityDate=page.getByRole('button',{name:/^Expense date:/});
-    await pickPeriod(activityDate,'Whole trip');
-    await page.getByRole('button',{name:'Expense date: Whole trip'}).waitFor();
+    await pickPeriod(activityDate,'All Days');
+    await page.getByRole('button',{name:'Expense date: All Days'}).waitFor();
     await page.getByRole('button',{name:/^Expense category:/}).tap();
     const categoryPicker=page.getByRole('dialog',{name:'Expense category'});
     await categoryPicker.getByRole('button',{name:'Food',exact:true}).tap();

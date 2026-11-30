@@ -112,11 +112,11 @@ assert.equal(days.initial.total,'30.00','ring total only includes selected day')
 assert.equal(days.initial.rows,1,'recent activity only includes selected day');
 assert.equal(days.initial.month,false,'month navigation is removed');
 assert.equal(days.sameDayActivity,'second','See all follows the same day instead of broadening');
-assert.equal(days.reset.period,'all','Spending reselection retains explicitly selected Whole trip');
+assert.equal(days.reset.period,'all','Spending reselection retains explicitly selected All Days');
 assert.equal(days.reset.activityPeriod,'all','Activity returns to same period');
 assert.equal(days.reset.category,'all','reselection clears category only');
 assert.equal(days.reset.panel,'overview','reselection returns overview');
-assert.equal(days.retainedWhole,true,'explicit Whole trip remains across ordinary tab entry');
+assert.equal(days.retainedWhole,true,'explicit All Days remains across ordinary tab entry');
 assert.equal(days.followedShared,'day:0:2027-01-31','new Trip/Map selection updates Spending day');
 assert.equal(days.empty,0,'no-expense day is empty in Activity');
 assert.equal(days.emptyPeriod,'day:2:2027-02-02','empty day remains selected');
