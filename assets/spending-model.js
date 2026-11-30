@@ -100,7 +100,8 @@ const SpendingModel = (() => {
     return (current || choices[0]).value;
   }
   function adjacentPeriod(trip, period, offset) {
-    const choices = periods(trip).filter(choice => choice.value !== 'all');
+    const choices = periods(trip);
+    choices.unshift(choices.pop()); // Whole trip is the first tile in the Spending rail.
     const index = choices.findIndex(choice => choice.value === period);
     return index >= 0 && (offset === -1 || offset === 1) ? choices[index + offset]?.value || null : null;
   }

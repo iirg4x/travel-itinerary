@@ -7,7 +7,7 @@ import { View } from './router.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
 import { timelineProgress } from './timeline-progress.js';
-import { attachTripDaySwipe } from './trip-day-swipe.js';
+import { attachDaySwipe } from './trip-day-swipe.js';
 import { mountTripEditing } from './trip-editor.js';
 import { cIcon, companionDayIndex, tripHeading, tripDaySelector, centerTripDay, mountTripDayAnchor, companionURL, companionVisits, tripPath } from './trip-presenters.js';
 import { esc, svg, toast, uid } from './ui-primitives.js';
@@ -153,7 +153,7 @@ class CompanionTripView extends View {
   };
   this.el.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>selectDay(Number(button.dataset.day)));
   this._disposeTripSwipe?.();
-  this._disposeTripSwipe=attachTripDaySwipe(this.el,{
+  this._disposeTripSwipe=attachDaySwipe(this.el,{
    canStart:()=>this.el.isConnected&&!this.app._activeSheet&&!this.app._closingSheet,
    step:direction=>selectDay((this.dayTarget??this.idx)+direction)
   });

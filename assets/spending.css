@@ -15,7 +15,7 @@ html[data-theme="dark"] .spending-view {
 .spend-icon-button:disabled{color:var(--text-muted);opacity:.3;cursor:default;}
 .spend-add{display:grid;place-items:center;flex:0 0 44px;width:44px;min-height:44px;padding:0;border:0;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-family:inherit;font-size:var(--type-body);line-height:1.25;font-weight:var(--weight-medium);}
 .spend-add svg{width:20px;height:20px;}
-.spend-trip-range{margin:-2px 0 2px;text-align:center;color:var(--text-muted);font-size:var(--type-caption);line-height:1.4;}
+.spend-trip-range{margin:0;color:var(--text-muted);font-size:var(--type-caption);line-height:1.4;}
 .spend-summary{text-align:center;padding:2px 0 4px;}
 .spend-ring-frame{position:relative;container-type:inline-size;aspect-ratio:1;width:min(100%,13.5rem);margin-inline:auto;}
 .spend-ring{display:block;width:100%;height:100%;}
@@ -79,7 +79,7 @@ html[data-theme="dark"] .spending-view {
 .spend-day-choices {display:grid;}
 .spend-choice-region + .spend-choice-region {margin-top:13px;}
 .spend-choice-region h4 {margin:8px 0 2px;color:var(--text-muted);font-size:var(--text-small);font-weight:650;line-height:1.25;}
-.spending-view #spendWholeTrip,.expense-filter-chip,.spend-day-choice {-webkit-tap-highlight-color:transparent;user-select:none;}
+.expense-filter-chip,.spend-day-choice {-webkit-tap-highlight-color:transparent;user-select:none;}
 .spend-day-choice {display:block;width:100%;min-height:44px;padding:8px 0;text-align:left;border:0;background:none;color:var(--text);font:inherit;}
 .spend-day-choice + .spend-day-choice {border-top:1px solid var(--border);}
 
@@ -109,9 +109,7 @@ html[data-theme="dark"] .spending-view {
 .expenses-ledger .spend-group:first-child {margin-top:0;}
 
 .spend-overview-top {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}
-.spend-period-actions {display:flex;align-items:center;}
-.spend-whole-trip {padding:8px 10px;min-height:44px;border:0;border-radius:10px;color:var(--text-muted);font-size:var(--text-small);}
-.spend-whole-trip[aria-pressed="true"] {background:var(--card-soft);color:var(--text);}
-.spend-overview-top+.day-selector+.spend-trip-range {margin-top:6px;}
-.spend-day-sheet .day-selector {margin-bottom:8px;}
-.spend-day-sheet #spendAllDays {text-align:center;}
+.spend-period-actions {display:flex;align-items:center;margin-inline-start:auto;}
+/* The date strip scrolls horizontally on its own; the rest of the overview swipes by period. */
+.spending-view:has(.spend-overview-top) {touch-action:pan-y pinch-zoom;}
+.spending-view>.day-selector {margin-bottom:6px;}

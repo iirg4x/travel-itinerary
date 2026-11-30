@@ -273,14 +273,15 @@ async function run(engine, base) {
     await page.locator('#outlet [data-day="2"]').tap();
     await page.waitForURL('**/#/trip/bellora/day/3');
     await selectedDayIsCentered();
-    const swipeTripDay=async(dx,dy,selector='.companion-timeline')=>page.evaluate(({dx,dy,selector})=>{
-      const view=document.querySelector('#outlet .trip-view'),target=selector===':scope'?view:view.querySelector(selector),rect=target.getBoundingClientRect();
+    const swipeDay=async(viewSelector,dx,dy,selector)=>page.evaluate(({viewSelector,dx,dy,selector})=>{
+      const view=document.querySelector(viewSelector),target=selector===':scope'?view:view.querySelector(selector),rect=target.getBoundingClientRect();
       const x=rect.left+rect.width/2,y=rect.top+Math.min(24,rect.height/2);
       const base={pointerId:17,isPrimary:true,pointerType:'touch',button:0,bubbles:true,cancelable:true};
       target.dispatchEvent(new PointerEvent('pointerdown',{...base,clientX:x,clientY:y}));
       view.dispatchEvent(new PointerEvent('pointermove',{...base,clientX:x+dx,clientY:y+dy}));
       view.dispatchEvent(new PointerEvent('pointerup',{...base,clientX:x+dx,clientY:y+dy}));
-    },{dx,dy,selector});
+    },{viewSelector,dx,dy,selector});
+    const swipeTripDay=(dx,dy,selector='.companion-timeline')=>swipeDay('#outlet .trip-view',dx,dy,selector);
     await swipeTripDay(115,0,'.day-selector');
     await swipeTripDay(12,112);
     assert.match(page.url(),/\/day\/3$/,'vertical swipes and day-strip gestures do not navigate');
@@ -650,10 +651,29 @@ async function run(engine, base) {
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
     assert.equal(await page.evaluate(()=>__app.lastDay('bellora')),0);
-    await page.getByRole('button',{name:'Whole trip',exact:true}).tap();
-    await page.getByRole('button',{name:'Whole trip',exact:true,pressed:true}).waitFor();
+    const wholeTrip=spendDates.getByRole('button',{name:'Whole trip',exact:true});
+    const stepSpending=(dx,dy,selector='.spend-summary')=>swipeDay('#outlet .spending-view',dx,dy,selector);
+    assert.equal(await spendDates.locator('.day-choice').first().getAttribute('data-whole-trip'),'');
+    assert.equal(await page.getByRole('button',{name:'Whole trip',exact:true}).count(),1);
+    await stepSpending(117,0,'.day-selector');
+    await stepSpending(12,112);
+    await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
+    assert.equal(await page.locator('.spending-view').evaluate(view=>getComputedStyle(view).touchAction),'pan-y pinch-zoom');
+    await stepSpending(117,6);
+    await wholeTrip.and(spendDates.locator('[aria-current="true"]')).waitFor();
+    await selectedDayIsCentered();
     assert.equal(await spendDates.locator('[aria-current="date"]').count(),0);
     assert.equal(await page.evaluate(()=>__app.lastDay('bellora')),0,'Whole trip does not change the remembered trip day');
+    await stepSpending(117,6);
+    await wholeTrip.and(spendDates.locator('[aria-current="true"]')).waitFor();
+    await stepSpending(-117,6);
+    await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
+    await stepSpending(-117,6,'.spend-overview-top');
+    await spendDates.locator('[data-day="1"][aria-current="date"]').waitFor();
+    await selectedDayIsCentered();
+    await wholeTrip.tap();
+    await wholeTrip.and(spendDates.locator('[aria-current="true"]')).waitFor();
+    await selectedDayIsCentered();
     await spendDates.locator('[data-day="2"]').tap();
     await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
@@ -662,6 +682,7 @@ async function run(engine, base) {
       await trigger.tap();
       await periodPicker.locator('.day-selector .day-choice').first().waitFor();
       assert.equal(await periodPicker.locator('select').count(),0);
+      assert.equal(await periodPicker.locator('.day-choice').first().getAttribute('data-whole-trip'),'');
       await periodPicker.getByRole('button',{name:choice}).tap();
       await periodPicker.waitFor({state:'detached'});
     };

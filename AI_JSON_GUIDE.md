@@ -16,7 +16,7 @@ From **Your Trips → Import**, **Choose from Files** opens the file picker for 
 - To replace one day, select that day, tap the **Day N of M** counter in **Trip**, then **Paste or edit this day’s JSON**.
 - Use **Restore a backup** only for a full backup exported by this app.
 
-The app accepts existing hash links and the legacy itinerary shape documented here. Its three-tab interface does not require a new JSON format.
+The app accepts existing hash links and the legacy itinerary shape documented here. Its four-tab interface does not require a new JSON format.
 
 ## Your task as the AI — a two-phase flow
 

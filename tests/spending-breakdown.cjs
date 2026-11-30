@@ -46,7 +46,7 @@ test('Whole-trip includes prebooking, after-trip and undated records without a t
   const rows=[expense('pre',1,'AED','hotel','2026-12-30'),expense('trip',2),expense('post',3,'AED','food','2027-08-01'),expense('undated',4,'AED','other','')];
   assert.deepEqual(Model.inPeriod(rows).map(row=>row.id),['pre','trip','post','undated']); assert.equal(Model.summarize(Model.inPeriod(rows),'AED',fx).total,10);
 });
-test('Day choices use actual itinerary days across month/year boundaries, with Whole trip secondary', () => {
+test('Day choices use actual itinerary days across month/year boundaries, with a Whole trip period', () => {
   const trip={startDate:'2026-12-31',endDate:'2027-01-02',days:[{},{},{}]};
   const choices=Model.periods(trip,[expense('pre',1,'AED','hotel','2026-10-01'),expense('post',1,'AED','food','2027-04-01')]);
   assert.deepEqual(choices.map(choice=>choice.value),['day:0:2026-12-31','day:1:2027-01-01','day:2:2027-01-02','all']);
@@ -63,13 +63,15 @@ test('Explicit dates win and a missing date does not create an expense-derived i
   assert.deepEqual(Model.periods({},[expense('valid',1,'AED','food','2028-02-29')]).map(choice=>choice.value),['all']);
   assert.deepEqual(Model.periods({startDate:'2027-03-01',days:[]}).map(choice=>choice.value),['all']);
 });
-test('Arrows move to adjacent itinerary days without wrapping or entering Whole trip', () => {
+test('Swipes follow the date rail, starting with Whole trip and never wrapping', () => {
   const trip={startDate:'2027-01-31',days:[{},{date:'2027-02-04'},{date:'2027-02-07'}]}, options=Model.periods(trip);
-  assert.equal(Model.adjacentPeriod(trip,options[0].value,-1),null);
+  assert.equal(Model.adjacentPeriod(trip,options[0].value,-1),'all');
   assert.equal(Model.adjacentPeriod(trip,options[0].value,1),options[1].value);
   assert.equal(Model.adjacentPeriod(trip,options[1].value,-1),options[0].value);
   assert.equal(Model.adjacentPeriod(trip,options[2].value,1),null);
-  assert.equal(Model.adjacentPeriod(trip,'all',-1),null); assert.equal(Model.adjacentPeriod(trip,options[0].value,2),null);
+  assert.equal(Model.adjacentPeriod(trip,'all',-1),null);
+  assert.equal(Model.adjacentPeriod(trip,'all',1),options[0].value);
+  assert.equal(Model.adjacentPeriod({days:[]},'all',1),null); assert.equal(Model.adjacentPeriod(trip,options[0].value,2),null);
 });
 test('Explicit shared day wins over today; otherwise local trip date then first day wins', () => {
   const trip={startDate:'2027-06-01',timeZone:'Europe/Zurich',days:[{},{},{}]}, now=new Date('2027-06-01T23:30:00Z');
