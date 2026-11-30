@@ -1,6 +1,6 @@
-/* Trip-only horizontal swipe. The date rail, tab bar, browser edge gestures
+/* Horizontal swipe for day-based views. The date rail, tab bar, browser edge gestures
    and vertical page scroll keep their own independent input. */
-function attachTripDaySwipe(view, {canStart,step}) {
+function attachDaySwipe(view, {canStart,step}) {
   const abort=new AbortController(),options={signal:abort.signal};
   let drag=null;
   const settle=event=>{if(drag?.id===event.pointerId)drag=null;};
@@ -25,7 +25,7 @@ function attachTripDaySwipe(view, {canStart,step}) {
     if(drag?.id!==event.pointerId)return;
     const capture=drag;drag=null;
     if(!capture.owned)return;
-    // A successful swipe replaces the view before the browser's synthetic
+    // A swipe can replace content before the browser's synthetic
     // click. Shield the live outlet briefly, never a fresh tap or keyboard.
     const shield=new AbortController(),outlet=view.parentElement;
     const release=()=>shield.abort();
@@ -43,4 +43,4 @@ function attachTripDaySwipe(view, {canStart,step}) {
   view.addEventListener('lostpointercapture',event=>{if(event.target===view)settle(event);},options);
   return ()=>abort.abort();
 }
-export { attachTripDaySwipe };
+export { attachDaySwipe };

@@ -55,15 +55,17 @@ function companionDayIndex(app,t){
 function tripHeading(t){
  return '<header class="trip-header"><h1><button type="button" class="trip-switch" id="tripSwitch" aria-label="'+esc(t.name+', back to Your Trips')+'" data-library-return><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><strong>'+esc(t.name)+'</strong></button></h1><button type="button" class="trip-menu-trigger" id="tripMenuTrigger" aria-label="Trip &amp; data" aria-haspopup="dialog">'+cIcon('dots')+'</button><p class="trip-date-range">'+esc(companionRange(t,'month-first'))+'</p></header>';
 }
-function tripDaySelector(t,index,{anchor}={}){
+function tripDaySelector(t,index,{includeWholeTrip=false}={}){
  const tiles=t.days.map((day,i)=>{
   const date=t.dayDate(i),selected=i===index;
-  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'"'+(i===anchor?' data-day-anchor':'')+' aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong></button>';
+  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'"><span>'+date.toLocaleDateString('en',{weekday:'short'})+'</span><strong>'+date.getDate()+'</strong></button>';
  }).join('');
- return '<div class="day-selector" aria-label="Choose day">'+tiles+'</div>';
+ const wholeSelected=index==null;
+ const wholeTile=includeWholeTrip?'<button type="button" class="day-choice'+(wholeSelected?' selected':'')+'" data-whole-trip aria-current="'+(wholeSelected?'true':'false')+'"><span>Whole</span> <strong>trip</strong></button>':'';
+ return '<div class="day-selector" aria-label="'+(includeWholeTrip?'Choose spending period':'Choose day')+'">'+wholeTile+tiles+'</div>';
 }
 function centerTripDay(root,{from,smooth=false}={}){
- const strip=root.querySelector('.day-selector'),selected=(strip?.querySelector('.day-choice.selected')||strip?.querySelector('[data-day-anchor]'));
+ const strip=root.querySelector('.day-selector'),selected=strip?.querySelector('.day-choice.selected');
  if(!selected)return;
  if(Number.isFinite(from))strip.scrollLeft=from;
  const frame=strip.getBoundingClientRect(),tile=selected.getBoundingClientRect();
