@@ -113,3 +113,17 @@ html[data-theme="dark"] .spending-view {
 /* The date strip scrolls horizontally on its own; the rest of the overview swipes by period. */
 .spending-view:has(.spend-overview-top) {touch-action:pan-y pinch-zoom;}
 .spending-view>.day-selector {margin-bottom:6px;}
+
+/* Animate the tile face without shrinking its tap target or moving the date rail. */
+:is(.spending-view,.spend-day-sheet) .day-selector .day-choice,
+:is(.spending-view,.spend-day-sheet) .day-selector .day-choice.selected {
+  min-height:54px;padding:0;background:transparent;text-align:center;
+}
+:is(.spending-view,.spend-day-sheet) .day-selector .day-choice>.spend-day-face {
+  display:flex;flex:1;align-self:stretch;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;min-width:0;padding:4px 1px;border-radius:9px;background:var(--card);
+  transform:scale(.8);line-height:1.2;
+}
+.spend-day-face>span {font-size:.6875rem;}
+.spend-day-face>strong {font-size:.9375rem;font-weight:675;}
+:is(.spending-view,.spend-day-sheet) .day-selector .day-choice.selected>.spend-day-face {background:var(--accent);transform:scale(1);}

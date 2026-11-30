@@ -81,7 +81,7 @@ const SpendingModel = (() => {
       const dateLabel = Number(date.slice(8)) + ' ' + names[Number(date.slice(5,7)) - 1] + ' ' + date.slice(0,4);
       return [{ value:'day:' + index + ':' + date, label:'Day ' + (index + 1) + ' · ' + dateLabel, shortLabel:'Day ' + (index + 1), date, dateLabel, dayIndex:index }];
     });
-    return [...choices, { value:'all', label:'Whole trip', shortLabel:'Whole trip' }];
+    return [...choices, { value:'all', label:'All Days', shortLabel:'All Days' }];
   }
   function localDate(now, zone) {
     if (!(now instanceof Date) || !Number.isFinite(now.getTime())) return '';
@@ -101,7 +101,7 @@ const SpendingModel = (() => {
   }
   function adjacentPeriod(trip, period, offset) {
     const choices = periods(trip);
-    choices.unshift(choices.pop()); // Whole trip is the first tile in the Spending rail.
+    choices.unshift(choices.pop()); // All Days is the first tile in the Spending rail.
     const index = choices.findIndex(choice => choice.value === period);
     return index >= 0 && (offset === -1 || offset === 1) ? choices[index + offset]?.value || null : null;
   }
