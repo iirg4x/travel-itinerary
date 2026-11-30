@@ -55,14 +55,15 @@ function companionDayIndex(app,t){
 function tripHeading(t){
  return '<header class="trip-header"><h1><button type="button" class="trip-switch" id="tripSwitch" aria-label="'+esc(t.name+', back to Your Trips')+'" data-library-return><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><strong>'+esc(t.name)+'</strong></button></h1><button type="button" class="trip-menu-trigger" id="tripMenuTrigger" aria-label="Trip &amp; data" aria-haspopup="dialog">'+cIcon('dots')+'</button><p class="trip-date-range">'+esc(companionRange(t,'month-first'))+'</p></header>';
 }
-function tripDaySelector(t,index,{spending=false,anchor}={}){
+function tripDaySelector(t,index,{spending=false,anchor,arc=false}={}){
  const face=(top,bottom)=>{
   const label='<span>'+top+'</span> <strong>'+bottom+'</strong>';
   return spending?'<span class="spend-day-face">'+label+'</span>':label;
  };
  const tiles=t.days.map((day,i)=>{
   const date=t.dayDate(i),selected=i===index;
-  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'"'+(i===anchor?' data-day-anchor':'')+' aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'">'+face(date.toLocaleDateString('en',{weekday:'short'}),date.getDate())+'</button>';
+  const arcOffset=arc?' data-arc-offset="'+Math.max(-2,Math.min(2,i-index))+'"':'';
+  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'"'+(i===anchor?' data-day-anchor':'')+arcOffset+' aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'">'+face(date.toLocaleDateString('en',{weekday:'short'}),date.getDate())+'</button>';
  }).join('');
  return '<div class="day-selector" aria-label="'+(spending?'Choose spending day':'Choose day')+'">'+tiles+'</div>';
 }

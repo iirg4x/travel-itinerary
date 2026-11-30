@@ -93,7 +93,7 @@ const days = vm.runInContext(`(() => {
   const before=JSON.stringify(records);let sharedDay=1;
   const app={store:{get:()=>trip},lastDay:()=>sharedDay,fx:{status:'saved',convert:(amt,from,to)=>from==='CHF'&&to==='AED'?amt*4.5:null},expensesFor:()=>records,currencyOptions:App.prototype.currencyOptions,notFound:()=>''};
   let view=new CompanionSpendingView(app,{id:'days'}),html=view.render();
-  const initial={period:view.state.period,day:html.includes('data-day="1" aria-label=')&&html.includes('aria-current="date"'),date:html.includes('1 Feb 2027'),total:html.match(/id="spendTotal"[^>]*>([^<]*)/)[1],rows:(html.match(/data-expense-id=/g)||[]).length,month:html.includes('Previous month')||html.includes('Next month')};
+  const initial={period:view.state.period,day:html.includes('data-day="1" data-arc-offset="0" aria-label=')&&html.includes('aria-current="date"'),date:html.includes('1 Feb 2027'),total:html.match(/id="spendTotal"[^>]*>([^<]*)/)[1],rows:(html.match(/data-expense-id=/g)||[]).length,month:html.includes('Previous month')||html.includes('Next month')};
   view.rerender=()=>Promise.resolve();window.scrollY=0;view.showActivity();
   const activity=view.activityData(view.records());
   const sameDayActivity=activity.filtered.map(row=>row.id).join(',');

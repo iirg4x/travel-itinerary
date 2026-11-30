@@ -137,19 +137,24 @@ class CompanionSpendingView extends View {
   header() {
     return this.state.panel === 'activity' ? `<header class="spend-header expenses-header"><button type="button" id="spendBack" class="spend-icon-button" aria-label="Back to spending">${cIcon('chevron')}</button><h1>Expenses</h1>${this.actions()}</header>` : '<h1 class="sr-only">Spending</h1>';
   }
-  dayPicker(period) {
+  dayPicker(period, {overview=false}={}) {
     const all=period.value==='all';
     const anchor=all?Math.max(0,Math.min(this.trip.days.length-1,this.state.sharedDay??0)):undefined;
     return `<button type="button" class="spend-all-days" data-all-days aria-pressed="${all}"><span>All</span> <strong>Days</strong></button>`+
-      tripDaySelector(this.trip,period.dayIndex,{spending:true,anchor});
+      tripDaySelector(this.trip,period.dayIndex,{spending:true,anchor,arc:overview&&!all});
   }
   mountDayRail(from) {
     const rail=this.el.querySelector('.spend-toolbar .day-selector');
+    const first=rail?.querySelector('.day-choice');
+    const last=rail?.querySelector('.day-choice:last-child');
+    if(!first||!last)return;
     const updateEdges=()=>{
-      rail.dataset.railLeft=String(rail.scrollLeft>1);
-      rail.dataset.railRight=String(rail.scrollLeft<rail.scrollWidth-rail.clientWidth-1);
+      const frame=rail.getBoundingClientRect();
+      const left=String(first.getBoundingClientRect().left<frame.left-1);
+      const right=String(last.getBoundingClientRect().right>frame.right+1);
+      if(rail.dataset.railLeft!==left)rail.dataset.railLeft=left;
+      if(rail.dataset.railRight!==right)rail.dataset.railRight=right;
     };
-    if(!rail)return;
     rail.addEventListener('scroll',updateEdges,{passive:true});
     const stop=mountTripDayAnchor(this.el,{from,smooth:Number.isFinite(from)&&!AppMotion.reduced(),onLayout:updateEdges});
     return ()=>{rail.removeEventListener('scroll',updateEdges);stop?.();};
@@ -184,7 +189,7 @@ class CompanionSpendingView extends View {
       return `<li><button type="button" class="spend-category" data-category="${esc(category.key)}" style="--category-color:${spendingColor(category.key)}" aria-label="Show ${esc(category.label)} expenses, ${esc(spendingMoney(category.total,currency))}${missing ? ', plus ' + esc(missing) + ' without exchange rate' : ''}"><span class="spend-category-dot" aria-hidden="true"></span><span class="spend-category-name">${esc(category.label)}${missing ? `<small>${esc(missing)} · no rate</small>` : ''}</span><span class="spend-category-share">${esc(category.percentage || '')}</span><span class="spend-category-amount">${category.convertedCount ? esc(spendingMoney(category.total,currency)) : '—'}</span></button></li>`;
     }).join('');
     return `<header class="spend-overview-top">
-      <div class="spend-toolbar">${this.dayPicker(selected)}<div class="spend-period-actions">${this.actions()}</div></div>
+      <div class="spend-toolbar">${this.dayPicker(selected,{overview:true})}<div class="spend-period-actions">${this.actions()}</div></div>
       <p class="spend-trip-range">${esc(whole?spendingRange(t):selected.dateLabel)}</p></header>
       <div class="spend-day-content">
       <section class="spend-summary" aria-label="Spending breakdown"><div class="spend-ring-frame"><svg class="spend-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">${summary.ringMode === 'segments' ? ring : '<circle cx="120" cy="120" r="106" fill="none" stroke="var(--card-soft)" stroke-width="12"/>'}</svg><div class="spend-ring-center">${spendingChoiceTrigger('spendTotalCurrency','Total currency',currency,currency,true)}<div class="spend-total" id="spendTotal" style="--amount-characters:${Math.max(5,display.length)}" aria-live="polite">${esc(display)}</div><span class="spend-description">${caption}</span></div></div>
@@ -283,9 +288,12 @@ class CompanionSpendingView extends View {
       const {offsetWidth:width,offsetHeight:height}=face;
       if(!from||!width||!height)continue;
       const x=from.width/width,y=from.height/height;
-      const to=getComputedStyle(face).rotate;
-      if(Math.abs(x-1)>.01||Math.abs(y-1)>.01||from.rotate!==to){
-        face.animate?.([{transform:`scale(${x},${y})`,rotate:from.rotate},{transform:'scale(1)',rotate:to}],{duration:220,easing:AppMotion.easing});
+      const {rotate,translate}=getComputedStyle(face);
+      if(Math.abs(x-1)>.01||Math.abs(y-1)>.01||from.rotate!==rotate||from.translate!==translate){
+        face.animate?.([
+          {transform:`scale(${x},${y})`,rotate:from.rotate,translate:from.translate},
+          {transform:'scale(1)',rotate,translate}
+        ],{duration:220,easing:AppMotion.easing});
       }
     }
   }
@@ -295,7 +303,8 @@ class CompanionSpendingView extends View {
     if(s.period===value){centerTripDay(this.el,{smooth:!AppMotion.reduced()});return;}
     const dayFrom=this.el.querySelector('.day-selector')?.scrollLeft;
     const sizes=AppMotion.reduced()?null:new Map(this.dayFaces().map(face=>[
-      face.parentElement.dataset.day,{width:face.offsetWidth,height:face.offsetHeight,rotate:getComputedStyle(face).rotate}
+      face.parentElement.dataset.day,{width:face.offsetWidth,height:face.offsetHeight,
+        rotate:getComputedStyle(face).rotate,translate:getComputedStyle(face).translate}
     ]));
     s.period=s.activityPeriod=value;
     if(Number.isInteger(selected.dayIndex)){s.sharedDay=selected.dayIndex;this.app.setLastDay(this.trip.id,selected.dayIndex);}

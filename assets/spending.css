@@ -135,10 +135,6 @@ html[data-theme="dark"] .spending-view {
 }
 .spending-view .spend-toolbar .day-selector[data-rail-left="true"] {--day-fade-left:var(--day-peek);}
 .spending-view .spend-toolbar .day-selector[data-rail-right="true"] {--day-fade-right:var(--day-peek);}
-.spending-view .spend-toolbar .day-selector[data-rail-left="false"][data-rail-right="true"] {--day-fade-right:calc(2 * var(--day-peek) + var(--trip-date-gap));}
-.spending-view .spend-toolbar .day-selector[data-rail-left="true"][data-rail-right="false"] {--day-fade-left:calc(2 * var(--day-peek) + var(--trip-date-gap));}
-.spending-view .spend-toolbar .day-selector:has(.day-choice)::before,
-.spending-view .spend-toolbar .day-selector:has(.day-choice)::after {content:none;}
 .spending-view .spend-toolbar .day-selector .day-choice {min-width:0;min-height:54px;border:0;}
 .spending-view .spend-toolbar .day-selector .day-choice>.spend-day-face {
   flex:none;height:41px;margin-inline:2px;
@@ -147,8 +143,14 @@ html[data-theme="dark"] .spending-view {
 .spending-view .spend-toolbar .day-selector .day-choice.selected>.spend-day-face {
   transform:none;height:49px;margin-inline:0;z-index:1;
 }
-.spending-view .spend-toolbar .day-choice:has(~ :is(.selected,[data-day-anchor]))>.spend-day-face {rotate:-6deg;translate:0 2px;}
-.spending-view .spend-toolbar :is(.selected,[data-day-anchor])~.day-choice>.spend-day-face {rotate:6deg;translate:0 2px;}
+/* Only a selected date raises the arc. Preview tiles follow the same curve. */
+.spending-view .spend-toolbar [data-arc-offset]>.spend-day-face {
+  rotate:var(--arc-tilt,0deg);translate:0 var(--arc-drop,-3px);
+}
+.spending-view .spend-toolbar [data-arc-offset="-1"] {--arc-tilt:-4deg;--arc-drop:1px;}
+.spending-view .spend-toolbar [data-arc-offset="1"] {--arc-tilt:4deg;--arc-drop:1px;}
+.spending-view .spend-toolbar [data-arc-offset="-2"] {--arc-tilt:-8deg;--arc-drop:9px;}
+.spending-view .spend-toolbar [data-arc-offset="2"] {--arc-tilt:8deg;--arc-drop:9px;}
 .spending-view .spend-toolbar .spend-day-face>span {font-size:.6875rem;}
 .spending-view .spend-toolbar .spend-day-face>strong {font-size:1rem;}
 .spend-day-sheet {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;}
