@@ -153,12 +153,17 @@ async function run(engine, base) {
 
     const selectedDayIsCentered=()=>page.waitForFunction(()=>{
       const strip=document.querySelector('#outlet .day-selector');
-      const tile=strip?.querySelector('.day-choice.selected');
+      const tile=strip?.querySelector('.day-choice.selected, [data-day-anchor]');
       if(!tile)return false;
       const route=location.hash.match(/\/(?:day|map)\/(\d+)$/);
       if(route&&Number(tile.dataset.day)!==Number(route[1])-1)return false;
       const a=strip.getBoundingClientRect(),b=tile.getBoundingClientRect();
-      return Math.abs((a.left+a.width/2)-(b.left+b.width/2))<=1.2;
+      const offset=(b.left+b.width/2)-(a.left+a.width/2);
+      if(strip.closest('.spend-toolbar')){
+        const expected=Math.max(0,Math.min(strip.scrollWidth-strip.clientWidth,strip.scrollLeft+offset));
+        return Math.abs(strip.scrollLeft-expected)<=1.2;
+      }
+      return Math.abs(offset)<=1.2;
     });
     await selectedDayIsCentered();
     // The prior day disappears immediately. Only the new day fades in.
@@ -639,15 +644,42 @@ async function run(engine, base) {
     const spendDates=page.locator('.spending-view .day-selector');
     await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
+    assert.equal(await page.locator('.spend-description').textContent(),'Total Spent');
     const spendingTileSizes=()=>spendDates.evaluate(rail=>{
-      const selected=rail.querySelector('.day-choice.selected .spend-day-face').getBoundingClientRect();
+      const selected=rail.querySelector('.day-choice.selected .spend-day-face');
       const rest=[...rail.querySelectorAll('.day-choice:not(.selected) .spend-day-face')];
-      return rest.every(face=>{
-        const rect=face.getBoundingClientRect(), target=face.parentElement.getBoundingClientRect();
-        return selected.width>rect.width*1.15&&selected.height>rect.height*1.15&&target.width>=44&&target.height>=44;
-      });
+      return rest.every(face=>selected.offsetWidth>face.offsetWidth&&selected.offsetHeight>face.offsetHeight&&face.parentElement.offsetHeight>=44);
     });
     assert.equal(await spendingTileSizes(),true);
+    const spendingLabelPositions=()=>page.locator('.spending-view').evaluate(view=>{
+      const centerY=selector=>{
+        const box=view.querySelector(selector).getBoundingClientRect();
+        return box.top+box.height/2+scrollY;
+      };
+      return {currency:centerY('#spendTotalCurrency [data-choice-value]'),total:centerY('#spendTotal'),
+        caption:centerY('.spend-description'),amount:view.querySelector('#spendTotal').textContent};
+    });
+    const singleDayPositions=await spendingLabelPositions();
+    const spendingGeometry=await page.locator('.spending-view').evaluate(view=>{
+      const bounds=selector=>view.querySelector(selector).getBoundingClientRect();
+      const rail=bounds('.spend-toolbar .day-selector'),all=bounds('.spend-toolbar [data-all-days]'),add=bounds('#addExpBtn'),pdf=bounds('#spendPDF');
+      const caption=bounds('.spend-trip-range'),ring=bounds('.spend-ring-frame'),total=bounds('#spendTotal');
+      const currency=bounds('#spendTotalCurrency [data-choice-value]'),description=bounds('.spend-description');
+      const mid=box=>box.top+box.height/2;
+      return {toolbar:all.right<=rail.left&&rail.right<=add.left&&add.right<=pdf.left&&Math.abs(mid(rail)-mid(add))<2&&Math.abs(mid(rail)-mid(all))<2,
+        below:caption.top>rail.bottom&&ring.top>caption.bottom,centered:Math.abs(mid(ring)-mid(total))<2,
+        largeRing:ring.width>240,balanced:Math.abs((total.top-currency.bottom)-(description.top-total.bottom))<1.2,
+        outlineFree:getComputedStyle(view.querySelector('#addExpBtn')).backgroundColor==='rgba(0, 0, 0, 0)'};
+    });
+    assert.deepEqual(spendingGeometry,{toolbar:true,below:true,centered:true,largeRing:true,balanced:true,outlineFree:true});
+    const fan=await spendDates.evaluate(rail=>{
+      const frame=rail.getBoundingClientRect(),tiles=[...rail.querySelectorAll('.day-choice')];
+      const full=tiles.filter(tile=>{const r=tile.getBoundingClientRect();return r.left>=frame.left-1&&r.right<=frame.right+1;});
+      const peek=tiles.filter(tile=>{const r=tile.getBoundingClientRect();return r.right>frame.left&&r.left<frame.right&&!full.includes(tile);});
+      return {full:full.length,peek:peek.length,tilts:full.map(tile=>getComputedStyle(tile.firstElementChild).rotate),
+        faded:rail.dataset.railLeft==='true'&&rail.dataset.railRight==='true'&&getComputedStyle(rail).maskImage.includes('linear-gradient')};
+    });
+    assert.deepEqual(fan,{full:3,peek:2,tilts:['-6deg','none','6deg'],faded:true});
     await page.emulateMedia({reducedMotion:'no-preference'});
     const spendDayMotion=await page.evaluate(()=>{
       const spending=document.querySelector('.spending-view'),old=spending.querySelector('.spend-day-content');
@@ -657,36 +689,38 @@ async function run(engine, base) {
         layer:!!document.querySelector('[data-day-wipe],.motion-snapshot'),tileScales:tileScales.length,
         scaleOnly:tileScales.every(frames=>frames.every(frame=>frame.transform&&!('opacity' in frame)))};
     });
-    assert.deepEqual(spendDayMotion,{oldRemoved:true,animations:0,layer:false,tileScales:2,scaleOnly:true});
+    assert.deepEqual(spendDayMotion,{oldRemoved:true,animations:0,layer:false,tileScales:3,scaleOnly:true});
     await page.waitForFunction(()=>[...document.querySelectorAll('.spending-view .spend-day-face')].every(node=>!node.getAnimations().length));
     assert.equal(await spendingTileSizes(),true);
     await page.emulateMedia({reducedMotion:'reduce'});
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
     assert.equal(await page.evaluate(()=>__app.lastDay('bellora')),0);
-    const allDays=spendDates.getByRole('button',{name:'All Days',exact:true});
+    const allDays=page.locator('.spend-toolbar [data-all-days]');
     const stepSpending=(dx,dy,selector='.spend-summary')=>swipeDay('#outlet .spending-view',dx,dy,selector);
-    assert.equal(await spendDates.locator('.day-choice').first().getAttribute('data-all-days'),'');
-    assert.equal(await page.getByRole('button',{name:'All Days',exact:true}).count(),1);
+    assert.equal(await spendDates.locator('[data-all-days]').count(),0);
+    assert.equal(await allDays.textContent(),'All Days');
     await stepSpending(117,0,'.day-selector');
     await stepSpending(12,112);
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
     assert.equal(await page.locator('.spending-view').evaluate(view=>getComputedStyle(view).touchAction),'pan-y pinch-zoom');
     await stepSpending(117,6);
-    await allDays.and(spendDates.locator('[aria-current="true"]')).waitFor();
+    await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
+    await allDays.tap();
+    await allDays.and(page.locator('[aria-pressed="true"]')).waitFor();
+    assert.equal(await page.locator('.spend-description').textContent(),'Total Spent');
+    assert.equal(await page.getByText('Original amounts',{exact:true}).count(),0);
+    const fullTripPositions=await spendingLabelPositions();
+    assert.notEqual(fullTripPositions.amount,singleDayPositions.amount,'compare differently sized totals');
+    for(const label of ['currency','total','caption'])assert.ok(Math.abs(fullTripPositions[label]-singleDayPositions[label])<1,
+      label+' must stay in place when switching between a day and All Days');
     await selectedDayIsCentered();
     assert.equal(await spendDates.locator('[aria-current="date"]').count(),0);
-    assert.equal(await spendingTileSizes(),true);
     assert.equal(await page.evaluate(()=>__app.lastDay('bellora')),0,'All Days does not change the remembered trip day');
-    await stepSpending(117,6);
-    await allDays.and(spendDates.locator('[aria-current="true"]')).waitFor();
     await stepSpending(-117,6);
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
     await stepSpending(-117,6,'.spend-overview-top');
     await spendDates.locator('[data-day="1"][aria-current="date"]').waitFor();
-    await selectedDayIsCentered();
-    await allDays.tap();
-    await allDays.and(spendDates.locator('[aria-current="true"]')).waitFor();
     await selectedDayIsCentered();
     await spendDates.locator('[data-day="2"]').tap();
     await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
@@ -696,7 +730,8 @@ async function run(engine, base) {
       await trigger.tap();
       await periodPicker.locator('.day-selector .day-choice').first().waitFor();
       assert.equal(await periodPicker.locator('select').count(),0);
-      assert.equal(await periodPicker.locator('.day-choice').first().getAttribute('data-all-days'),'');
+      assert.equal(await periodPicker.locator('.day-selector [data-all-days]').count(),0);
+      assert.equal(await periodPicker.locator('.spend-day-sheet > [data-all-days]').count(),1);
       await periodPicker.getByRole('button',{name:choice}).tap();
       await periodPicker.waitFor({state:'detached'});
     };

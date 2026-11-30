@@ -63,14 +63,14 @@ test('Explicit dates win and a missing date does not create an expense-derived i
   assert.deepEqual(Model.periods({},[expense('valid',1,'AED','food','2028-02-29')]).map(choice=>choice.value),['all']);
   assert.deepEqual(Model.periods({startDate:'2027-03-01',days:[]}).map(choice=>choice.value),['all']);
 });
-test('Swipes follow the date rail, starting with All Days and never wrapping', () => {
+test('Swipes follow the date rail without wrapping or entering All Days', () => {
   const trip={startDate:'2027-01-31',days:[{},{date:'2027-02-04'},{date:'2027-02-07'}]}, options=Model.periods(trip);
-  assert.equal(Model.adjacentPeriod(trip,options[0].value,-1),'all');
+  assert.equal(Model.adjacentPeriod(trip,options[0].value,-1),null);
   assert.equal(Model.adjacentPeriod(trip,options[0].value,1),options[1].value);
   assert.equal(Model.adjacentPeriod(trip,options[1].value,-1),options[0].value);
   assert.equal(Model.adjacentPeriod(trip,options[2].value,1),null);
   assert.equal(Model.adjacentPeriod(trip,'all',-1),null);
-  assert.equal(Model.adjacentPeriod(trip,'all',1),options[0].value);
+  assert.equal(Model.adjacentPeriod(trip,'all',1),null);
   assert.equal(Model.adjacentPeriod({days:[]},'all',1),null); assert.equal(Model.adjacentPeriod(trip,options[0].value,2),null);
 });
 test('Explicit shared day wins over today; otherwise local trip date then first day wins', () => {
