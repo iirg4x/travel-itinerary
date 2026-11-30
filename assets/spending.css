@@ -124,47 +124,4 @@ html[data-theme="dark"] .spending-view {
 .spend-all-days strong {font-size:.9375rem;}
 .spend-all-days[aria-pressed="true"] {background:var(--accent);color:var(--primary-ink);}
 .spending-view:has(.spend-overview-top) {touch-action:pan-y pinch-zoom;padding-inline:max(clamp(14px,5vw,22px),var(--app-safe-left)) max(clamp(14px,5vw,22px),var(--app-safe-right));}
-.spending-view .spend-toolbar .day-selector {
-  --trip-date-gap:4px;
-  /* Three full slots and 0.42 of the neighboring date on either side. */
-  --day-tile-width:calc((100% - 4 * var(--trip-date-gap)) / 3.84);
-  --day-peek:calc(var(--day-tile-width) * .42 + 2px);
-  --day-fade-left:0px;--day-fade-right:0px;
-  align-items:center;padding:4px 0;scrollbar-width:none;
-  mask-image:linear-gradient(to right,transparent,#000 var(--day-fade-left),#000 calc(100% - var(--day-fade-right)),transparent);
-}
-.spending-view .spend-toolbar .day-selector[data-rail-left="true"] {--day-fade-left:var(--day-peek);}
-.spending-view .spend-toolbar .day-selector[data-rail-right="true"] {--day-fade-right:var(--day-peek);}
-.spending-view .spend-toolbar .day-selector .day-choice {min-width:0;min-height:54px;border:0;}
-.spending-view .spend-toolbar .day-selector .day-choice>.spend-day-face {
-  flex:none;height:41px;margin-inline:2px;
-  transform:none;border-radius:9px;line-height:1.08;
-}
-.spending-view .spend-toolbar .day-selector .day-choice.selected>.spend-day-face {
-  transform:none;height:49px;margin-inline:0;z-index:1;
-}
-/* Only a selected date raises the arc. Preview tiles follow the same curve. */
-.spending-view .spend-toolbar [data-arc-offset]>.spend-day-face {
-  rotate:var(--arc-tilt,0deg);translate:0 var(--arc-drop,-3px);
-}
-.spending-view .spend-toolbar [data-arc-offset="-1"] {--arc-tilt:-4deg;--arc-drop:1px;}
-.spending-view .spend-toolbar [data-arc-offset="1"] {--arc-tilt:4deg;--arc-drop:1px;}
-.spending-view .spend-toolbar [data-arc-offset="-2"] {--arc-tilt:-8deg;--arc-drop:9px;}
-.spending-view .spend-toolbar [data-arc-offset="2"] {--arc-tilt:8deg;--arc-drop:9px;}
-.spending-view .spend-toolbar .spend-day-face>span {font-size:.6875rem;}
-.spending-view .spend-toolbar .spend-day-face>strong {font-size:1rem;}
 .spend-day-sheet {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;}
-
-/* The date filter drawer shares the emphasis but keeps its full-width rail. */
-:is(.spending-view,.spend-day-sheet) .day-selector .day-choice,
-:is(.spending-view,.spend-day-sheet) .day-selector .day-choice.selected {
-  min-height:54px;padding:0;background:transparent;text-align:center;
-}
-:is(.spending-view,.spend-day-sheet) .day-selector .day-choice>.spend-day-face {
-  display:flex;flex:1;align-self:stretch;flex-direction:column;align-items:center;justify-content:center;
-  gap:3px;min-width:0;padding:4px 1px;border-radius:9px;background:var(--card);
-  transform:scale(.8);line-height:1.2;
-}
-.spend-day-face>span {font-size:.6875rem;}
-.spend-day-face>strong {font-size:.9375rem;font-weight:675;}
-:is(.spending-view,.spend-day-sheet) .day-selector .day-choice.selected>.spend-day-face {background:var(--accent);transform:scale(1);}

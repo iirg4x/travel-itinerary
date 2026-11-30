@@ -26,8 +26,42 @@
 }
 :is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-choice {flex:0 0 var(--day-tile-width);min-height:50px;padding:6px 2px;gap:3px;border-radius:9px;background:var(--trip-tile,var(--card));}
 :is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-choice.selected {background:var(--accent);color:var(--primary-ink);}
-:is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-choice>span {font-size:.6875rem;line-height:1.2;}
+:is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-choice>span:not(.day-face) {font-size:.6875rem;line-height:1.2;}
 :is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-choice>strong {font-size:.9375rem;font-weight:675;line-height:1.2;}
+/* One date control for Trip, Map and Spending. The wider views keep the
+   carousel compact; Spending can yield width to its adjacent actions. */
+:is(.trip-view,.map-route,.spending-view) .day-selector.day-slider {
+ --trip-date-gap:4px;
+ --day-tile-width:calc((100% - 4 * var(--trip-date-gap)) / 3.84);
+ --day-peek:calc(var(--day-tile-width) * .42 + 2px);
+ --day-fade-left:0px;--day-fade-right:0px;
+ max-width:274px;margin-inline:auto;align-items:center;padding:4px 0;
+ mask-image:linear-gradient(to right,transparent,#000 var(--day-fade-left),#000 calc(100% - var(--day-fade-right)),transparent);
+}
+:is(.trip-view,.map-route,.spending-view) .day-slider[data-rail-left="true"] {--day-fade-left:var(--day-peek);}
+:is(.trip-view,.map-route,.spending-view) .day-slider[data-rail-right="true"] {--day-fade-right:var(--day-peek);}
+:is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-selector .day-choice {
+ min-width:0;min-height:54px;padding:0;border:0;background:transparent;text-align:center;
+}
+.day-choice>.day-face {
+ display:flex;align-self:stretch;flex-direction:column;justify-content:center;align-items:center;
+ gap:3px;padding:4px 1px;border-radius:9px;background:var(--card);
+ scale:.86;line-height:1.08;min-height:49px;
+}
+.day-face>span {font-size:.6875rem;}
+.day-face>strong {font-size:1rem;font-weight:675;}
+.day-choice.selected>.day-face {background:var(--accent);scale:1;}
+.day-slider .day-face {rotate:0deg;translate:0 0;}
+/* The selected face stays on the centerline. The same radius determines the
+   neighboring faces’ drop and tangent, including the edge previews. */
+.day-slider [data-arc-offset]>.day-face {
+ rotate:var(--arc-angle,0deg);
+ translate:0 calc(620px * (1 - cos(var(--arc-angle,0deg))));
+}
+.day-slider [data-arc-offset="-1"] {--arc-angle:-5deg;}
+.day-slider [data-arc-offset="1"] {--arc-angle:5deg;}
+.day-slider [data-arc-offset="-2"] {--arc-angle:-10deg;}
+.day-slider [data-arc-offset="2"] {--arc-angle:10deg;}
 :is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-caption {align-items:center;justify-content:space-between;gap:4px 8px;min-height:44px;margin:0 0 3px;}
 :is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-counter {min-height:44px;padding:0;color:var(--text-muted);font-size:.75rem;text-align:left;}
 .trip-view .day-view-controls {display:flex;align-items:center;gap:0;justify-content:flex-end;margin-inline-end:-5px;}

@@ -55,17 +55,17 @@ function companionDayIndex(app,t){
 function tripHeading(t){
  return '<header class="trip-header"><h1><button type="button" class="trip-switch" id="tripSwitch" aria-label="'+esc(t.name+', back to Your Trips')+'" data-library-return><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><strong>'+esc(t.name)+'</strong></button></h1><button type="button" class="trip-menu-trigger" id="tripMenuTrigger" aria-label="Trip &amp; data" aria-haspopup="dialog">'+cIcon('dots')+'</button><p class="trip-date-range">'+esc(companionRange(t,'month-first'))+'</p></header>';
 }
-function tripDaySelector(t,index,{spending=false,anchor,arc=false}={}){
+function tripDaySelector(t,index,{spending=false,anchor,compact=true}={}){
  const face=(top,bottom)=>{
   const label='<span>'+top+'</span> <strong>'+bottom+'</strong>';
-  return spending?'<span class="spend-day-face">'+label+'</span>':label;
+  return '<span class="day-face">'+label+'</span>';
  };
  const tiles=t.days.map((day,i)=>{
   const date=t.dayDate(i),selected=i===index;
-  const arcOffset=arc?' data-arc-offset="'+Math.max(-2,Math.min(2,i-index))+'"':'';
+  const arcOffset=compact&&Number.isInteger(index)?' data-arc-offset="'+Math.max(-2,Math.min(2,i-index))+'"':'';
   return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'"'+(i===anchor?' data-day-anchor':'')+arcOffset+' aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'">'+face(date.toLocaleDateString('en',{weekday:'short'}),date.getDate())+'</button>';
  }).join('');
- return '<div class="day-selector" aria-label="'+(spending?'Choose spending day':'Choose day')+'">'+tiles+'</div>';
+ return '<div class="day-selector'+(compact?' day-slider':'')+'" aria-label="'+(spending?'Choose spending day':'Choose day')+'">'+tiles+'</div>';
 }
 function centerTripDay(root,{from,smooth=false}={}){
  const strip=root.querySelector('.day-selector'),selected=strip?.querySelector('.day-choice.selected, [data-day-anchor]');
@@ -76,37 +76,49 @@ function centerTripDay(root,{from,smooth=false}={}){
  strip.scrollTo({left:center,behavior:smooth?'smooth':'instant'});
 }
 function mountTripDayAnchor(root,options){
- centerTripDay(root,options);
- options?.onLayout?.();
  const strip=root.querySelector('.day-selector');
- if(!strip||typeof ResizeObserver!=='function')return;
+ if(!strip)return;
+ const first=strip.querySelector('.day-choice'),last=strip.querySelector('.day-choice:last-child');
+ const updateEdges=()=>{
+  if(!first||!last)return;
+  const frame=strip.getBoundingClientRect();
+  const left=String(first.getBoundingClientRect().left<frame.left-1);
+  const right=String(last.getBoundingClientRect().right>frame.right+1);
+  if(strip.dataset.railLeft!==left)strip.dataset.railLeft=left;
+  if(strip.dataset.railRight!==right)strip.dataset.railRight=right;
+ };
+ strip.addEventListener('scroll',updateEdges,{passive:true});
+ centerTripDay(root,options);
+ updateEdges();
  let width=strip.clientWidth;
- const observer=new ResizeObserver(()=>{
+ const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
   const next=strip.clientWidth;
-  if(next&&next!==width){width=next;centerTripDay(root);options?.onLayout?.();}
- });
- observer.observe(strip);
- return ()=>observer.disconnect();
+  if(next&&next!==width){width=next;centerTripDay(root);updateEdges();}
+ }):null;
+ observer?.observe(strip);
+ return ()=>{strip.removeEventListener('scroll',updateEdges);observer?.disconnect();};
 }
 
-function captureTripDayPaint(root,nextIndex){
- const paint=new Map();
- if(!root||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return paint;
- root.querySelector('.day-selector')?.querySelectorAll('.selected,[data-day-painting],[data-day="'+nextIndex+'"]').forEach(tile=>{
-  const {backgroundColor,color}=getComputedStyle(tile);
-  paint.set(tile.dataset.day,{backgroundColor,color});
- });
- return paint;
+// Sample the current visual pose rather than the layout dimensions. A second
+// selection can continue from an in-flight scale, tilt or color without a jump.
+function dayFacePose(face){
+ const {scale,rotate,translate,backgroundColor,color}=getComputedStyle(face);
+ return {scale,rotate,translate,backgroundColor,color};
 }
-function animateTripDayPaint(root,paint,easing){
- for(const [index,from] of paint){
-  const tile=root.querySelector('[data-day="'+index+'"]');
-  if(!tile?.animate)continue;
-  const {backgroundColor,color}=getComputedStyle(tile);
-  if(backgroundColor===from.backgroundColor&&color===from.color)continue;
-  tile.dataset.dayPainting='true';
-  tile.animate([from,{backgroundColor,color}],{duration:300,easing}).finished.catch(()=>{}).then(()=>delete tile.dataset.dayPainting);
+function captureTripDayFaces(root){
+ if(!root||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
+ return new Map([...root.querySelectorAll('.day-slider .day-face')].map(face=>[
+  face.parentElement.dataset.day,dayFacePose(face)
+ ]));
+}
+function animateTripDayFaces(root,before,easing){
+ if(!before?.size)return;
+ for(const face of root.querySelectorAll('.day-slider .day-face')){
+  const from=before.get(face.parentElement.dataset.day);
+  if(!from||!face.animate)continue;
+  const to=dayFacePose(face);
+  if(Object.keys(to).some(key=>from[key]!==to[key]))face.animate([from,to],{duration:260,easing});
  }
 }
 
-export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripHeading, tripDaySelector, centerTripDay, mountTripDayAnchor, captureTripDayPaint, animateTripDayPaint };
+export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripHeading, tripDaySelector, centerTripDay, mountTripDayAnchor, captureTripDayFaces, animateTripDayFaces };
