@@ -55,21 +55,19 @@ function companionDayIndex(app,t){
 function tripHeading(t){
  return '<header class="trip-header"><h1><button type="button" class="trip-switch" id="tripSwitch" aria-label="'+esc(t.name+', back to Your Trips')+'" data-library-return><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><strong>'+esc(t.name)+'</strong></button></h1><button type="button" class="trip-menu-trigger" id="tripMenuTrigger" aria-label="Trip &amp; data" aria-haspopup="dialog">'+cIcon('dots')+'</button><p class="trip-date-range">'+esc(companionRange(t,'month-first'))+'</p></header>';
 }
-function tripDaySelector(t,index,{includeAllDays=false}={}){
+function tripDaySelector(t,index,{spending=false,anchor}={}){
  const face=(top,bottom)=>{
   const label='<span>'+top+'</span> <strong>'+bottom+'</strong>';
-  return includeAllDays?'<span class="spend-day-face">'+label+'</span>':label;
+  return spending?'<span class="spend-day-face">'+label+'</span>':label;
  };
  const tiles=t.days.map((day,i)=>{
   const date=t.dayDate(i),selected=i===index;
-  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'" aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'">'+face(date.toLocaleDateString('en',{weekday:'short'}),date.getDate())+'</button>';
+  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'"'+(i===anchor?' data-day-anchor':'')+' aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'">'+face(date.toLocaleDateString('en',{weekday:'short'}),date.getDate())+'</button>';
  }).join('');
- const allSelected=index==null;
- const allTile=includeAllDays?'<button type="button" class="day-choice'+(allSelected?' selected':'')+'" data-all-days aria-current="'+(allSelected?'true':'false')+'">'+face('All','Days')+'</button>':'';
- return '<div class="day-selector" aria-label="'+(includeAllDays?'Choose spending period':'Choose day')+'">'+allTile+tiles+'</div>';
+ return '<div class="day-selector" aria-label="'+(spending?'Choose spending day':'Choose day')+'">'+tiles+'</div>';
 }
 function centerTripDay(root,{from,smooth=false}={}){
- const strip=root.querySelector('.day-selector'),selected=strip?.querySelector('.day-choice.selected');
+ const strip=root.querySelector('.day-selector'),selected=strip?.querySelector('.day-choice.selected, [data-day-anchor]');
  if(!selected)return;
  if(Number.isFinite(from))strip.scrollLeft=from;
  const frame=strip.getBoundingClientRect(),tile=selected.getBoundingClientRect();
@@ -78,12 +76,13 @@ function centerTripDay(root,{from,smooth=false}={}){
 }
 function mountTripDayAnchor(root,options){
  centerTripDay(root,options);
+ options?.onLayout?.();
  const strip=root.querySelector('.day-selector');
  if(!strip||typeof ResizeObserver!=='function')return;
  let width=strip.clientWidth;
  const observer=new ResizeObserver(()=>{
   const next=strip.clientWidth;
-  if(next&&next!==width){width=next;centerTripDay(root);}
+  if(next&&next!==width){width=next;centerTripDay(root);options?.onLayout?.();}
  });
  observer.observe(strip);
  return ()=>observer.disconnect();
