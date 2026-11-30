@@ -3,7 +3,7 @@ import { TabMotion } from './navigation-motion.js';
 import { View } from './router.js';
 import { attachDaySwipe } from './trip-day-swipe.js';
 import { SpendingModel } from './spending-model.js';
-import { cIcon, tripDaySelector, mountTripDayAnchor, centerTripDay } from './trip-presenters.js';
+import { cIcon, tripDaySelector, mountTripDayAnchor, centerTripDay, captureTripDayFaces, animateTripDayFaces } from './trip-presenters.js';
 import { CATS, CURRENCIES, CURRENCY_GROUPS, MO, esc, svg } from './ui-primitives.js';
 
 'use strict';
@@ -141,23 +141,10 @@ class CompanionSpendingView extends View {
     const all=period.value==='all';
     const anchor=all?Math.max(0,Math.min(this.trip.days.length-1,this.state.sharedDay??0)):undefined;
     return `<button type="button" class="spend-all-days" data-all-days aria-pressed="${all}"><span>All</span> <strong>Days</strong></button>`+
-      tripDaySelector(this.trip,period.dayIndex,{spending:true,anchor,arc:overview&&!all});
+      tripDaySelector(this.trip,period.dayIndex,{spending:true,anchor,compact:overview});
   }
   mountDayRail(from) {
-    const rail=this.el.querySelector('.spend-toolbar .day-selector');
-    const first=rail?.querySelector('.day-choice');
-    const last=rail?.querySelector('.day-choice:last-child');
-    if(!first||!last)return;
-    const updateEdges=()=>{
-      const frame=rail.getBoundingClientRect();
-      const left=String(first.getBoundingClientRect().left<frame.left-1);
-      const right=String(last.getBoundingClientRect().right>frame.right+1);
-      if(rail.dataset.railLeft!==left)rail.dataset.railLeft=left;
-      if(rail.dataset.railRight!==right)rail.dataset.railRight=right;
-    };
-    rail.addEventListener('scroll',updateEdges,{passive:true});
-    const stop=mountTripDayAnchor(this.el,{from,smooth:Number.isFinite(from)&&!AppMotion.reduced(),onLayout:updateEdges});
-    return ()=>{rail.removeEventListener('scroll',updateEdges);stop?.();};
+    return mountTripDayAnchor(this.el,{from,smooth:Number.isFinite(from)&&!AppMotion.reduced()});
   }
   row(expense, recent = false) {
     const ledger=this.state.panel==='activity',currency=ledger?(this.state.activityCurrency||this.trip.homeCurrency):this.overviewCurrency();
@@ -279,36 +266,15 @@ class CompanionSpendingView extends View {
       this.rerender(false,{afterCommit:restore});
     });
   }
-  dayFaces() {
-    return [...this.el.querySelectorAll('.day-selector .spend-day-face')];
-  }
-  resizeDayFaces(before) {
-    for (const face of this.dayFaces()) {
-      const from=before.get(face.parentElement.dataset.day);
-      const {offsetWidth:width,offsetHeight:height}=face;
-      if(!from||!width||!height)continue;
-      const x=from.width/width,y=from.height/height;
-      const {rotate,translate}=getComputedStyle(face);
-      if(Math.abs(x-1)>.01||Math.abs(y-1)>.01||from.rotate!==rotate||from.translate!==translate){
-        face.animate?.([
-          {transform:`scale(${x},${y})`,rotate:from.rotate,translate:from.translate},
-          {transform:'scale(1)',rotate,translate}
-        ],{duration:220,easing:AppMotion.easing});
-      }
-    }
-  }
   selectOverviewPeriod(value){
     const s=this.state,selected=SpendingModel.periods(this.trip).find(item=>item.value===value);
     if(!selected)return;
     if(s.period===value){centerTripDay(this.el,{smooth:!AppMotion.reduced()});return;}
     const dayFrom=this.el.querySelector('.day-selector')?.scrollLeft;
-    const sizes=AppMotion.reduced()?null:new Map(this.dayFaces().map(face=>[
-      face.parentElement.dataset.day,{width:face.offsetWidth,height:face.offsetHeight,
-        rotate:getComputedStyle(face).rotate,translate:getComputedStyle(face).translate}
-    ]));
+    const faces=captureTripDayFaces(this.el);
     s.period=s.activityPeriod=value;
     if(Number.isInteger(selected.dayIndex)){s.sharedDay=selected.dayIndex;this.app.setLastDay(this.trip.id,selected.dayIndex);}
-    return this.rerender(false,{dayFrom,afterCommit:sizes?()=>this.resizeDayFaces(sizes):undefined});
+    return this.rerender(false,{dayFrom,afterCommit:()=>animateTripDayFaces(this.el,faces,AppMotion.easing)});
   }
   openPeriodPicker(trigger) {
     trigger.focus({preventScroll:true});

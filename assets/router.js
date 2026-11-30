@@ -3,7 +3,7 @@ import { TabMotion } from './navigation-motion.js';
 import { direction, windowDirection } from './navigation-policy.js';
 import { OverlayScroll } from './overlay-scroll.js';
 import { Storage } from './storage.js';
-import { captureTripDayPaint, animateTripDayPaint } from './trip-presenters.js';
+import { captureTripDayFaces, animateTripDayFaces } from './trip-presenters.js';
 import { h } from './ui-primitives.js';
 
 class View {
@@ -120,7 +120,7 @@ class Router {
     const revision=this._navigationRevision=(this._navigationRevision||0)+1;
     const mapDay=!opts?.instant&&this.current?.tab==='map'&&view.tab==='map'&&this.current.trip?.id===view.trip?.id&&this.current.focus!==view.focus;
     const oldView=this.current?.el;
-    const dayPaint=tripDay?captureTripDayPaint(oldView,view.idx):null;
+    const dayFaces=tripDay||mapDay?captureTripDayFaces(oldView):null;
     if(tripDay||mapDay)view.dayStripStart=oldView?.querySelector('.day-selector')?.scrollLeft;
     if(tripDay||mapDay)this.current.dayTarget=mapDay?view.focus:view.idx;
     else AppMotion.cancelDayTransition?.(outlet);
@@ -132,7 +132,7 @@ class Router {
       this.current=view;this._scrollKey=key;this._renderPath=path;
       this.app.applyChrome(view);
       try{view.mount();}catch(e){console.error(e);}
-      if(dayPaint)animateTripDayPaint(node,dayPaint,AppMotion.easing);
+      if(dayFaces)animateTripDayFaces(node,dayFaces,AppMotion.easing);
       if(focusDay!==undefined&&focusDay!==false)node.querySelector('[data-day="'+focusDay+'"]')?.focus({preventScroll:true});
       window.scrollTo({top:target,left:0,behavior:'instant'});
     };

@@ -188,17 +188,19 @@ async function run(engine, base) {
           covers:document.querySelectorAll('[data-day-wipe]').length,softEdge:getComputedStyle(cover).backgroundImage};
         animations.forEach(animation=>{animation.currentTime=0;animation.play();});
       }
-      const date=outlet.querySelector('.day-choice.selected').getAnimations()[0];
-      let colorFades=false;
+      const date=outlet.querySelector('.day-choice.selected .day-face').getAnimations()[0];
+      let colorFades=false,scaleGrows=false;
       if(date){
         const colors=date.effect.getKeyframes();
         date.pause();date.currentTime=date.effect.getTiming().duration/2;
         const mid=getComputedStyle(date.effect.target).backgroundColor;
         colorFades=mid!==colors[0].backgroundColor&&mid!==colors[1].backgroundColor;
+        const scale=Number(getComputedStyle(date.effect.target).scale);
+        scaleGrows=Number(colors[0].scale)<scale&&scale<Number(colors[1].scale);
         date.play();
       }
       const after=outlet.querySelector('.trip-header').getBoundingClientRect();
-      return {wipe,colorFades,headerMoved:before.x!==after.x||before.y!==after.y,
+      return {wipe,colorFades,scaleGrows,headerMoved:before.x!==after.x||before.y!==after.y,
         slides:outlet.getAnimations().length+document.querySelectorAll('.tab-motion-stage').length,
         focused:document.activeElement?.dataset.day===String(day)};
     },day);
@@ -214,6 +216,7 @@ async function run(engine, base) {
     assert.equal(wipe.start.anchor,wipe.end.anchor,'the stops themselves stay in place');
     assert.match(wipe.softEdge,/linear-gradient/);
     assert.equal(curtains.colorFades,true);
+    assert.equal(curtains.scaleGrows,true,'Trip scales and blends color through a real intermediate frame');
     assert.equal(curtains.headerMoved,false);
     assert.equal(curtains.slides,0);
     assert.equal(curtains.focused,true);
@@ -258,6 +261,7 @@ async function run(engine, base) {
     await page.waitForURL('**/#/trip/bellora/day/3');
     assert.equal(reducedDay.wipe,null);
     assert.equal(reducedDay.colorFades,false);
+    assert.equal(reducedDay.scaleGrows,false);
 
     await selectedDayIsCentered();
     const savedViewport=page.viewportSize();
@@ -274,6 +278,15 @@ async function run(engine, base) {
     await page.locator('#outlet [data-day="2"]').tap();
     await page.waitForURL('**/#/trip/bellora/day/3');
     await selectedDayIsCentered();
+    const sliderPose=()=>page.locator('#outlet .day-slider').evaluate(rail=>{
+      const {width,height}=rail.getBoundingClientRect();
+      const faces=[...rail.querySelectorAll('.day-face')].map(face=>{
+        const {scale,rotate,translate}=getComputedStyle(face);
+        return [scale,rotate,translate];
+      });
+      return {width,height,faces};
+    });
+    const tripSliderPose=await sliderPose();
     const swipeDay=async(viewSelector,dx,dy,selector)=>page.evaluate(({viewSelector,dx,dy,selector})=>{
       const view=document.querySelector(viewSelector),target=selector===':scope'?view:view.querySelector(selector),rect=target.getBoundingClientRect();
       const x=rect.left+rect.width/2,y=rect.top+Math.min(24,rect.height/2);
@@ -625,15 +638,20 @@ async function run(engine, base) {
       const old=document.querySelector('#outlet .map-stage');
       document.querySelector('#outlet [data-day="1"]').click();
       const next=document.querySelector('#outlet .map-stage');
-      return {oldRemoved:!old.isConnected,animations:next.getAnimations().length,
+      const face=document.querySelector('#outlet .day-slider .selected .day-face');
+      const scale=face.getAnimations()[0]?.effect.getKeyframes().map(frame=>Number(frame.scale));
+      return {oldRemoved:!old.isConnected,animations:next.getAnimations().length,scale,
         layer:!!document.querySelector('[data-day-wipe],.motion-snapshot,.tab-motion-stage')};
     });
-    assert.deepEqual(mapMotion,{oldRemoved:true,animations:0,layer:false});
+    assert.deepEqual(mapMotion,{oldRemoved:true,animations:0,scale:[.86,1],layer:false});
     await page.waitForURL('**/#/trip/bellora/map/2');
     await selectedDayIsCentered();
     await page.getByText('Day 2 of 7',{exact:true}).waitFor();
     await page.locator('[data-day="2"]').tap();
     await page.waitForURL('**/#/trip/bellora/map/3');
+    await selectedDayIsCentered();
+    await page.waitForFunction(()=>[...document.querySelectorAll('#outlet .day-face')].every(face=>!face.getAnimations().length));
+    assert.deepEqual(await sliderPose(),tripSliderPose,'Map and Trip use identical date slider dimensions and poses');
 
     await page.locator('#tabbar [data-tab="spend"]').tap();
     await page.waitForFunction(()=>!document.querySelector('.tab-motion-stage'));
@@ -642,9 +660,9 @@ async function run(engine, base) {
     await selectedDayIsCentered();
     assert.equal(await page.locator('.spend-description').textContent(),'Total Spent');
     const spendingTileSizes=()=>spendDates.evaluate(rail=>{
-      const selected=rail.querySelector('.day-choice.selected .spend-day-face');
-      const rest=[...rail.querySelectorAll('.day-choice:not(.selected) .spend-day-face')];
-      return rest.every(face=>selected.offsetWidth>face.offsetWidth&&selected.offsetHeight>face.offsetHeight&&face.parentElement.offsetHeight>=44);
+      const selected=rail.querySelector('.day-choice.selected .day-face');
+      const rest=[...rail.querySelectorAll('.day-choice:not(.selected) .day-face')];
+      return rest.every(face=>Number(getComputedStyle(selected).scale)>Number(getComputedStyle(face).scale)&&face.parentElement.offsetHeight>=44);
     });
     assert.equal(await spendingTileSizes(),true);
     const spendingLabelPositions=()=>page.locator('.spending-view').evaluate(view=>{
@@ -674,24 +692,24 @@ async function run(engine, base) {
       const peek=tiles.filter(tile=>{const r=tile.getBoundingClientRect();return r.right>frame.left&&r.left<frame.right&&!full.includes(tile);});
       const poses=items=>items.map(tile=>{
         const {rotate,translate}=getComputedStyle(tile.firstElementChild);
-        return [rotate,parseFloat(translate.split(' ')[1])||0];
+        return [rotate,Math.round(parseFloat(translate.split(' ')[1]))||0];
       });
       return {full:poses(full),peek:poses(peek),
         faded:rail.dataset.railLeft==='true'&&rail.dataset.railRight==='true'&&getComputedStyle(rail).maskImage.includes('linear-gradient')};
     });
-    assert.deepEqual(fan,{full:[['-4deg',1],['0deg',-3],['4deg',1]],peek:[['-8deg',9],['8deg',9]],faded:true});
+    assert.deepEqual(fan,{full:[['-5deg',2],['0deg',0],['5deg',2]],peek:[['-10deg',9],['10deg',9]],faded:true});
     await page.emulateMedia({reducedMotion:'no-preference'});
     const spendDayMotion=await page.evaluate(()=>{
       const spending=document.querySelector('.spending-view'),old=spending.querySelector('.spend-day-content');
       spending.querySelector('[data-day="0"]').click();
-      const tileScales=[...spending.querySelectorAll('.spend-day-face')].flatMap(face=>face.getAnimations()).map(animation=>animation.effect.getKeyframes());
+      const tileScales=[...spending.querySelectorAll('.day-face')].flatMap(face=>face.getAnimations()).map(animation=>animation.effect.getKeyframes());
       return {oldRemoved:!old.isConnected,animations:spending.querySelector('.spend-day-content').getAnimations().length,
         layer:!!document.querySelector('[data-day-wipe],.motion-snapshot'),tileScales:tileScales.length>0,
         arcMotion:tileScales.some(frames=>frames[0].translate!==frames[1].translate),
-        noFade:tileScales.every(frames=>frames.every(frame=>frame.transform&&!('opacity' in frame)))};
+        noFade:tileScales.every(frames=>frames.every(frame=>frame.scale&&!('opacity' in frame)))};
     });
     assert.deepEqual(spendDayMotion,{oldRemoved:true,animations:0,layer:false,tileScales:true,arcMotion:true,noFade:true});
-    await page.waitForFunction(()=>[...document.querySelectorAll('.spending-view .spend-day-face')].every(node=>!node.getAnimations().length));
+    await page.waitForFunction(()=>[...document.querySelectorAll('.spending-view .day-face')].every(node=>!node.getAnimations().length));
     assert.equal(await spendingTileSizes(),true);
     await page.emulateMedia({reducedMotion:'reduce'});
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
@@ -709,9 +727,9 @@ async function run(engine, base) {
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
     await allDays.tap();
     await allDays.and(page.locator('[aria-pressed="true"]')).waitFor();
-    const flat=await spendDates.locator('.spend-day-face').evaluateAll(faces=>{
+    const flat=await spendDates.locator('.day-face').evaluateAll(faces=>{
       const center=face=>{const box=face.getBoundingClientRect();return box.top+box.height/2;};
-      return faces.every(face=>getComputedStyle(face).rotate==='none'&&Math.abs(center(face)-center(faces[0]))<1);
+      return faces.every(face=>getComputedStyle(face).rotate==='0deg'&&Math.abs(center(face)-center(faces[0]))<1);
     });
     assert.equal(flat,true,'All Days flattens both full dates and edge previews');
     assert.equal(await page.locator('.spend-description').textContent(),'Total Spent');
