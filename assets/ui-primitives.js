@@ -7,7 +7,7 @@ const CATS = {
 };
 /* Stable per-category colour for the spend donut slices (distinct, theme-friendly). */
 const CAT_COLORS = {
-  tickets:'#9a6cb0', food:'#e0723c', groceries:'#5a9e8f', fuel:'#c2503a', parking:'#6b8fd4',
+  tickets:'#9a6cb0', food:'#e0723c', groceries:'#3b83b6', fuel:'#c2503a', parking:'#6b8fd4',
   hotel:'#3b6ea5', flight:'#c8466b', transport:'#1f2d52', shopping:'#d4a64a', other:'#8a93a8'
 };
 /* Compact money for donut badges: 4320 -> "4.32K", 1700 -> "1.7K", 8200 -> "8.2K". */

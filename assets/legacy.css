@@ -8,7 +8,6 @@
     --red: #C8102E;
     --gold: #A0792A;
     --gold-light: #D4A84B;
-    --green: #2C5244;
     --border: #DDD8CC;
     --card: #FFFFFF;
     --card-soft: #FAFAF7;
@@ -35,7 +34,6 @@
     --red: #E84355;
     --gold: #D4A84B;
     --gold-light: #E8C770;
-    --green: #5FA088;
     --border: #2B3445;
     --card: #1A2230;
     --card-soft: #161D2A;
@@ -330,7 +328,7 @@
   }
   .info-line .ico { flex: 0 0 auto; width: auto; text-align: center; }
   .info-line.fee { color: var(--navy-text); }
-  .info-line.fee.free { color: var(--green); border-color: color-mix(in srgb, var(--green) 35%, transparent); }
+  .info-line.fee.free { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
   .info-line.parking { color: var(--text); }
   .info-line.tip {
     flex-basis: 100%; align-items: flex-start; border-radius: 11px; padding: 9px 12px; line-height: 1.45;
