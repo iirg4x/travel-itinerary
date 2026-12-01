@@ -101,11 +101,10 @@ async function run(engine, base) {
           .reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);
       };
       const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
-      const accent=read('--accent'),ink=read('--primary-ink'),green=read('--green');
-      return {theme,accent,green,contrast:Math.min(contrast(accent,ink),contrast(accent,read('--bg')),contrast(accent,read('--card')))};
-    }).then(({theme,accent,green,contrast})=>{
+      const accent=read('--accent'),ink=read('--primary-ink');
+      return {theme,accent,contrast:Math.min(contrast(accent,ink),contrast(accent,read('--bg')),contrast(accent,read('--card')))};
+    }).then(({theme,accent,contrast})=>{
       assert.equal(accent,theme==='dark'?'#7dd3fc':'#006a9e');
-      assert.equal(green,theme==='dark'?'#86d995':'#267343','completed stops keep their green status color');
       assert.ok(contrast>=4.5,'brand text and selected-tile labels are readable');
     });
     await assertSkyBlue();
@@ -209,7 +208,9 @@ async function run(engine, base) {
     const progress=async()=>page.evaluate(()=>{
       const area=document.querySelector('.itinerary-area');
       const rows=[...area.querySelectorAll('.companion-stop')];
-      return {rail:getComputedStyle(area,'::after').backgroundImage,dots:rows.map(row=>getComputedStyle(row.querySelector('.rail-dot .place-glyph')).color)};
+      const reference=document.createElement('span');reference.style.color='var(--accent)';area.append(reference);
+      const sky=getComputedStyle(reference).color;reference.remove();
+      return {sky,rail:getComputedStyle(area,'::after').backgroundImage,dots:rows.map(row=>getComputedStyle(row.querySelector('.rail-dot .place-glyph')).color),check:getComputedStyle(rows[0].querySelector('.visit-circle')).backgroundColor};
     });
     const neutral=await progress();
     assert.equal(neutral.rail,'none');
@@ -226,6 +227,8 @@ async function run(engine, base) {
     await page.waitForFunction(()=>!document.querySelector('.visited .rail-dot').getAnimations({subtree:true}).length);
     const completed=await progress();
     assert.notEqual(completed.dots[0],neutral.dots[0]);
+    assert.equal(completed.dots[0],completed.sky,'the completed icon uses the sky accent');
+    assert.equal(completed.check,completed.sky,'the completed check uses the sky accent');
     assert.deepEqual(completed.dots.slice(1),neutral.dots.slice(1));
     assert.match(completed.rail,/linear-gradient/);
     assert.equal((completed.rail.match(/linear-gradient/g)||[]).length,1,'accent fades only toward the next stop');

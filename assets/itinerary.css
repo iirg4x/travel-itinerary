@@ -1,4 +1,4 @@
-/* Trip reading layout: one quiet rail per area, with green reserved for completed stops. */
+/* Trip reading layout: one quiet rail per area, with the accent reserved for completed stops. */
 :is(.trip-view,.map-route) {
  --trip-date-gap:7px;
  --trip-rail-inset:23px;
@@ -87,7 +87,7 @@
 .trip-view .day-map-link,.trip-view .trip-edit-toggle {display:inline-flex;justify-content:center;align-items:center;min-width:44px;min-height:44px;padding:6px;color:var(--accent);border-radius:8px;}
 .trip-view .day-map-link .ic,.trip-view .trip-edit-toggle .ic {width:20px;height:20px;}
 .companion-timeline.itinerary-groups {padding:0;}
-.trip-view .itinerary-area {position:relative;min-width:0;margin-top:14px;--rail-start:0px;--rail-length:0px;--rail-visible:0;--rail-accent:color-mix(in srgb,var(--green) 78%,transparent);--rail-color:color-mix(in srgb,var(--trip-dot) 55%,transparent);}
+.trip-view .itinerary-area {position:relative;min-width:0;margin-top:14px;--rail-start:0px;--rail-length:0px;--rail-visible:0;--rail-accent:color-mix(in srgb,var(--accent) 78%,transparent);--rail-color:color-mix(in srgb,var(--trip-dot) 55%,transparent);}
 .trip-view .itinerary-area:first-child {margin-top:0;}
 .trip-view .itinerary-area::after {
  content:"";position:absolute;left:7px;top:0;bottom:-23px;width:1px;pointer-events:none;
@@ -124,7 +124,7 @@
  transition:color .24s var(--ease),transform .24s var(--ease);color:var(--trip-dot);
 }
 .itinerary-groups .next-stop .rail-dot .place-glyph {transform:scale(1);}
-.itinerary-groups .visited .rail-dot .place-glyph {color:var(--green);transform:scale(1.08);}
+.itinerary-groups .visited .rail-dot .place-glyph {color:var(--accent);transform:scale(1.08);}
 .itinerary-groups .stop-main {display:block;grid-area:main;min-width:0;padding-block:5px;}
 .itinerary-groups .stop-title {display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;width:100%;min-height:44px;padding:0;margin:0;font-size:.9375rem;font-weight:650;line-height:1.24;letter-spacing:0;text-align:left;}
 .itinerary-groups .stop-name {max-width:100%;overflow-wrap:anywhere;min-width:0;}

@@ -1,10 +1,10 @@
 /* Published Dirham breakdown hierarchy and category palette, adapted to a compact trip companion. */
 .spending-view {
- --spend-category-shopping:#37956e;--spend-category-dining:#397f7f;--spend-category-groceries:#416daa;--spend-category-transport:#7150b4;--spend-category-entertainment:#a17f45;--spend-category-bills:#ab4981;--spend-category-health:#a75444;--spend-category-fines:#9f6e3c;--spend-category-cash:#6e8141;--spend-category-other:#656e81;
+ --spend-category-shopping:#006a9e;--spend-category-dining:#47729b;--spend-category-groceries:#416daa;--spend-category-transport:#7150b4;--spend-category-entertainment:#a17f45;--spend-category-bills:#ab4981;--spend-category-health:#a75444;--spend-category-fines:#9f6e3c;--spend-category-cash:#6e8141;--spend-category-other:#656e81;
  color:var(--text);max-width:620px;
 }
 html[data-theme="dark"] .spending-view {
- --spend-category-shopping:#79cdaa;--spend-category-dining:#64b9b9;--spend-category-groceries:#81a2cf;--spend-category-transport:#a894d1;--spend-category-entertainment:#ceb68d;--spend-category-bills:#ce8db2;--spend-category-health:#cb8d80;--spend-category-fines:#cba176;--spend-category-cash:#9bb266;--spend-category-other:#8d95a5;
+ --spend-category-shopping:#7dd3fc;--spend-category-dining:#74a0b9;--spend-category-groceries:#81a2cf;--spend-category-transport:#a894d1;--spend-category-entertainment:#ceb68d;--spend-category-bills:#ce8db2;--spend-category-health:#cb8d80;--spend-category-fines:#cba176;--spend-category-cash:#9bb266;--spend-category-other:#8d95a5;
 }
 .spending-view .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 .spend-header{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:44px;margin-bottom:4px;}
