@@ -3,20 +3,20 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v135-7251b0cf45d31df901c75956';
+const SHELL_CACHE = 'swiss-shell-v136-661e73f21c2bb6e24e0f6161';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "3df5e6aad495af2930a7302c1787604278a647d4eb451076b875909513c200ee",
   "./index.html": "3df5e6aad495af2930a7302c1787604278a647d4eb451076b875909513c200ee",
   "./manifest.json": "0df549072ebc145942564d8156d6ddf641f5abb934a9567becc0a04eb8f59c8e",
   "./AI_JSON_GUIDE.md": "e19f9fb4ce45294b9e37e5f79678634ac17597bc1653e5d60996d970d2d657c0",
   "./assets/legacy.css": "7d82264d694ab10013c1a74076879713e66f8449c5f476e162e62b4c65754201",
-  "./assets/companion.css": "315bf04da1720f5b7d25497578663ec23d9eced4e3039cc559c0eb88b359c000",
+  "./assets/companion.css": "380d46d42ca857f7abd84c8dc753f13e469fde204b1d0517c8b830958c237fa0",
   "./assets/spending.css": "71805fa5501e4e170b4d522cd45ae7e13aac487f31ffabf373a0d1acadfd5ffa",
   "./assets/expense-editor.css": "4b9c3d0e8b7b6f04c737897610774f54020b845f32b8f25006ee456f21c60ead",
   "./assets/currency-converter.css": "4646be205f02f4d4ed49324ffc89fa65719113c5823d5401a3b03cf884f6748e",
   "./assets/app-scale.css": "b9889265bca51fe2b49f085618cd7784d2b34c6aad570cef65bee143494474e2",
-  "./assets/itinerary.css": "791f636909e8b9b2b1ebbb6116b6de63e4121384e56cf7629c6981e89ae08b69",
-  "./assets/map.css": "1ae9837d4e233b49d31f1321511c0c906bf68200aa089f3b56a78d3314d7a9d1",
+  "./assets/itinerary.css": "72a532c6ec17bd544e0866e1bcfb9b2afe891d405b2f560c11afc723bc58fcd9",
+  "./assets/map.css": "a5e35dc185a078ef07669f32e672640ec1ec34211487e16db21929de4f41a4d9",
   "./assets/trip-editor.css": "909ce200a878140651c25c96189ba9d0258a5c1db62a52b379d1930b9e315e35",
   "./assets/tab-navigation.css": "3107f765b01ceb65e557a66afc7c4754d80380425844cd5a958a24e92cbf172d",
   "./assets/trip-utilities.css": "44360c3cc1856f4663697b57a9be3f6894d696966fe5deb0ea509a408ea93cd9",

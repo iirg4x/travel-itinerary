@@ -1,8 +1,8 @@
 /* Keep the status-bar inset, but without the extra Trip header breathing room. */
 body:has(#outlet > .map-route) {--screen-top:calc(var(--app-safe-top) + 16px);}
 /* Map chrome reuses the Trip date strip and leaves the existing tab bar alone. */
-.map-route {--map-gutter-start:max(20px,var(--app-safe-left));--map-gutter-end:max(20px,var(--app-safe-right));--map-base:#dee7e4;--map-clearance:calc(var(--tabbar-footprint,var(--tabbar-h)) + var(--tabbar-bottom) + 10px);padding-bottom:var(--map-clearance);max-width:900px;}
-html[data-theme="dark"] .map-route {--map-base:#142322;}
+.map-route {--map-gutter-start:max(20px,var(--app-safe-left));--map-gutter-end:max(20px,var(--app-safe-right));--map-base:#e0e9ef;--map-clearance:calc(var(--tabbar-footprint,var(--tabbar-h)) + var(--tabbar-bottom) + 10px);padding-bottom:var(--map-clearance);max-width:900px;}
+html[data-theme="dark"] .map-route {--map-base:#142431;}
 .map-route .map-view {
  display:flex;flex-direction:column;
  min-height:calc(100dvh - var(--screen-top) - var(--map-clearance));
@@ -46,7 +46,7 @@ html[data-theme="dark"] .map-route .leaflet-tile-pane {filter:invert(.94) hue-ro
 .schematic-pin.selected {z-index:1;}
 .map-pin-number {
  display:grid;place-items:center;min-width:29px;min-height:29px;padding:3px 7px;
- width:max-content;white-space:nowrap;border-radius:100vmax;background:#174b3c;color:#f7fffa;
+ width:max-content;white-space:nowrap;border-radius:100vmax;background:#174860;color:#f4fbff;
  font:700 .8125rem/1.2 var(--font-ui);box-shadow:0 1px 6px #0004;pointer-events:none;
 }
 .selected>.map-pin-number {background:var(--accent);color:var(--primary-ink);}

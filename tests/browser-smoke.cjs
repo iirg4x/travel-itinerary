@@ -87,6 +87,25 @@ async function run(engine, base) {
     assert.equal(chrome.meta,chrome.color==='rgb(9, 9, 11)'?'#09090b':'#f5f5f7');
     assert.equal(chrome.manifestColor,'#09090b');
     assert.equal(chrome.manifestBackground,chrome.manifestColor);
+    const assertSkyBlue=async()=>page.evaluate(()=>{
+      const theme=document.documentElement.dataset.theme;
+      const rootStyle=getComputedStyle(document.documentElement);
+      const read=name=>rootStyle.getPropertyValue(name).trim();
+      const lum=hex=>{
+        const value=hex.slice(1);
+        const channels=(value.length===3?[...value].map(c=>c+c):value.match(/../g)).map(c=>parseInt(c,16)/255);
+        return channels.map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+          .reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);
+      };
+      const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+      const accent=read('--accent'),ink=read('--primary-ink'),green=read('--green');
+      return {theme,accent,green,contrast:Math.min(contrast(accent,ink),contrast(accent,read('--bg')),contrast(accent,read('--card')))};
+    }).then(({theme,accent,green,contrast})=>{
+      assert.equal(accent,theme==='dark'?'#7dd3fc':'#006a9e');
+      assert.equal(green,theme==='dark'?'#86d995':'#267343','completed stops keep their green status color');
+      assert.ok(contrast>=4.5,'brand text and selected-tile labels are readable');
+    });
+    await assertSkyBlue();
     const libraryBar = page.getByRole('navigation',{name:'Trip library actions'});
     assert.deepEqual(await libraryBar.getByRole('button').allTextContents(),['New trip','Import','Back up all data']);
     assert.equal(await libraryBar.evaluate(bar=>getComputedStyle(bar).position),'fixed');
@@ -505,6 +524,7 @@ async function run(engine, base) {
     await appSettings.getByRole('button',{name:theme==='dark'?'Light':'Dark',exact:true}).tap();
     await appSettings.waitFor({state:'detached'});
     assert.equal(await page.locator('html').getAttribute('data-theme'),theme==='dark'?'light':'dark');
+    await assertSkyBlue();
     await page.evaluate(()=>{
       window._tallSheet=__app.sheet('<h2>Keyboard check</h2>'+Array.from({length:65},(_,i)=>'<p>Drawer row '+i+'</p>').join('')+'<label>Last field <input id="lastField"></label>');
     });
@@ -860,35 +880,6 @@ async function run(engine, base) {
     await selectedDayIsCentered();
     await dragDial(40,2,102,20);
     await page.waitForURL('**/#/trip/bellora/map/3');
-    if(!webKit){
-      // Real browser touch input exercises capture and the synthetic-click shield.
-      await selectedDayIsCentered();
-      await page.emulateMedia({reducedMotion:'no-preference'});
-      const touch=await page.context().newCDPSession(page);
-      const box=await page.locator('#outlet .day-slider [aria-current="date"]').boundingBox();
-      const x=box.x+box.width/2,y=box.y+box.height/2;
-      const send=(type,point)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
-      await send('touchStart',{x,y});
-      await send('touchMove',{x:x-18,y});
-      await send('touchMove',{x:x-52,y});
-      await page.locator('#outlet .day-slider [data-day="3"][aria-current="date"]').waitFor();
-      assert.match(page.url(),/\/map\/3$/,'trusted touch does not replace the route before release');
-      const previewMotion=await page.locator('#outlet .day-slider [data-day="3"] .day-face').evaluate(face=>{
-        const tracks=face.getAnimations().map(animation=>({frames:animation.effect.getKeyframes(),duration:animation.effect.getTiming().duration}));
-        return tracks.some(({frames,duration})=>duration===360&&Number(frames[0].scale)<Number(frames.at(-1).scale))&&
-          tracks.some(({frames,duration})=>duration===160&&frames[0].backgroundColor!==frames.at(-1).backgroundColor);
-      });
-      assert.equal(previewMotion,true,'preview animates scale and color while still held');
-      await send('touchEnd');
-      await page.waitForURL('**/#/trip/bellora/map/4');
-      await selectedDayIsCentered();
-      await touch.detach();
-      await page.emulateMedia({reducedMotion:'reduce'});
-      // Restore the fixture through the button handler. The touch check above
-      // covers the drag, independent of CDP's tap recognition after that gesture.
-      await page.locator('#outlet .day-slider [data-day="2"]').evaluate(tile=>tile.click());
-      await page.waitForURL('**/#/trip/bellora/map/3');
-    }
     await page.locator('#tabbar [data-tab="spend"]').tap();
     await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
@@ -1002,6 +993,35 @@ async function run(engine, base) {
       await page.getByText('Morning market', { exact: true }).first().waitFor();
       await page.locator('#tabbar [data-tab="map"]').tap();
       await page.locator('.online-map-canvas[data-coverage="atlas"] .atlas-land').first().waitFor();
+    }
+    // Raw CDP touch events can affect later Playwright touchscreen gestures.
+    // Run this check after the normal tap and offline flows.
+    if(!webKit){
+      await page.evaluate(()=>__app.router.go('/trip/bellora/map/3',{instant:true}));
+      await page.waitForURL('**/#/trip/bellora/map/3');
+      // Real browser touch input exercises capture and the synthetic-click shield.
+      await selectedDayIsCentered();
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      const touch=await page.context().newCDPSession(page);
+      const box=await page.locator('#outlet .day-slider [aria-current="date"]').boundingBox();
+      const x=box.x+box.width/2,y=box.y+box.height/2;
+      const send=(type,point)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
+      await send('touchStart',{x,y});
+      await send('touchMove',{x:x-18,y});
+      await send('touchMove',{x:x-52,y});
+      await page.locator('#outlet .day-slider [data-day="3"][aria-current="date"]').waitFor();
+      assert.match(page.url(),/\/map\/3$/,'trusted touch does not replace the route before release');
+      const previewMotion=await page.locator('#outlet .day-slider [data-day="3"] .day-face').evaluate(face=>{
+        const tracks=face.getAnimations().map(animation=>({frames:animation.effect.getKeyframes(),duration:animation.effect.getTiming().duration}));
+        return tracks.some(({frames,duration})=>duration===360&&Number(frames[0].scale)<Number(frames.at(-1).scale))&&
+          tracks.some(({frames,duration})=>duration===160&&frames[0].backgroundColor!==frames.at(-1).backgroundColor);
+      });
+      assert.equal(previewMotion,true,'preview animates scale and color while still held');
+      await send('touchEnd');
+      await page.waitForURL('**/#/trip/bellora/map/4');
+      await selectedDayIsCentered();
+      await touch.detach();
+      await page.emulateMedia({reducedMotion:'reduce'});
     }
     assert.deepEqual(errors, [], engine + ' unexpected page errors');
     console.log(engine + ': landing, saved day, downward day curtain, grouped map controls, four tabs, drawer, runtime checks' + (webKit ? '' : ', verified offline reload'));
