@@ -16,6 +16,14 @@ Trip, Map and Spending use flat date tiles with matching sizes. On phones, Trip 
 
 The interface is currently English. Arabic translations and RTL layout are not implemented.
 
+## Private sync across phones
+
+Open **Your Trips → App settings → Sync across phones**. On the first phone, create the sync account with the email authorized by the project owner, verify the email, then turn on sync. Wait for **Synced** before signing in and turning on sync on the second phone. Offline edits stay on the device and sync when it reconnects. The app syncs itineraries, expenses and stop completion; it does not sync device preferences, checklist progress, legacy attachments or full backups.
+
+If different copies of a trip conflict, review which version to keep. The other trips are unaffected, and the app saves a recovery file with both sides before applying the choice. A recovery file contains separate `local` and `cloud` backup objects; save the chosen object as its own JSON file before using Restore backup. Make a normal full backup separately if you need to keep device settings or legacy files.
+
+Deployment uses the Firebase web app configuration in `assets/trip-sync-transport.js` and the rules in `firestore.rules`. Enable Email/Password in the Firebase project and create one administrator-only `syncOwners/{verifiedEmail}` document for each approved account. Never make that collection client-readable or client-writable. Users can only access their own UID path and must verify their email before syncing. The test suite uses synthetic data and a mock transport; it does not sign in to the production project.
+
 ## First launch and itinerary import
 
 A normal launch opens the dedicated **Your Trips** page, even when a last trip is stored. Select a trip to resume its saved day; the title return control goes back to Your Trips. Only the Trip tab shows the trip title and date banner. Explicit trip/day deep links remain direct. The cover illustrations are bundled, decorative, and never create itineraries. Tap **Import → Choose from Files** to select a `.json` itinerary through the device's file picker, or use **Paste itinerary JSON**. On iPhone, the file control opens the Files picker. The app does not generate itineraries through an embedded AI service.

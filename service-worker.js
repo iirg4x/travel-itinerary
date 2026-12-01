@@ -3,10 +3,10 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v134-092e77af3082664aac3fd1a2';
+const SHELL_CACHE = 'swiss-shell-v135-7251b0cf45d31df901c75956';
 const SHELL_INTEGRITY = Object.freeze({
-  "./": "dcfe8cdea1a5cde79a8150a8e75b6f4ee7127fdeb9f700dbf4680b400440f836",
-  "./index.html": "dcfe8cdea1a5cde79a8150a8e75b6f4ee7127fdeb9f700dbf4680b400440f836",
+  "./": "3df5e6aad495af2930a7302c1787604278a647d4eb451076b875909513c200ee",
+  "./index.html": "3df5e6aad495af2930a7302c1787604278a647d4eb451076b875909513c200ee",
   "./manifest.json": "0df549072ebc145942564d8156d6ddf641f5abb934a9567becc0a04eb8f59c8e",
   "./AI_JSON_GUIDE.md": "e19f9fb4ce45294b9e37e5f79678634ac17597bc1653e5d60996d970d2d657c0",
   "./assets/legacy.css": "7d82264d694ab10013c1a74076879713e66f8449c5f476e162e62b4c65754201",
@@ -24,12 +24,12 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/overlay-scroll.css": "ef389a478775da20b7ff4d48664208cf8c9863b99a32f3d964d9b9dd7ee1753c",
   "./assets/gestures.css": "1d4f0b0c15c9b46848fafa0bfd7d36fa473a26523d4fd45dbdc2fadca84a69a0",
   "./assets/motion.js": "a9c00d60f8dd2b90c0ffd837044839f7f82f8a858f5c728f1d54caef872d4202",
-  "./assets/app.js": "581146d940d7b86ad9f9223c19e1e655a203dc063413f556004f2a9f53c541f1",
+  "./assets/app.js": "f4227129119b5d97e21deee22187e2b65decf13dd5dd5a95119c29500bee8e08",
   "./assets/dates.js": "77940475a8eaf3bde34965cea08acd64243044627a4dcb15a1030a6a22280e0b",
   "./assets/exchange-rates.js": "94acb035c3044bc7162b91e253bb989cb495c0957360340c02b86a4d24890cdb",
   "./assets/map-view.js": "f44b7c88f8b8b900c7290b04036fa988751888ebab92020064f2e39a8adf0597",
   "./assets/router.js": "a1724c76140d280775515bcc0c8d2a4e6d421e909a3b284015d504e42b85d2b9",
-  "./assets/sheet-dialog.js": "6a5508aeb9cadc8d47a7d1ddbcd3b18cb5aab19283ab98593e49bd8eb72aea93",
+  "./assets/sheet-dialog.js": "80c6c17f9da6735c42938a80b79aba24c1f25bfd74d7a1666d77eafc0e4530ff",
   "./assets/sheet-drag.js": "b1bc87421fa081fe4d5dcfdbabcd7469f53ece6d77bf3ba38652571cd161c1d3",
   "./assets/spending-report.js": "0fb855872bfd965e281f5dc5dbc66a2d239e01676a4b2ade747d48b29bde281b",
   "./assets/storage.js": "938cb7e155c1322ea23cb67188201dd0cc3a9884f5de4339694a3bddb4a922bb",
@@ -39,7 +39,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/trip-store.js": "2a1f8c1eb2fc4922dbe8fc5c604ce65d61618280bc0923b44da617e1e2f7d0bd",
   "./assets/ui-primitives.js": "efe2efab105ac29a0d4238f33a59c3555c17d4f1823d78c34421de870489074d",
   "./assets/backup-schema.js": "bfda591c1b8b89cef49e2f6b0e02c9c715bdc52a0e9366766ee23aac224522d1",
-  "./assets/storage-repository.js": "6f3b2b773b2603412e12e3ff0a1a97cf111bf32bd6c5d4fddaa07f40822db667",
+  "./assets/storage-repository.js": "ec2b84541be7367ad0ee08a259e418f3395cf5758db441c061f8f9c6aec868df",
   "./assets/trip-presenters.js": "dd1c11e4a707b7d66861376f5d537cd815ad45da978aade47c4964aede02f21e",
   "./assets/timeline-progress.js": "dd44a7e2620c215666f2f17e129e582d9f4c5034d90dc7db4bc7d2ba290354b2",
   "./assets/trip-day-swipe.js": "ee81d0af86c52ea47ab0b0cef220286535e1d3658ad0205016d1d10b36f649d5",
@@ -66,9 +66,9 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/ticket-transfer.js": "eb55e7c72420d54a12728c8b2fb0395cfe6931acfbb5b46d960146e10693d4d9",
   "./assets/trip-library.js": "c71d19c26a7dc3138867f8e789f6fadab5b37d536404d9a992b251870da1889b",
   "./assets/tab-navigation.js": "480dbd238b2e90be4f2a517eced293d0152b0b259ade555396bb28682cb7bc39",
-  "./assets/boot.js": "7c2d805739d2d1a4f39cd236c05f31e4185424479485c5d966e6772f59893f2d",
+  "./assets/boot.js": "eea4b8fd260edf7deb638cb7152f0da64255e51a12fe270f213cfc23cbe44c5d",
   "./assets/register.js": "4056a119452ebb82b9ff6254a5b81680519f474a1bcb5b12a6ddf48d5dd6c23a",
-  "./assets/trip-utilities.js": "8364ba52cbd075d93cf8d8018b6f60b21e996479655e9fe0b37f40f7d559e69a",
+  "./assets/trip-utilities.js": "2d264750c27bba292604cb7858cf124e50a96ab1799dc22a975f4fb1da670c44",
   "./assets/trip-covers/switzerland.webp": "c4aba8564481d3566bc00fba5b1637f2e768181eb8c9bb6214de346e2f1a6acf",
   "./assets/trip-covers/austria.webp": "2fba6810acf0d1e00e21f5149f0f701f3a4d876f55fb5a74841c23e18e21ed77",
   "./assets/trip-covers/japan.webp": "c87b48cd73966516c5f187da7c9087c08b4fb39cf23151945d4f99b823002a7d",
@@ -87,7 +87,12 @@ const SHELL_INTEGRITY = Object.freeze({
   "./icons/icon-192-maskable.png": "7cffcac36cdd49363fe00940e212afb5572520b3ca4efa3a6eaec306e4e66ce7",
   "./icons/icon-512-maskable.png": "808f62c8e37a69c4928dfa74cb2767146d8c93868efd4186c6e272ec7d8289c5",
   "./icons/apple-touch-icon.png": "e5790fec816b596d9a533f61e4c4074e2588c96f7954f9a29eba7e621c32f229",
-  "./icons/favicon-32.png": "ba57d8189684f0baf767e8db222eecc2b714e2da616fdfd7261a89ad4cd2e955"
+  "./icons/favicon-32.png": "ba57d8189684f0baf767e8db222eecc2b714e2da616fdfd7261a89ad4cd2e955",
+  "./assets/trip-sync.js": "1a9e5e08a1b0556a3f18c59c38ff97775e7c88a817bd58e5e81096a3a4d54c97",
+  "./assets/trip-sync-engine.js": "521bf3c3a9b7cfddc7cb276ff972a9238c57684d1edda08dcc7e55433b12d432",
+  "./assets/trip-sync-model.js": "98961d23bb9442ddfd74464843a3cbeeab07f808694d01245ff21568a1c68fbe",
+  "./assets/trip-sync-transport.js": "3f2ff740f489f26c24f42f86cc027bca5c4ee54e158d1533d5c3bed48d854968",
+  "./assets/trip-sync-ui.js": "f3e6b149eecc89c570b9be125fc2a41258ecb082c5d2555f728ed4002a18a4af"
 });
 /* END GENERATED SHELL INTEGRITY */
 const RUNTIME_CACHE = 'swiss-runtime-v1';
@@ -107,7 +112,12 @@ const SHELL_ASSETS = [
   './assets/vendor/leaflet/images/marker-shadow.png', './assets/vendor/leaflet/images/layers.png', './assets/vendor/leaflet/images/layers-2x.png',
   './icons/icon-192.png', './icons/icon-512.png',
   './icons/icon-192-maskable.png', './icons/icon-512-maskable.png',
-  './icons/apple-touch-icon.png', './icons/favicon-32.png'
+  './icons/apple-touch-icon.png', './icons/favicon-32.png',
+  './assets/trip-sync.js',
+  './assets/trip-sync-engine.js',
+  './assets/trip-sync-model.js',
+  './assets/trip-sync-transport.js',
+  './assets/trip-sync-ui.js'
 ];
 const LIVE_HOSTS = ['api.open-meteo.com', 'open.er-api.com', 'cdn.jsdelivr.net'];
 const scopeURL = new URL(self.registration.scope);

@@ -1,3 +1,4 @@
+import { TripSync } from './trip-sync.js';
 import { App } from './app.js';
 import { AppMotion } from './motion.js';
 import { TabMotion } from './navigation-motion.js';
@@ -18,6 +19,7 @@ OverlayScroll.installEvents();
 const app = new App();
 window.__app = app;
 app.start();
+app.sync=new TripSync(app);
 installUpdates();
 OverlayScroll.installViewport();
 

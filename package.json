@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node scripts/check.cjs",
-    "test:browser": "node tests/browser-smoke.cjs",
+    "test:browser": "node tests/browser-smoke.cjs && node tests/trip-sync-browser-smoke.cjs",
     "release:manifest": "node scripts/release.cjs --write",
     "release:check": "node scripts/release.cjs --check"
   },

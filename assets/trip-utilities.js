@@ -1,3 +1,4 @@
+import { openTripSync } from './trip-sync-ui.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
 import { cIcon } from './trip-presenters.js';
@@ -42,7 +43,9 @@ function openTripPreparation(app,trip){
 function openAppSettings(app){
  const theme=()=>document.documentElement.getAttribute('data-theme')==='light'?'Light':'Dark',current=theme();
  const sheet=utilitySheet(app,'App settings','<h4>Appearance</h4><div class="menu-list">'+['Light','Dark'].map(name=>
-  '<button type="button" data-app-theme="'+name+'" aria-pressed="'+String(name===current)+'">'+svg(name==='Light'?'sun':'moon')+name+(name===current?' '+cIcon('check'):'')+'</button>').join('')+'</div>');
+  '<button type="button" data-app-theme="'+name+'" aria-pressed="'+String(name===current)+'">'+svg(name==='Light'?'sun':'moon')+name+(name===current?' '+cIcon('check'):'')+'</button>').join('')+'</div>'+(app.sync?'<h4>Data</h4><div class="menu-list"><button type="button" id="openTripSync">'+cIcon('archive')+'Sync across phones</button></div>':''));
+ const cloud=sheet.$('#openTripSync');
+ if(cloud)cloud.onclick=()=>openTripSync(app.sync,body=>utilitySheet(app,'Sync across phones',body));
  sheet.sheet.querySelectorAll('[data-app-theme]').forEach(button=>button.onclick=()=>{
   if(theme()!==button.dataset.appTheme)app.toggleTheme();
   sheet.close();
