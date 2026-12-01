@@ -6,7 +6,10 @@
  --trip-next:var(--trip-tile);
  --trip-dot:color-mix(in srgb,var(--text-muted) 78%,var(--bg));
  --trip-completion:color-mix(in srgb,var(--bg) 86%,var(--text));
- padding-inline:max(20px,var(--app-safe-left)) max(20px,var(--app-safe-right));
+ --day-view-gutter:20px;
+ --day-view-start:max(var(--day-view-gutter),var(--app-safe-left));
+ --day-view-end:max(var(--day-view-gutter),var(--app-safe-right));
+ padding-inline:var(--day-view-start) var(--day-view-end);
 }
 :is(.trip-view,.map-route) .trip-header {display:block;margin:0 0 8px;}
 :is(.trip-view,.map-route) .trip-header h1 {margin:0;}
@@ -36,8 +39,7 @@
  --day-slider-gap:5px;
  --day-slider-edge:clamp(14px,5vw,22px);
 }
-/* One date control for Trip, Map and Spending. The wider views keep the
-   carousel compact; Spending can yield width to its adjacent actions. */
+/* Shared date tiles; Spending reserves room for its adjacent actions. */
 :is(.trip-view,.map-route,.spending-view) .day-selector.day-slider {
  --trip-date-gap:4px;
  --day-tile-width:calc((100% - 4 * var(--trip-date-gap)) / 3.84);
@@ -50,7 +52,10 @@
 }
 :is(.trip-view,.map-route) .day-selector.day-slider {
  --day-slider-lane:min(var(--day-slider-toolbar),calc(100vw - max(var(--day-slider-edge),var(--app-safe-left)) - max(var(--day-slider-edge),var(--app-safe-right))));
- width:min(var(--day-slider-preferred),calc(var(--day-slider-lane) - var(--day-slider-all) - 2 * var(--day-slider-action) - 2 * var(--day-slider-gap)));
+ --day-compact-width:min(var(--day-slider-preferred),calc(var(--day-slider-lane) - var(--day-slider-all) - 2 * var(--day-slider-action) - 2 * var(--day-slider-gap)));
+ --day-tile-width:calc((var(--day-compact-width) - 4 * var(--trip-date-gap)) / 3.84);
+ width:auto;
+ margin-inline:calc(-1 * var(--day-view-start)) calc(-1 * var(--day-view-end));
 }
 .day-choice>.day-face {
  display:flex;align-self:stretch;flex-direction:column;justify-content:center;align-items:center;
@@ -60,17 +65,10 @@
 .day-face>span {font-size:.6875rem;}
 .day-face>strong {font-size:1rem;font-weight:675;}
 .day-choice.selected>.day-face {background:var(--accent);scale:1;}
-.day-slider .day-face {pointer-events:none;rotate:0deg;translate:0 0;}
-/* The selected face stays on the centerline. The same radius determines the
-   neighboring faces’ drop and tangent, including the edge previews. */
-.day-slider [data-arc-offset]>.day-face {
- rotate:var(--arc-angle,0deg);
- translate:0 calc(620px * (1 - cos(var(--arc-angle,0deg))));
-}
-.day-slider [data-arc-offset="-1"] {--arc-angle:-5deg;}
-.day-slider [data-arc-offset="1"] {--arc-angle:5deg;}
-.day-slider [data-arc-offset="-2"] {--arc-angle:-10deg;}
-.day-slider [data-arc-offset="2"] {--arc-angle:10deg;}
+.day-slider .day-face {pointer-events:none;}
+/* On wide screens the content ends before the screen edge; no inner fade. */
+@media(min-width:761px){.trip-view .day-selector.day-slider {mask-image:none;}}
+@media(min-width:901px){.map-route .day-selector.day-slider {mask-image:none;}}
 :is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-caption {align-items:center;justify-content:space-between;gap:4px 8px;min-height:44px;margin:0 0 3px;}
 :is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-counter {min-height:44px;padding:0;color:var(--text-muted);font-size:.75rem;text-align:left;}
 .trip-view .day-view-controls {display:flex;align-items:center;gap:0;justify-content:flex-end;margin-inline-end:-5px;}
@@ -130,7 +128,7 @@
 .itinerary-leg>span:first-child {font-weight:600;}
 .trip-view .itinerary-leg + .itinerary-area {margin-top:8px;}
 @media(min-width:700px){.trip-view {max-width:760px;}.trip-view .itinerary-area {margin-top:22px;}}
-@media(max-width:359px){:is(.trip-view,.map-route) {padding-inline:max(14px,var(--app-safe-left)) max(14px,var(--app-safe-right));}}
+@media(max-width:359px){:is(.trip-view,.map-route) {--day-view-gutter:14px;}}
 
 /* Preserve window-based scroll restoration. The pill keeps its existing shape,
    while an opaque canvas behind its reserved footprint masks scrolling rows.
