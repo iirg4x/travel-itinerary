@@ -1133,6 +1133,7 @@ async function run(engine, base) {
     await dialog.locator('#exCatIcon [data-spend-glyph="other"]').waitFor();
     await dialog.locator('#exCat').selectOption('parking');
     await dialog.locator('#exCatIcon [data-spend-glyph="parking"]').waitFor();
+    page.once('dialog',confirm=>confirm.accept());
     assert.equal(await page.getByRole('navigation', { name: 'Main navigation' }).count(), 0);
     await dialog.getByRole('button', { name: 'Cancel' }).tap();
     await dialog.waitFor({ state: 'detached' });
