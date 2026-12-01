@@ -7,6 +7,10 @@ html {overflow-x:clip;}
 .tabbar .tab.active {color:var(--accent-dark);}
 .tabbar .tab:focus-visible {outline:2px solid var(--accent-dark);outline-offset:-3px;}
 .tab-motion-stage {position:fixed;inset:0;z-index:40;overflow:hidden;pointer-events:none;contain:strict;}
+[data-hold-trip-header] > .view .trip-main-header,
+.tab-motion-stage[data-hold-trip-header] .motion-snapshot .trip-main-header {visibility:hidden;}
+.tab-motion-header {position:absolute;z-index:41;inset:0 0 auto;overflow:hidden;background:var(--bg);pointer-events:none;}
+.tab-motion-header > .trip-main-header {position:absolute;margin:0;}
 html[data-keyboard-open="true"] #tabbar {pointer-events:none;}
 @media(min-width:760px){.map-route.companion-view .map-panel {top:calc(var(--screen-top) + 12px);}}
 @media(forced-colors:active){.tabbar .tab.active {color:Highlight;}.tabbar .tab.active .tab-selection {background:transparent;outline:0;}}

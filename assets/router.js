@@ -146,7 +146,7 @@ class Router {
         return AppMotion.transitionDay(outlet,commit,()=>view.el?.querySelector('.companion-timeline:not(:empty),.companion-empty-day'));
       }
       if(opts?.tabGesture&&typeof TabMotion!=='undefined')return TabMotion.commit(opts.tabGesture,outlet,commit);
-      if(this.current&&!opts?.instant&&(tabDirection||opts?.tabReselect)&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,tabDirection||-1);
+      if(this.current&&!opts?.instant&&(tabDirection||opts?.tabReselect)&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,tabDirection||-1,{sharedHeader:!!tabDirection});
       if(this.current&&this._renderPath!==path&&!opts?.instant&&typeof TabMotion!=='undefined')return TabMotion.slide(outlet,commit,windowDirection(this.current,view));
       if(this.current&&this._renderPath!==path&&!opts?.instant)return AppMotion.fadeSwap(outlet,commit);
       AppMotion.cancelFade(outlet);commit();

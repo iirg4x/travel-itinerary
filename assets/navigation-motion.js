@@ -41,10 +41,28 @@ const TabMotion=(()=>{
  }
 
  const x=value=>'translateX('+value+'px)';
+ const tripHeader=root=>root?.querySelector('.trip-main-header');
+ // Paint the shared title once, above both sliding views. The real header
+ // stays in layout, so scrolling, safe areas and control focus are unchanged.
+ function pinHeader(state){
+  const source=tripHeader(state.outlet);
+  const box=source?.getBoundingClientRect();
+  if(!box||box.bottom<=0||box.top>=innerHeight){state.headerLayer?.remove();state.headerLayer=null;return;}
+  const layer=state.headerLayer||document.createElement('div');
+  layer.className='tab-motion-header';
+  const copy=source.cloneNode(true);
+  copy.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
+  Object.assign(copy.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+  layer.style.height=Math.min(innerHeight,box.bottom)+'px';
+  layer.replaceChildren(copy);
+  if(!layer.isConnected)state.stage.append(layer);
+  state.headerLayer=layer;
+ }
  function finish(state,keepStage=false){
   if(!state||state.finished)return;
   state.finished=true;state.animations.forEach(a=>a.cancel());
   if(!keepStage)state.stage.remove();
+  if(state.holdHeader)delete state.outlet.dataset.holdTripHeader;
   setBaseInert(state.outlet,state.wasInert);
   if(!keepStage&&!state.wasInert&&state.focus?.isConnected&&typeof state.focus.focus==='function'&&document.activeElement===document.body)state.focus.focus({preventScroll:true});
   if(active===state)active=null;
@@ -61,13 +79,18 @@ const TabMotion=(()=>{
   }
   return layer;
  }
- function create(outlet,outgoing,direction,preview=null){
+ function create(outlet,outgoing,direction,{preview=null,holdHeader=false}={}){
   const stage=document.createElement('div');stage.className='tab-motion-stage';stage.inert=true;stage.setAttribute('aria-hidden','true');
   outgoing.style.position='absolute';outgoing.style.inset='0';outgoing.style.transform=x(0);
   if(preview){preview.style.position='absolute';preview.style.inset='0';stage.append(preview);}
   stage.append(outgoing);document.body.append(stage);
   let resolve;const done=new Promise(r=>{resolve=r;});
-  const state={outlet,outgoing,preview,stage,direction,width:innerWidth,offset:0,animations:[],finished:false,wasInert:baseInert(outlet),focus:outlet.contains(document.activeElement)?document.activeElement:null,done,resolve};
+  const state={outlet,outgoing,preview,stage,direction,holdHeader,width:innerWidth,offset:0,animations:[],finished:false,wasInert:baseInert(outlet),focus:outlet.contains(document.activeElement)?document.activeElement:null,done,resolve};
+  if(holdHeader){
+   stage.dataset.holdTripHeader='';
+   outlet.dataset.holdTripHeader='';
+   pinHeader(state);
+  }
   setBaseInert(outlet,true);
   active=state;return state;
  }
@@ -82,15 +105,17 @@ const TabMotion=(()=>{
   Promise.all(state.animations.map(a=>a.finished.catch(()=>{}))).then(()=>finish(state));
   return state.done;
  }
- function slide(outlet,commitView,direction){
+ function slide(outlet,commitView,direction,{sharedHeader=false}={}){
   if(AppMotion.reduced()||!outlet.animate){finish(active);commitView();return Promise.resolve();}
+  const shared=sharedHeader&&!!tripHeader(outlet);
   const outgoing=capture(outlet);commitView();
-  const state=create(outlet,outgoing,direction);
+  const state=create(outlet,outgoing,direction,{holdHeader:shared&&!!tripHeader(outlet)});
   return animate(state,0,-direction*state.width,true);
  }
  function begin(outlet,direction,preview){
   if(AppMotion.reduced()||!outlet.animate)return {reduced:true,direction,offset:0,width:innerWidth};
-  const outgoing=capture(outlet),incoming=preview(),state=create(outlet,outgoing,direction,incoming);
+  const outgoing=capture(outlet),incoming=preview();
+  const state=create(outlet,outgoing,direction,{preview:incoming,holdHeader:!!tripHeader(outlet)&&(!incoming||!!tripHeader(incoming))});
   // At either end of the bar, expose quiet canvas rather than the unchanged
   // live view beneath the resisted outgoing snapshot.
   if(!incoming)state.stage.style.background='var(--bg)';
@@ -109,6 +134,7 @@ const TabMotion=(()=>{
  function commit(state,outlet,commitView){
   if(!state||state.reduced||state.finished){finish(active);commitView();return Promise.resolve();}
   commitView();state.preview?.remove();state.preview=null;
+  if(state.holdHeader)pinHeader(state);
   return animate(state,state.offset,-state.direction*state.width,true);
  }
  async function whenEnds(){while(active)await active.done;}
