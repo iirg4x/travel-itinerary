@@ -341,11 +341,40 @@ async function run(engine, base) {
     await page.waitForURL('**/#/trip/bellora/day/2');
     await page.waitForFunction(()=>!document.querySelector('[data-day-wipe]'));
     const tabSlide = await page.evaluate(() => {
+      const outlet=document.querySelector('#outlet');
+      const point=node=>{const box=node.getBoundingClientRect();return [box.x,box.y,box.width,box.height];};
+      const original=point(outlet.querySelector('.trip-switch'));
       document.querySelector('#tabbar [data-tab="convert"]').click();
-      return document.querySelectorAll('.tab-motion-stage').length;
+      const stage=document.querySelector('.tab-motion-stage');
+      const fixed=stage?.querySelector(':scope > .tab-motion-header .trip-switch');
+      const animation=outlet.getAnimations()[0];
+      animation.pause();
+      animation.currentTime=animation.effect.getTiming().duration/2;
+      const during={stage:!!stage,fixed:point(fixed),bodyMoving:Math.abs(outlet.getBoundingClientRect().x)>1,
+        sourceHidden:getComputedStyle(outlet.querySelector('.trip-main-header')).visibility==='hidden',
+        oldHidden:[...stage.querySelectorAll('.motion-snapshot .trip-main-header')].every(el=>getComputedStyle(el).visibility==='hidden'),
+        inert:stage.inert,duplicateIDs:fixed.closest('.tab-motion-header').querySelectorAll('[id]').length};
+      animation.play();
+      return {...during,original};
     });
-    assert.equal(tabSlide, 1, 'tab switches still slide');
+    assert.deepEqual(tabSlide,{stage:true,fixed:tabSlide.original,bodyMoving:true,sourceHidden:true,oldHidden:true,inert:true,duplicateIDs:0,original:tabSlide.original});
     await page.waitForFunction(() => !document.querySelector('.tab-motion-stage'));
+    assert.equal(await page.locator('#outlet[data-hold-trip-header]').count(),0,'live header returns after the slide');
+    const preSwipeHeader=await page.locator('#outlet .trip-switch').boundingBox();
+    const navBox=await page.locator('#tabbar').boundingBox();
+    const startX=navBox.x+navBox.width*.58,startY=navBox.y+navBox.height/2;
+    await page.mouse.move(startX,startY);
+    await page.mouse.down();
+    await page.mouse.move(startX+30,startY,{steps:3});
+    const pinnedSwipe=page.locator('body > .tab-motion-stage > .tab-motion-header .trip-switch');
+    await pinnedSwipe.waitFor();
+    assert.deepEqual(await pinnedSwipe.boundingBox(),preSwipeHeader);
+    await page.mouse.move(startX+120,startY,{steps:6});
+    assert.deepEqual(await pinnedSwipe.boundingBox(),preSwipeHeader,'dragging the tab bar moves the content, not the header');
+    await page.mouse.up();
+    await page.waitForURL('**/#/trip/bellora/spend');
+    await page.waitForFunction(()=>!document.querySelector('.tab-motion-stage'));
+    assert.deepEqual(await page.locator('#outlet .trip-switch').boundingBox(),preSwipeHeader);
     await page.locator('#tabbar [data-tab="trip"]').tap();
     await page.waitForURL('**/#/trip/bellora/day/2');
     await page.waitForFunction(() => !document.querySelector('.tab-motion-stage'));

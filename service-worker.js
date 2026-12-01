@@ -3,7 +3,7 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v146-bc9318cfebc15daa49f52a3e';
+const SHELL_CACHE = 'swiss-shell-v147-4349a2d23b8d31fc4225c0e2';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
   "./index.html": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
@@ -18,7 +18,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/itinerary.css": "52dc70a15c69fc825cb9a4ae1d7aaef2f5d70ac9ed98b7ecb4b9e83f2ed06c80",
   "./assets/map.css": "ff61e3677d2b5a11965dabbdda03fed023bd41cdab282540c323c7125c594c6b",
   "./assets/trip-editor.css": "8bf5d5da09c76933deeb12788ce729c76d68c6c98da51d530ea3e8754142d424",
-  "./assets/tab-navigation.css": "6f08e2b0eae0353fee6b47bc5a53f2409f8c64d34342ab9bc34128bb8e6b0968",
+  "./assets/tab-navigation.css": "e85f301c1035e4fe9f488d8f00f31207cad2ea7a988dae34affe2a2a0f21fa14",
   "./assets/trip-utilities.css": "44360c3cc1856f4663697b57a9be3f6894d696966fe5deb0ea509a408ea93cd9",
   "./assets/trip-library.css": "bf97b43e387a41b75937a8a08161c3985d182b6e3b23fc32cd04b2f1326d4681",
   "./assets/overlay-scroll.css": "d237a3db2cf76bbc69d808d886109938cf08eb32c0405486827b3ac837dc5318",
@@ -28,7 +28,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/dates.js": "77940475a8eaf3bde34965cea08acd64243044627a4dcb15a1030a6a22280e0b",
   "./assets/exchange-rates.js": "94acb035c3044bc7162b91e253bb989cb495c0957360340c02b86a4d24890cdb",
   "./assets/map-view.js": "422073428a1af2f688469b7b107f57a372e7367384aa7cdb7adc17838b7ce45c",
-  "./assets/router.js": "a1724c76140d280775515bcc0c8d2a4e6d421e909a3b284015d504e42b85d2b9",
+  "./assets/router.js": "711cc75c0b33d1b26f4024f23e12cd77f54b4a557961f525a928c7dac078abfa",
   "./assets/sheet-dialog.js": "058b26ba71f3c88c29aca9f9d31612afda548f2572e51d6f73496e3bc8c1606e",
   "./assets/sheet-drag.js": "b1bc87421fa081fe4d5dcfdbabcd7469f53ece6d77bf3ba38652571cd161c1d3",
   "./assets/spending-report.js": "0fb855872bfd965e281f5dc5dbc66a2d239e01676a4b2ade747d48b29bde281b",
@@ -43,7 +43,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/trip-presenters.js": "e4707af3592834cd494994feb3ba686a1e04fb490653321c59212dcb50140066",
   "./assets/timeline-progress.js": "dd44a7e2620c215666f2f17e129e582d9f4c5034d90dc7db4bc7d2ba290354b2",
   "./assets/trip-day-swipe.js": "ee81d0af86c52ea47ab0b0cef220286535e1d3658ad0205016d1d10b36f649d5",
-  "./assets/navigation-motion.js": "eec4ab10106f9cb03e9cb0fb85718b993801bc554a96f6e3995ab28cb881d58f",
+  "./assets/navigation-motion.js": "b58404b056beb59ad07483a567c0ed6d5aa69112ae87fd0d81292a74afc89870",
   "./assets/navigation-policy.js": "a9fcc5bacb2ae90c702591c165a712c835330d36e83b30bb020d2db0ee966964",
   "./assets/overlay-scroll.js": "dede91ab20eebf28f036390dcdf92563f743cad856d0cdc1c20e9d95f1909f47",
   "./assets/data.js": "4877c33d5248ed8d18d0389d82faa73e4ebc48af0284c6fe8f47e5251ff0d85a",
