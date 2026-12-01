@@ -7,6 +7,8 @@ import { View } from './router.js';
 import { cIcon, centerTripDay, mountTripDayAnchor, dayRailNavigation, companionURL, tripDaySelector, tripPath } from './trip-presenters.js';
 import { esc, svg } from './ui-primitives.js';
 
+// Neighborhood-level detail: enough context around the pin without zooming to a building footprint.
+const stopZoom=16;
 const recenterIcon='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 8V6a3 3 0 0 1 3-3h2m8 0h2a3 3 0 0 1 3 3v2m0 8v2a3 3 0 0 1-3 3h-2m-8 0H6a3 3 0 0 1-3-3v-2"/><circle cx="12" cy="12" r="2.5"/></svg>';
 const pinText=group=>group.records.length>3
   ? group.records[0].number+' +'+(group.records.length-1)
@@ -128,11 +130,11 @@ class MapView extends View {
     if(details){
       details.onkeydown=event=>{
         const direction=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;
-        if(direction){event.preventDefault();this._select(this.selected+direction,true);}
+        if(direction){event.preventDefault();this._select(this.selected+direction);}
       };
       this._disposeCardSwipe=attachMapCardSwipe(details.closest('.map-card'),details,{
         canStep:direction=>this.selected+direction>=0&&this.selected+direction<this.records.length,
-        step:direction=>this._select(this.selected+direction,true)
+        step:direction=>this._select(this.selected+direction)
       });
     }
     const addPin=this.el.querySelector('#mapAddPin');
@@ -154,7 +156,7 @@ class MapView extends View {
   }
   _chooseGroup(group){
     const position=group.records.findIndex(r=>r.index===this.selected);
-    this._select(group.records[(position+1)%group.records.length].index,false);
+    this._select(group.records[(position+1)%group.records.length].index);
   }
   _bindSchematic(){
     this._schematicResize?.disconnect();
@@ -210,12 +212,20 @@ class MapView extends View {
     else if(this.groups.length===1)map.setView(this.groups[0].point,14,{animate});
     else map.fitBounds(this.groups.map(g=>g.point),{padding:[45,36],maxZoom:15,animate});
   }
+  _focusPin(point,animate=false){
+    const map=this._map;if(!map||!point)return;
+    const centered=map.getZoom()===stopZoom&&map.project(map.getCenter()).distanceTo(map.project(point))<1;
+    if(animate&&!centered&&!AppMotion.reduced())map.flyTo(point,stopZoom,{duration:.32});
+    else map.setView(point,stopZoom,{animate:false});
+  }
   _mountMap(L,el){
     if(!this.groups.length&&!this.center)return;
     const canvas=document.createElement('div');canvas.className='online-map-canvas';el.append(canvas);
     const map=L.map(canvas,{scrollWheelZoom:true,doubleClickZoom:false,zoomControl:false,attributionControl:false,minZoom:2,maxZoom:18,zoomSnap:.25,zoomDelta:.5,
       zoomAnimation:!AppMotion.reduced(),fadeAnimation:false,markerZoomAnimation:true});this._map=map;
-    this._fit();
+    const selectedGroup=this.groups.find(group=>group.records.includes(this.records[this.selected]));
+    if(selectedGroup)this._focusPin(selectedGroup.point);
+    else this._fit();
     const byKey=new Map(this.groups.map(g=>[g.key,g]));
     const paths=this.legs.map(([a,b])=>[byKey.get(a).point,byKey.get(b).point]);
     if(paths.length)L.polyline(paths,{className:'map-order-line',weight:3,dashArray:'6 6',interactive:false}).addTo(map);
@@ -250,7 +260,7 @@ class MapView extends View {
     });
     this._basemap.setOnline(navigator.onLine!==false);
     this._resize=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
-      if(current())map.invalidateSize({animate:false,pan:false});
+      if(current())map.invalidateSize({animate:false});
     }):null;
     this._resize?.observe(el);
   }
@@ -278,13 +288,11 @@ class MapView extends View {
       node?.classList.toggle('selected',on);node?.setAttribute('aria-pressed',String(on));marker.setZIndexOffset(on?1000:0);
     }
   }
-  _select(index,follow){
-    if(!this._alive()||index<0||index>=this.records.length||index===this.selected)return;
-    this.selected=index;this._paintSelection();
-    const marker=this._markerForSelected();
-    if(follow&&marker){
-      this._map.stop();this._map.panInside(marker.getLatLng(),{padding:[40,40],animate:!AppMotion.reduced(),duration:.22});
-    }
+  _select(index){
+    if(!this._alive()||index<0||index>=this.records.length)return;
+    if(index!==this.selected){this.selected=index;this._paintSelection();}
+    // A repeated tap can return to the same pin after a manual pan or route overview.
+    this._focusPin(this._markerForSelected()?.getLatLng(),true);
   }
   unmount(){
     this._disposeDayAnchor?.();

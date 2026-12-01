@@ -11,15 +11,20 @@ assert.equal(sample.baseCurrency,'JPY');
 assert.equal(sample.homeCurrency,'AED');
 for(const [index,day] of sample.days.entries()){
  assert.equal(Date.parse(day.date)-Date.parse(sample.startDate),index*86_400_000);
- assert.ok(day.timeline.length>=2&&day.timeline.length<=5);
+ assert.ok(day.timeline.length>=2&&day.timeline.length<=6);
  assert.ok(day.timeline.every((stop,i)=>!i||stop.time>day.timeline[i-1].time));
  const groups=ItineraryModel.groupDay(day,sample);
  assert.deepEqual(groups.flatMap(group=>group.entries.map(entry=>entry.stop)),day.timeline);
  const {pins}=resolveMapLocations(day,sample);
  assert.ok(pins.every(({point,source})=>source==='saved'&&point[0]>=34&&point[0]<36&&point[1]>=135&&point[1]<141));
- assert.ok(day.timeline.every((stop,i)=>googleStopURL(stop,pins[i]).startsWith('https://www.google.com/maps/')));
+ assert.ok(day.timeline.every((stop,i)=>['www.google.com','maps.google.com'].includes(new URL(googleStopURL(stop,pins[i])).hostname)));
 }
 assert.ok(ItineraryModel.groupDay(sample.days[2],sample).some(group=>group.subgroups.length>=3));
 assert.equal(ItineraryModel.incomingLeg(sample.days[3],sample,1)?.leaveBy?.time,'09:10');
 assert.deepEqual(resolveMapLocations(sample.days[2],sample).pins[1].point,resolveMapLocations(sample.days[2],sample).pins[4].point);
+const returns=sample.days.slice(0,6).map(day=>day.timeline.at(-1));
+assert.ok(returns.every(stop=>stop.kind==='sleep'&&stop.label.startsWith('Return')));
+assert.deepEqual(returns.map(stop=>stop.placeQuery),[...Array(3).fill('Richmond Hotel Asakusa, Japan'),...Array(2).fill('Daiwa Roynet Kyoto Ekimae, Japan'),'Hotel Gracery Osaka Namba, Japan']);
+assert.deepEqual(sample.days[0].timeline[1].directionsUrl,returns[0].directionsUrl);
+assert.deepEqual(sample.days[6].timeline[0].directionsUrl,returns[5].directionsUrl);
 console.log('PASS Japan example dates, concise timelines, groups, pins, station reuse, and transfer estimate');
