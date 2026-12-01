@@ -127,9 +127,10 @@ html[data-theme="dark"] .spending-view {
  padding-inline:max(var(--day-slider-edge),var(--app-safe-left)) max(var(--day-slider-edge),var(--app-safe-right));
  padding-bottom:calc(var(--tabbar-clearance) + 56px);
 }
-.spend-recent .spend-section-heading {padding-inline-end:62px;}
 .spend-floating-add {
- position:fixed;z-index:55;inset-inline-end:max(20px,var(--app-safe-right),calc((100% - 620px) / 2 + 22px));
+ position:fixed;z-index:55;
+ /* Leave the right-aligned See all control in its original column. */
+ inset-inline-end:calc(max(20px,var(--app-safe-right),calc((100% - 620px) / 2 + 22px)) + max(58px,3.625rem));
  bottom:calc(var(--tabbar-footprint,var(--tabbar-h)) + var(--tabbar-bottom) + 12px);
  width:52px;min-height:52px;border-radius:50%;box-shadow:var(--shadow-pop);
  visibility:hidden;opacity:0;pointer-events:none;transition:opacity .16s ease,visibility .16s;

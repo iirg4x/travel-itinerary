@@ -3,7 +3,7 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v145-b2a97a571720778928dcf3b0';
+const SHELL_CACHE = 'swiss-shell-v146-b94fc26cd268fe2445d5d093';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
   "./index.html": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
@@ -11,7 +11,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./AI_JSON_GUIDE.md": "48a22e8c0a61adc21b3bdd2280196650dd62204f7b75bf27399d5f50c2e3b805",
   "./assets/legacy.css": "595899b903db81575fdd954313feb07f1191a47d4f91d71e9f8da6165e690920",
   "./assets/companion.css": "97131c8077a12ebca46e8a5761236476df7c4b25d19246d02d96b8aead5319a9",
-  "./assets/spending.css": "cf5f0eda80f137efe190f05a0b217e7303e7342e3e51f87ced5e0fcde1cabf24",
+  "./assets/spending.css": "5f7af49f5d0fd429fbb239cab96770133010637e96402754f828222a700e8b30",
   "./assets/expense-editor.css": "4b9c3d0e8b7b6f04c737897610774f54020b845f32b8f25006ee456f21c60ead",
   "./assets/currency-converter.css": "d5c877369389ff26a5dde7c8152056fc5f690b49f86c713eb5cb71bd0d800bc9",
   "./assets/app-scale.css": "b9889265bca51fe2b49f085618cd7784d2b34c6aad570cef65bee143494474e2",
