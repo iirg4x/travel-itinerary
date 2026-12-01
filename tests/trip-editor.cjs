@@ -18,6 +18,19 @@ function setup(){
 function equal(a,b){assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)));}
 function test(name,run){try{run();results.push({name,status:'passed'});}catch(error){results.push({name,status:'failed',error:error.stack});}}
 test('Editing an imported stop preserves all hidden and unknown metadata, exact links, and visit identity',()=>{const x=setup(),before=x.trip().days[0].timeline[0];x.edit.saveStop(x.app,'sample',0,0,{label:'Arrival revised',time:'09:15',area:'Terminal',subarea:'Ground floor',note:'Meet here'});const after=x.trip().days[0].timeline[0];for(const key of ['lat','lon','bookLink','stopInfo','unknown','_visitId','placeQuery'])equal(after[key],before[key]);assert.equal(after.area,'Terminal');assert.equal(after.subarea,'Ground floor');assert.equal(after.label,'Arrival revised');});
+test('Stop appearance saves and round-trips without changing pins or identity',()=>{
+ const x=setup(),before=x.trip().days[0].timeline[0];
+ x.edit.saveStop(x.app,'sample',0,0,{label:'Arrival gate (optional)',time:'09:00',placeIcon:'station',optional:true});
+ const saved=x.trip().days[0].timeline[0];
+ equal(saved,{...before,label:'Arrival gate',placeIcon:'station',optional:true});
+ const imported=x.app.importTripJSON(x.trip());const copy=x.app.store.trips[imported].days[0].timeline[0];
+ assert.equal(copy.placeIcon,'station');assert.equal(copy.optional,true);
+ const storage=x.snapshot();
+ assert.throws(()=>x.edit.saveStop(x.app,'sample',0,0,{label:'Arrival gate',placeIcon:'constructor'}),/valid place icon/);
+ assert.equal(x.snapshot(),storage);
+ x.edit.saveStop(x.app,'sample',0,0,{label:'Arrival gate',time:'09:00',placeIcon:'',optional:false});
+ equal(x.trip().days[0].timeline[0],before);
+});
 test('Cleared group fields retain an explicit override while other blank optional fields are removed',()=>{const x=setup();x.edit.saveStop(x.app,'sample',0,0,{label:'Arrival gate',area:'',note:'',subarea:''});assert.equal(x.trip().days[0].timeline[0].area,'');assert(!('note'in x.trip().days[0].timeline[0]));assert(!('subarea'in x.trip().days[0].timeline[0]));assert(x.trip().days[0].timeline[0].bookLink);});
 test('New stop gets an independent stable identity and no invented geography',()=>{const x=setup();const id=x.edit.saveStop(x.app,'sample',2,null,{label:'New place',time:'',area:'Harbour'});const stop=x.trip().days[2].timeline[0];assert.equal(stop._visitId,id);assert(id);assert(!('lat'in stop));assert(!('lon'in stop));});
 test('No-ID legacy stops sharing coordinates are assigned unique identities without changing visit data',()=>{const x=setup();x.trip().days.forEach(day=>day.timeline.forEach(stop=>delete stop._visitId));const before=x.values.get('visited_sample');x.edit.identify(x.app,'sample');const ids=x.trip().days.flatMap(day=>day.timeline.map(stop=>stop._visitId));assert.equal(new Set(ids).size,3);assert.equal(x.values.get('visited_sample'),before);});

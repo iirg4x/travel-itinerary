@@ -47,3 +47,9 @@ html[data-input-modality=keyboard] .trip-edit-field:has(:focus),html[data-input-
  .trip-edit-field {grid-template-columns:minmax(0,1fr);gap:0;}
  .trip-edit-field input {text-align:left;}
 }
+
+.stop-icon-field {display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;}
+#sfIconPreview {display:grid;place-items:center;flex:none;color:var(--accent);pointer-events:none;}
+#sfIconPreview .place-glyph {width:20px;height:20px;}
+.stop-icon-field select {width:auto;max-width:100%;}
+.trip-edit-field #sfOptional {display:block;justify-self:end;width:20px;height:20px;min-height:0;margin-inline-end:2px;appearance:auto;accent-color:var(--accent);cursor:pointer;}

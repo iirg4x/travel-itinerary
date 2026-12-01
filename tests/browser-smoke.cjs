@@ -159,6 +159,31 @@ async function run(engine, base) {
     await importMenu.getByRole('button',{name:'Open Japan example'}).tap();
     await page.waitForURL('**/#/trip/japan-example-v2/day/1');
     assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('trips_v1'))),withExample,'reopening keeps the same copy and does not rewrite it');
+    await page.locator('.day-choice[data-day="2"]').tap();
+    await page.waitForURL('**/#/trip/japan-example-v2/day/3');
+    const japanRows=page.locator('.itinerary-groups .companion-stop');
+    const ropeway=japanRows.filter({hasText:'Mt. Fuji Panoramic Ropeway'});
+    await ropeway.locator('.stop-optional').waitFor();
+    assert.equal(await ropeway.locator('.stop-name').innerText(),'Mt. Fuji Panoramic Ropeway');
+    assert.deepEqual(await japanRows.locator('[data-place-icon]').evaluateAll(nodes=>nodes.map(node=>node.dataset.placeIcon)),['bus','station','park','cable','bus','hotel']);
+    assert.deepEqual(await page.locator('.stop-status[aria-hidden="false"]').allTextContents(),['Next']);
+    const screenshotRoot=process.env.SMOKE_ARTIFACTS;
+    if(screenshotRoot){fs.mkdirSync(screenshotRoot,{recursive:true});await page.screenshot({path:path.join(screenshotRoot,engine+'-japan-timeline.png')});}
+    await page.getByRole('button',{name:'Edit itinerary'}).tap();
+    await ropeway.getByRole('button',{name:'Edit Mt. Fuji Panoramic Ropeway'}).tap();
+    const japanStopEditor=page.locator('#stopEditForm');
+    assert.equal(await japanStopEditor.locator('#sfIcon').inputValue(),'cable');
+    assert.equal(await japanStopEditor.locator('#sfOptional').isChecked(),true);
+    await japanStopEditor.locator('#sfIcon').selectOption('scenic');
+    await japanStopEditor.locator('#sfOptional').uncheck();
+    await japanStopEditor.getByRole('button',{name:'Save',exact:true}).tap();
+    await ropeway.locator('[data-place-icon="scenic"]').waitFor();
+    assert.equal(await ropeway.locator('.stop-optional').count(),0);
+    const savedAppearance=await page.evaluate(()=>JSON.parse(localStorage.getItem('trips_v1'))['japan-example-v2'].days[2].timeline[3]);
+    assert.equal(savedAppearance.placeIcon,'scenic');
+    assert.equal(savedAppearance.optional,undefined);
+    assert.deepEqual([savedAppearance.lat,savedAppearance.lon],[example.days[2].timeline[3].lat,example.days[2].timeline[3].lon]);
+    await page.getByRole('button',{name:'Finish editing'}).tap();
     await page.getByRole('button',{name:'Japan · Example Trip (hotel pins), back to Your Trips'}).tap();
     await libraryBar.waitFor();
     await page.evaluate(()=>{
@@ -182,7 +207,7 @@ async function run(engine, base) {
     const progress=async()=>page.evaluate(()=>{
       const area=document.querySelector('.itinerary-area');
       const rows=[...area.querySelectorAll('.companion-stop')];
-      return {rail:getComputedStyle(area,'::after').backgroundImage,dots:rows.map(row=>getComputedStyle(row.querySelector('.rail-dot'),'::before').backgroundColor)};
+      return {rail:getComputedStyle(area,'::after').backgroundImage,dots:rows.map(row=>getComputedStyle(row.querySelector('.rail-dot .place-glyph')).color)};
     });
     const neutral=await progress();
     assert.equal(neutral.rail,'none');

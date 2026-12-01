@@ -187,7 +187,9 @@
         },
         {
           "time": "14:00",
-          "label": "Mt. Fuji Panoramic Ropeway (optional)",
+          "label": "Mt. Fuji Panoramic Ropeway",
+          "optional": true,
+          "placeIcon": "cable",
           "area": "Lake Kawaguchiko",
           "subarea": "East shore",
           "placeQuery": "Mt. Fuji Panoramic Ropeway, Fujikawaguchiko",

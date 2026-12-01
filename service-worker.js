@@ -3,21 +3,21 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v141-86b4f38c19d0ec2159776725';
+const SHELL_CACHE = 'swiss-shell-v142-865ec6093252996b1fd54e9b';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
   "./index.html": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
   "./manifest.json": "0df549072ebc145942564d8156d6ddf641f5abb934a9567becc0a04eb8f59c8e",
-  "./AI_JSON_GUIDE.md": "e19f9fb4ce45294b9e37e5f79678634ac17597bc1653e5d60996d970d2d657c0",
+  "./AI_JSON_GUIDE.md": "48a22e8c0a61adc21b3bdd2280196650dd62204f7b75bf27399d5f50c2e3b805",
   "./assets/legacy.css": "595899b903db81575fdd954313feb07f1191a47d4f91d71e9f8da6165e690920",
   "./assets/companion.css": "97131c8077a12ebca46e8a5761236476df7c4b25d19246d02d96b8aead5319a9",
   "./assets/spending.css": "508675ebf2f6cef8da6c0497144b7d7c135244b44d2b6899c344ad022eceb3dd",
   "./assets/expense-editor.css": "4b9c3d0e8b7b6f04c737897610774f54020b845f32b8f25006ee456f21c60ead",
   "./assets/currency-converter.css": "4646be205f02f4d4ed49324ffc89fa65719113c5823d5401a3b03cf884f6748e",
   "./assets/app-scale.css": "b9889265bca51fe2b49f085618cd7784d2b34c6aad570cef65bee143494474e2",
-  "./assets/itinerary.css": "21f4cccb48778e354503b2103c9662f109bb015a6704d639601e83367f1963f3",
+  "./assets/itinerary.css": "d5655601843231a6b4fb0922e1d929eac7e5267a427b1e49da588ea466a2e75f",
   "./assets/map.css": "af751c0ea808f679086c70931682798c090e6e5926a77cf668aacf3c2e6420e6",
-  "./assets/trip-editor.css": "909ce200a878140651c25c96189ba9d0258a5c1db62a52b379d1930b9e315e35",
+  "./assets/trip-editor.css": "8bf5d5da09c76933deeb12788ce729c76d68c6c98da51d530ea3e8754142d424",
   "./assets/tab-navigation.css": "6f08e2b0eae0353fee6b47bc5a53f2409f8c64d34342ab9bc34128bb8e6b0968",
   "./assets/trip-utilities.css": "44360c3cc1856f4663697b57a9be3f6894d696966fe5deb0ea509a408ea93cd9",
   "./assets/trip-library.css": "bf97b43e387a41b75937a8a08161c3985d182b6e3b23fc32cd04b2f1326d4681",
@@ -48,7 +48,8 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/overlay-scroll.js": "020d733ab21096926a2fd16fc85d660999be804abc8cdcd3bd52f9e95bf03928",
   "./assets/data.js": "4877c33d5248ed8d18d0389d82faa73e4ebc48af0284c6fe8f47e5251ff0d85a",
   "./assets/itinerary-model.js": "f0992a8ba6ce412fcf4525463a0064006e8e5aa32f8918a45e8c5975e46a1ac8",
-  "./assets/companion.js": "d21ea5dea97a30da3b665b9ebe8ef4354da871088532867a3ea38b0ab6fb1f62",
+  "./assets/place-icons.js": "ed2c1850d00ddd888eeaa5451b4e3e6054db7abb48b67d8dfb2821361f226eed",
+  "./assets/companion.js": "938fa6234771f7a7cf8f85e35e3353dcf57aedc632746a4f10cc83f8a2a43042",
   "./assets/map-card-swipe.js": "84ca320870ba34980fd06b512dbeace4a3be840ac3d76c2d31196c29b2ee31e3",
   "./assets/map-locations.js": "f50f421c352f976a2d705f6d1b98d705daba827fc92e5d882da2cc38a24c4631",
   "./assets/swiss-places.js": "d074fb53629d6840bee2897893cdfbe658bf4d8f129f57b7c7d9f0ec85223011",
@@ -60,7 +61,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/spending.js": "52dd0e02345b57b0e9b2855eaf520869ec277239f12f3f978792564aa713383f",
   "./assets/expense-editor.js": "8521b355c589f23a4df17e93f757cf8182c127d549e913b5074fdec84b8b1fe9",
   "./assets/currency-converter.js": "15c59da6186a84099307a98efb1293045f020bbe659394c1395b7986ae545a5d",
-  "./assets/trip-editor.js": "8ce48e7e9d7e63d006cc0a995d2725776880a9c17cb689db3b6089c54c269237",
+  "./assets/trip-editor.js": "d753ad628659277710b024d5c8b768e17b0aab445dbeb7fe956dd6cba986553e",
   "./assets/day-sharing.js": "4b57ca2b7a3a221ff2191e4b019f1c574dbe5c1d2fc78ede38087c380c9c77db",
   "./assets/tickets.js": "1026baf17daead39effb2b2cc598972027506ad1e021c3c4de27e60d8e5f0fb0",
   "./assets/ticket-transfer.js": "51444e6d48cf6f5cb9aa2da4a9ebe1f79ebbf7b8aa3ddb250f79b8e99bbbea41",
@@ -73,7 +74,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/trip-covers/austria.webp": "2fba6810acf0d1e00e21f5149f0f701f3a4d876f55fb5a74841c23e18e21ed77",
   "./assets/trip-covers/japan.webp": "c87b48cd73966516c5f187da7c9087c08b4fb39cf23151945d4f99b823002a7d",
   "./assets/trip-covers/default.webp": "0fbe45401b12dfbb005dd15f77a917b238375267d583f6ced2561a1001aa4ffd",
-  "./assets/examples/japan-example.json": "bbbca1d4466a063d2d14cee229a600c4cea6bdc113ce47793b595ad91688da1f",
+  "./assets/examples/japan-example.json": "a418d18b8169e32f87d9ebfdeb1efe13686bd3eb2a41d74188604929270e14bb",
   "./assets/initial-state.js": "228c5b7493a893b7303c547441b4269b37f46acb6d0938296efed247d405b7c8",
   "./assets/vendor/leaflet/leaflet.js": "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a",
   "./assets/vendor/leaflet/leaflet.css": "337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303",
@@ -101,7 +102,7 @@ const RUNTIME_CACHE = 'swiss-runtime-v1';
 const SHELL_ASSETS = [
   './', './index.html', './manifest.json', './AI_JSON_GUIDE.md',
   './assets/legacy.css', './assets/companion.css', './assets/spending.css', './assets/expense-editor.css', './assets/currency-converter.css', './assets/app-scale.css', './assets/itinerary.css', './assets/map.css', './assets/trip-editor.css', './assets/tab-navigation.css', './assets/trip-utilities.css', './assets/trip-library.css', './assets/overlay-scroll.css', './assets/gestures.css',
-  './assets/motion.js', './assets/app.js', './assets/dates.js', './assets/exchange-rates.js', './assets/map-view.js', './assets/router.js', './assets/sheet-dialog.js', './assets/sheet-drag.js', './assets/spending-report.js', './assets/storage.js', './assets/theme.js', './assets/trip-dialogs.js', './assets/trip-secondary-views.js', './assets/trip-store.js', './assets/ui-primitives.js', './assets/backup-schema.js', './assets/storage-repository.js', './assets/trip-presenters.js', './assets/timeline-progress.js', './assets/trip-day-swipe.js', './assets/navigation-motion.js', './assets/navigation-policy.js', './assets/overlay-scroll.js', './assets/data.js', './assets/itinerary-model.js', './assets/companion.js',
+  './assets/motion.js', './assets/app.js', './assets/dates.js', './assets/exchange-rates.js', './assets/map-view.js', './assets/router.js', './assets/sheet-dialog.js', './assets/sheet-drag.js', './assets/spending-report.js', './assets/storage.js', './assets/theme.js', './assets/trip-dialogs.js', './assets/trip-secondary-views.js', './assets/trip-store.js', './assets/ui-primitives.js', './assets/backup-schema.js', './assets/storage-repository.js', './assets/trip-presenters.js', './assets/timeline-progress.js', './assets/trip-day-swipe.js', './assets/navigation-motion.js', './assets/navigation-policy.js', './assets/overlay-scroll.js', './assets/data.js', './assets/itinerary-model.js', './assets/place-icons.js', './assets/companion.js',
   './assets/map-card-swipe.js',
   './assets/map-locations.js','./assets/swiss-places.js','./assets/swiss-places-data.js',
   './assets/map-atlas.js','./assets/map-basemap.js','./assets/atlas/overview.json',

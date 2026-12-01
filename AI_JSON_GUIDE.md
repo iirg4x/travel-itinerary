@@ -239,6 +239,8 @@ The following is a fictional one-day trip. `jsonc` comments explain optional val
 | `lat` / `lon` | number | Optional exact location; supply both together in decimal degrees. |
 | `note` | string | Context, atmosphere, or a short explanation. |
 | `kind` | enum | `"normal"`, `"highlight"`, or `"sleep"`. Use highlights sparingly. |
+| `placeIcon` | string | Optional override for the timeline icon: `pin`, `park`, `bus`, `station`, `train`, `cable`, `airport`, `hotel`, `food`, `landmark`, `scenic`, `walk`, `car`, `shop`, `boat`. Omit for automatic selection. |
+| `optional` | boolean | Use `true` for a skippable stop. This shows the Optional badge; keep “(optional)” out of the label. |
 | `stopInfo` | object | Optional `parking`, `fee`, `hours`, `duration`, and `tip` fields. |
 | `bookLink` | `{label, url}` | Optional readable label and verified HTTP(S) booking URL. |
 

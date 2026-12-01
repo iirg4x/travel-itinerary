@@ -3,6 +3,7 @@ import { isoLocal } from './dates.js';
 import { ItineraryModel } from './itinerary-model.js';
 import { googleStopURL, resolveMapLocations } from './map-locations.js';
 import { AppMotion } from './motion.js';
+import { optionalStop, placeIconFor, placeIconSVG, stopDisplayLabel } from './place-icons.js';
 import { View } from './router.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
@@ -48,15 +49,15 @@ class CompanionTripView extends View {
    (!stops.length?'<div class="companion-empty-day"><h2>No stops for this day</h2></div>':'');
  }
  renderStop(s,i,next,visits,context){
-  const done=!!(s._visitId&&visits[s._visitId]),active=i===next;
+  const done=!!(s._visitId&&visits[s._visitId]),active=i===next,optional=optionalStop(s),icon=placeIconFor(s);
   const url=googleStopURL(s,context),rowKey=s._visitId?'visit:'+s._visitId:'index:'+i;
-  const label=esc(s.label||'Stop'),editing=this.app._editingTripId===this.trip.id;
-  const meta=(s.time?'<span class="stop-time">'+esc(s.time)+'</span>':'')+('<span class="stop-status" aria-hidden="'+!active+'">Next</span>');
+  const label=esc(stopDisplayLabel(s)),editing=this.app._editingTripId===this.trip.id;
+  const meta=(s.time?'<span class="stop-time">'+esc(s.time)+'</span>':'')+('<span class="stop-status" aria-hidden="'+!active+'">Next</span>')+(optional?'<span class="stop-optional">Optional</span>':'');
   const tag=editing?'button':url?'a':'div';
   const attributes=editing?' type="button" aria-label="Edit '+label+'"':url?' href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Open '+label+' in Google Maps"':'';
-  const title='<'+tag+' class="stop-title" data-stop-title="'+i+'"'+attributes+(s.time||active?' aria-describedby="stop-meta-'+i+'"':'')+'>'+
+  const title='<'+tag+' class="stop-title" data-stop-title="'+i+'"'+attributes+(s.time||active||optional?' aria-describedby="stop-meta-'+i+'"':'')+'>'+
    ('<span class="stop-meta" id="stop-meta-'+i+'">'+meta+'</span>')+'<span class="stop-name">'+label+'</span></'+tag+'>';
-  return '<article class="companion-stop'+(active?' next-stop':'')+(done?' visited':'')+'" data-stop="'+i+'" data-stop-key="'+esc(rowKey)+'"><span class="rail-dot" aria-hidden="true"></span><div class="stop-main">'+title+'</div><button type="button" class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+label+'"><span class="visit-circle">'+cIcon('check')+'</span><span>'+(done?'Visited':'Mark visited')+'</span></button></article>';
+  return '<article class="companion-stop'+(active?' next-stop':'')+(done?' visited':'')+(optional?' optional-stop':'')+'" data-stop="'+i+'" data-stop-key="'+esc(rowKey)+'"><span class="rail-dot" data-place-icon="'+icon+'" aria-hidden="true">'+placeIconSVG(icon)+'</span><div class="stop-main">'+title+'</div><button type="button" class="visit-toggle" data-visit="'+i+'" aria-pressed="'+done+'" aria-label="'+(done?'Undo visit to ':'Mark visited: ')+label+'"><span class="visit-circle">'+cIcon('check')+'</span><span>'+(done?'Visited':'Mark visited')+'</span></button></article>';
  }
  // A visit updates existing DOM; replacing the rail nodes would snap their
  // size/color instead of letting CSS interpolate from the previous state.
@@ -70,11 +71,11 @@ class CompanionTripView extends View {
    if(stop._visitId)row.dataset.stopKey='visit:'+stop._visitId;
    row.querySelector('.stop-status').setAttribute('aria-hidden',String(!active));
    const title=row.querySelector('[data-stop-title]');
-   if(stop.time||active)title.setAttribute('aria-describedby','stop-meta-'+i);
+   if(stop.time||active||optionalStop(stop))title.setAttribute('aria-describedby','stop-meta-'+i);
    else title.removeAttribute('aria-describedby');
    const button=row.querySelector('[data-visit]');
    button.setAttribute('aria-pressed',String(done));
-   button.setAttribute('aria-label',(done?'Undo visit to ':'Mark visited: ')+(stop.label||'Stop'));
+   button.setAttribute('aria-label',(done?'Undo visit to ':'Mark visited: ')+stopDisplayLabel(stop));
    button.lastElementChild.textContent=done?'Visited':'Mark visited';
   });
   this.layoutTimeline();
@@ -121,15 +122,13 @@ class CompanionTripView extends View {
   }
   const rails=[...this.el.querySelectorAll('.itinerary-area')].map(area=>{
    const rect=area.getBoundingClientRect(),rows=[...area.querySelectorAll('.companion-stop')];
-   const markers=rows.map(row=>{const position=row.getBoundingClientRect(),dot=row.querySelector('.rail-dot');return {dot,visited:row.classList.contains('visited'),y:position.top-rect.top+(dot?dot.offsetTop+dot.offsetHeight/2:0),x:dot?rect.left+7.5-position.left-dot.offsetLeft-dot.offsetWidth/2:0};});
+   const markers=rows.map(row=>{const position=row.getBoundingClientRect(),dot=row.querySelector('.rail-dot');return {visited:row.classList.contains('visited'),y:position.top-rect.top+(dot?dot.offsetTop+dot.offsetHeight/2:0)};});
    const points=markers.map(marker=>marker.y),start=points.length?Math.min(...points):0,end=points.length?Math.max(...points):0;
-   return {area,start,length:end-start,markers,progress:timelineProgress(markers,area.nextElementSibling?20:0)};
+   return {area,start,length:end-start,hasMarkers:markers.length>0,progress:timelineProgress(markers,area.nextElementSibling?20:0)};
   });
-  rails.forEach(({area,start,length,markers,progress})=>{
-   area.style.setProperty('--rail-start',start+'px');area.style.setProperty('--rail-length',length+'px');area.style.setProperty('--rail-visible',markers.length?'1':'0');
+  rails.forEach(({area,start,length,hasMarkers,progress})=>{
+   area.style.setProperty('--rail-start',start+'px');area.style.setProperty('--rail-length',length+'px');area.style.setProperty('--rail-visible',hasMarkers?'1':'0');
    area.style.setProperty('--rail-progress',progress.map(({start,length,fade})=>'linear-gradient(to bottom,var(--rail-accent),'+(fade?'transparent':'var(--rail-accent)')+') 0 '+start+'px / 1px '+length+'px no-repeat').join(',')||'none');
-   // Subarea indentation moves the text horizontally; markers stay on the rail.
-   markers.forEach(({dot,x})=>{if(dot)dot.style.transform=Math.abs(x)>.01?'translateX('+x+'px)':'';});
   });
   this._railFrame=this._editorMotionDriver||this._editorMotion?.some(motion=>motion.playState==='running'||motion.pending)?requestAnimationFrame(()=>this.layoutTimeline()):0;
  }
