@@ -62,8 +62,7 @@ function tripDaySelector(t,index,{spending=false,anchor,compact=true}={}){
  };
  const tiles=t.days.map((day,i)=>{
   const date=t.dayDate(i),selected=i===index;
-  const arcOffset=compact&&Number.isInteger(index)?' data-arc-offset="'+Math.max(-2,Math.min(2,i-index))+'"':'';
-  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'"'+(i===anchor?' data-day-anchor':'')+arcOffset+' aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'">'+face(date.toLocaleDateString('en',{weekday:'short'}),date.getDate())+'</button>';
+  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'"'+(i===anchor?' data-day-anchor':'')+' aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'">'+face(date.toLocaleDateString('en',{weekday:'short'}),date.getDate())+'</button>';
  }).join('');
  return '<div class="day-selector'+(compact?' day-slider':'')+'" aria-label="'+(spending?'Choose spending day':'Choose day')+'">'+tiles+'</div>';
 }
@@ -99,69 +98,78 @@ function centerTripDay(root,{from,smooth=false,onFrame}={}){
  frameId=requestAnimationFrame(tick);
 }
 
-// Keep the gesture on the stable outlet while selecting a date replaces its
-// view. It is the finger, not a new centering animation, that owns the rail.
-let dayDrag=null;
+// Preview only the rail while held. A single committed click on release
+// goes through the same selection handler as a tap or keyboard activation.
+let dayDrag=null,releaseRoot=null;
 function dayRailNavigation(root){
- return dayDrag?.selecting&&dayDrag.current()?.closest('#outlet')===root.closest('#outlet')
-  ? {resetScroll:false,keepScroll:true,replaceHistory:dayDrag.crossed}
-  : {};
+ return root===releaseRoot?{resetScroll:false,keepScroll:true}:{};
 }
 function lockDayRailDrag(root,strip,stopScroll){
  const scope=strip.closest('#outlet');
  if(!scope)return ()=>{};
- const viewClass=['trip-view','map-route','spending-view'].find(key=>root.classList.contains(key));
- if(!viewClass)return ()=>{};
- const current=()=>scope.querySelector(':scope > .'+viewClass+' .day-slider');
+ let abortDrag;
  const down=e=>{
   if(dayDrag||!e.isPrimary||e.button!==0)return;
-  const drag={id:e.pointerId,x:e.clientX,y:e.clientY,scroll:strip.scrollLeft,axis:null,current,selecting:false,crossed:false};
+  const tiles=[...strip.children],original=strip.querySelector('.day-choice.selected');
+  const all=root.querySelector('.spend-toolbar [data-all-days]');
+  const allWasSelected=all?.getAttribute('aria-pressed')==='true';
+  const drag={id:e.pointerId,x:e.clientX,y:e.clientY,scroll:strip.scrollLeft,axis:null};
+  let preview=original;
   dayDrag=drag;
+  const paint=next=>{
+   if(next===preview)return;
+   const faces=captureTripDayFaces(root);
+   preview?.classList.remove('selected');
+   preview?.setAttribute('aria-current','false');
+   next?.classList.add('selected');
+   next?.setAttribute('aria-current','date');
+   if(all)all.setAttribute('aria-pressed',String(!next&&allWasSelected));
+   preview=next;
+   animateTripDayFaces(root,faces);
+  };
   const move=event=>{
    if(event.pointerId!==drag.id)return;
-   const rail=current();
-   if(!rail){finish(event);return;}
    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
    if(!drag.axis&&Math.max(Math.abs(dx),Math.abs(dy))>=8){
     drag.axis=Math.abs(dx)>Math.abs(dy)*1.25?'x':'y';
     if(drag.axis==='x'){
-     stopScroll();drag.scroll=rail.scrollLeft;
-     if(event.isTrusted)scope.setPointerCapture?.(event.pointerId);
+     stopScroll();drag.scroll=strip.scrollLeft;
+     if(event.isTrusted)try{scope.setPointerCapture(event.pointerId);}catch{}
     }
    }
-   if(drag.axis!=='x')return;
+   if(drag.axis!=='x'||!tiles.length)return;
    if(event.cancelable)event.preventDefault();
-   rail.scrollLeft=drag.scroll-dx;
-   // Slots have equal widths; a face's scale/tilt never affects hit geometry.
-   const [first,second]=rail.children;
-   if(!first)return;
-   const firstBox=first.getBoundingClientRect(),nextBox=second?.getBoundingClientRect();
-   const middle=rail.getBoundingClientRect().left+rail.clientWidth/2;
-   const step=nextBox?nextBox.left-firstBox.left:0;
-   const at=step>0?Math.round((middle-firstBox.left-firstBox.width/2)/step):0;
-   const nearest=rail.children[Math.max(0,Math.min(rail.childElementCount-1,at))];
-   if(nearest?.getAttribute('aria-current')==='false'){
-    drag.selecting=true;
-    try{nearest.click();drag.crossed=current()?.querySelector('[aria-current="date"]')?.dataset.day===nearest.dataset.day||drag.crossed;}
-    finally{drag.selecting=false;}
-   }
+   strip.scrollLeft=drag.scroll-dx;
+   // Slots have equal widths; face scale never affects hit geometry.
+   const first=tiles[0].getBoundingClientRect(),second=tiles[1]?.getBoundingClientRect();
+   const middle=strip.getBoundingClientRect().left+strip.clientWidth/2;
+   const step=second?second.left-first.left:0;
+   const index=step>0?Math.round((middle-first.left-first.width/2)/step):0;
+   paint(tiles[Math.max(0,Math.min(tiles.length-1,index))]);
   };
   const suppress=event=>{
    if(drag.axis&&event.detail){event.preventDefault();event.stopImmediatePropagation();}
   };
-  const finish=event=>{
+  const finish=(event,disposed=false)=>{
    if(event&&event.pointerId!==drag.id)return;
-   dayDrag=null;
+   dayDrag=null;abortDrag=null;
    window.removeEventListener('pointermove',move);
    window.removeEventListener('pointerup',finish);
    window.removeEventListener('pointercancel',finish);
    window.removeEventListener('blur',blur);
-   // Suppress the real click synthesized by a drag, not the date changes above.
+   // Suppress the browser's synthetic click, not the single explicit commit.
    setTimeout(()=>scope.removeEventListener('click',suppress,true),0);
-   const active=current()?.closest('.'+viewClass);
-   if(active&&drag.axis==='x')centerTripDay(active,{smooth:!window.matchMedia('(prefers-reduced-motion: reduce)').matches});
+   if(disposed||drag.axis!=='x')return;
+   if(event?.type==='pointerup'&&preview&&preview!==original){
+    releaseRoot=root;
+    try{preview.click();}finally{releaseRoot=null;}
+   }else{
+    paint(original);
+    centerTripDay(root,{smooth:!window.matchMedia('(prefers-reduced-motion: reduce)').matches});
+   }
   };
   const blur=()=>finish();
+  abortDrag=()=>finish(null,true);
   scope.addEventListener('click',suppress,true);
   window.addEventListener('pointermove',move,{passive:false});
   window.addEventListener('pointerup',finish);
@@ -169,7 +177,7 @@ function lockDayRailDrag(root,strip,stopScroll){
   window.addEventListener('blur',blur);
  };
  strip.addEventListener('pointerdown',down);
- return ()=>strip.removeEventListener('pointerdown',down);
+ return ()=>{abortDrag?.();strip.removeEventListener('pointerdown',down);};
 }
 
 function mountTripDayAnchor(root,options){
@@ -200,9 +208,7 @@ function mountTripDayAnchor(root,options){
  strip.addEventListener('scroll',updateEdges,{passive:true});
  const releaseDrag=strip.classList.contains('day-slider')?lockDayRailDrag(root,strip,stopScroll):null;
  strip.addEventListener('wheel',stopScroll,{passive:true});
- const held=dayDrag?.selecting&&dayDrag.current()===strip;
- if(held&&Number.isFinite(options?.from))strip.scrollLeft=options.from;
- else centerTripDay(root,{...options,onFrame:updateEdges});
+ centerTripDay(root,{...options,onFrame:updateEdges});
  measure();
  updateEdges();
  const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
@@ -218,10 +224,10 @@ function mountTripDayAnchor(root,options){
 }
 
 // Sample the current visual pose rather than the layout dimensions. A second
-// selection can continue from an in-flight scale, tilt or color without a jump.
+// selection can continue from an in-flight scale or color without a jump.
 function dayFacePose(face){
- const {scale,rotate,translate,backgroundColor,color}=getComputedStyle(face);
- return {scale,rotate,translate,backgroundColor,color};
+ const {scale,backgroundColor,color}=getComputedStyle(face);
+ return {scale,backgroundColor,color};
 }
 function captureTripDayFaces(root){
  if(!root||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
@@ -233,12 +239,14 @@ function captureTripDayFaces(root){
   all:all?dayFacePose(all):null
  };
 }
+const faceAnimations=new WeakMap();
 function animateTripDayFaces(root,before){
  if(!before)return;
  const animate=(face,from)=>{
   if(!face?.animate||!from)return;
+  faceAnimations.get(face)?.cancel();
   const to=dayFacePose(face);
-  if(Object.keys(to).some(key=>from[key]!==to[key]))face.animate([from,to],dayMotion);
+  if(Object.keys(to).some(key=>from[key]!==to[key]))faceAnimations.set(face,face.animate([from,to],dayMotion));
  };
  for(const face of root.querySelectorAll('.day-slider .day-face'))animate(face,before.faces.get(face.parentElement.dataset.day));
  animate(root.querySelector('.spend-toolbar [data-all-days]'),before.all);

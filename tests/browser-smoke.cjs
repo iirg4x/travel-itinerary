@@ -284,18 +284,18 @@ async function run(engine, base) {
         const {scale,rotate,translate}=getComputedStyle(face);
         return [scale,rotate,translate];
       });
-      return {width,height,faces};
+      return {width,height,faces,tileWidth:rail.firstElementChild.getBoundingClientRect().width};
     });
     const tripSliderPose=await sliderPose();
-    const phoneNarrowSliderWidth=async()=>{
+    const phoneNarrowTileWidth=async()=>{
       await page.setViewportSize({width:320,height:568});
       await selectedDayIsCentered();
-      const width=(await sliderPose()).width;
+      const width=(await sliderPose()).tileWidth;
       await page.setViewportSize(savedViewport);
       await selectedDayIsCentered();
       return width;
     };
-    const tripNarrowWidth=await phoneNarrowSliderWidth();
+    const tripNarrowWidth=await phoneNarrowTileWidth();
     const swipeDay=async(viewSelector,dx,dy,selector)=>page.evaluate(({viewSelector,dx,dy,selector})=>{
       const view=document.querySelector(viewSelector),target=selector===':scope'?view:view.querySelector(selector),rect=target.getBoundingClientRect();
       const x=rect.left+rect.width/2,y=rect.top+Math.min(24,rect.height/2);
@@ -660,7 +660,24 @@ async function run(engine, base) {
     await page.waitForURL('**/#/trip/bellora/map/3');
     await selectedDayIsCentered();
     await page.waitForFunction(()=>[...document.querySelectorAll('#outlet .day-face')].every(face=>!face.getAnimations().length));
+    const assertEdgeToEdge=async()=>{
+      const geometry=await page.locator('#outlet .day-slider').evaluate(rail=>{
+        const box=rail.getBoundingClientRect();
+        const inner=rail.querySelector('[aria-current="date"] .day-face');
+        const shown=[...rail.children].filter(tile=>{
+          const {left,right}=tile.firstElementChild.getBoundingClientRect();
+          return left>box.left+16&&right<box.right-16;
+        });
+        return {left:box.left,right:box.right,viewport:innerWidth,shown:shown.length,
+          mask:getComputedStyle(rail).maskImage,interiorOpacity:getComputedStyle(inner).opacity};
+      });
+      assert.ok(Math.abs(geometry.left)<1&&Math.abs(geometry.right-geometry.viewport)<1,'day row extends to the phone edges');
+      assert.ok(geometry.shown>=5,'at least five middle dates are fully visible');
+      assert.match(geometry.mask,/linear-gradient/,'only the edge of this full-width row is masked');
+      assert.equal(geometry.interiorOpacity,'1');
+    };
     assert.deepEqual(await sliderPose(),tripSliderPose,'Map and Trip use identical date slider dimensions and poses');
+    await assertEdgeToEdge();
 
     await page.locator('#tabbar [data-tab="spend"]').tap();
     await page.waitForFunction(()=>!document.querySelector('.tab-motion-stage'));
@@ -668,8 +685,12 @@ async function run(engine, base) {
     await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
     assert.equal(await page.locator('.spend-description').textContent(),'Total Spent');
-    assert.deepEqual(await sliderPose(),tripSliderPose,'Spending, Map and Trip use the same rail and tile dimensions');
-    assert.ok(Math.abs(await phoneNarrowSliderWidth()-tripNarrowWidth)<1,'Trip matches the narrower Spending rail too');
+    const spendPose=await sliderPose();
+    assert.ok(spendPose.width<tripSliderPose.width,'Spending leaves room for the summary actions');
+    assert.equal(spendPose.height,tripSliderPose.height);
+    assert.ok(Math.abs(spendPose.tileWidth-tripSliderPose.tileWidth)<1,'all three tabs use matching date tile sizes');
+    assert.deepEqual(spendPose.faces,tripSliderPose.faces,'all three tabs use flat tiles with the same scales');
+    assert.ok(Math.abs(await phoneNarrowTileWidth()-tripNarrowWidth)<1,'Trip matches the narrower Spending tiles too');
     const spendingTileSizes=()=>spendDates.evaluate(rail=>{
       const selected=rail.querySelector('.day-choice.selected .day-face');
       const rest=[...rail.querySelectorAll('.day-choice:not(.selected) .day-face')];
@@ -697,18 +718,7 @@ async function run(engine, base) {
         outlineFree:getComputedStyle(view.querySelector('#addExpBtn')).backgroundColor==='rgba(0, 0, 0, 0)'};
     });
     assert.deepEqual(spendingGeometry,{toolbar:true,below:true,centered:true,largeRing:true,balanced:true,outlineFree:true});
-    const fan=await spendDates.evaluate(rail=>{
-      const frame=rail.getBoundingClientRect(),tiles=[...rail.querySelectorAll('.day-choice')];
-      const full=tiles.filter(tile=>{const r=tile.getBoundingClientRect();return r.left>=frame.left-1&&r.right<=frame.right+1;});
-      const peek=tiles.filter(tile=>{const r=tile.getBoundingClientRect();return r.right>frame.left&&r.left<frame.right&&!full.includes(tile);});
-      const poses=items=>items.map(tile=>{
-        const {rotate,translate}=getComputedStyle(tile.firstElementChild);
-        return [rotate,Math.round(parseFloat(translate.split(' ')[1]))||0];
-      });
-      return {full:poses(full),peek:poses(peek),
-        faded:rail.dataset.railLeft==='true'&&rail.dataset.railRight==='true'&&getComputedStyle(rail).maskImage.includes('linear-gradient')};
-    });
-    assert.deepEqual(fan,{full:[['-5deg',2],['0deg',0],['5deg',2]],peek:[['-10deg',9],['10deg',9]],faded:true});
+    assert.ok(spendPose.faces.every(([,rotate,translate])=>rotate==='none'&&translate==='none'),'the Spending rail is flat too');
     await page.emulateMedia({reducedMotion:'no-preference'});
     const spendDayMotion=await page.evaluate(async()=>{
       const spending=document.querySelector('.spending-view'),old=spending.querySelector('.spend-day-content');
@@ -724,10 +734,9 @@ async function run(engine, base) {
       const end=current.scrollLeft;
       return {...result,continuous:Math.abs(start-first)<=1&&new Set(samples.filter(x=>x>Math.min(start,end)+1&&x<Math.max(start,end)-1)).size>=3,
         tileScales:tileScales.length>0,
-        arcMotion:tileScales.some(frames=>frames[0].translate!==frames[1].translate),
         noFade:tileScales.every(frames=>frames.every(frame=>frame.scale&&!('opacity' in frame)))};
     });
-    assert.deepEqual(spendDayMotion,{oldRemoved:true,animations:0,layer:false,continuous:true,tileScales:true,arcMotion:true,noFade:true});
+    assert.deepEqual(spendDayMotion,{oldRemoved:true,animations:0,layer:false,continuous:true,tileScales:true,noFade:true});
     await page.waitForFunction(()=>[...document.querySelectorAll('.spending-view .day-face')].every(node=>!node.getAnimations().length));
     assert.equal(await spendingTileSizes(),true);
     await page.emulateMedia({reducedMotion:'reduce'});
@@ -748,9 +757,9 @@ async function run(engine, base) {
     await allDays.and(page.locator('[aria-pressed="true"]')).waitFor();
     const flat=await spendDates.locator('.day-face').evaluateAll(faces=>{
       const center=face=>{const box=face.getBoundingClientRect();return box.top+box.height/2;};
-      return faces.every(face=>getComputedStyle(face).rotate==='0deg'&&Math.abs(center(face)-center(faces[0]))<1);
+      return faces.every(face=>getComputedStyle(face).rotate==='none'&&Math.abs(center(face)-center(faces[0]))<1);
     });
-    assert.equal(flat,true,'All Days flattens both full dates and edge previews');
+    assert.equal(flat,true,'All Days keeps the date faces flat and aligned');
     assert.equal(await page.locator('.spend-description').textContent(),'Total Spent');
     assert.equal(await page.getByText('Original amounts',{exact:true}).count(),0);
     const fullTripPositions=await spendingLabelPositions();
@@ -776,11 +785,14 @@ async function run(engine, base) {
     await page.waitForFunction(()=>document.querySelector('.spend-toolbar .day-selector').dataset.railRight==='false');
     await spendDates.locator('[data-day="2"]').evaluate(tile=>tile.click());
     await selectedDayIsCentered();
-    // These moves occur before pointerup, including across a view rebuild.
-    const dragDial=async(dx,dy,nextDx,nextDy)=>page.evaluate(({dx,dy,nextDx,nextDy})=>{
+    // Preview the dial without changing any page state before pointerup.
+    const dragDial=async(dx,dy,nextDx,nextDy,finishType="pointerup")=>page.evaluate(({dx,dy,nextDx,nextDy,finishType})=>{
       const current=()=>document.querySelector('#outlet .day-slider');
+      const body=()=>document.querySelector('#outlet .spend-day-content,#outlet .companion-timeline,#outlet .map-stage');
+      const originalBody=body();
       const read=()=>({day:current().querySelector('[aria-current="date"]')?.dataset.day,
-        x:current().scrollLeft,y:current().scrollTop,history:history.length});
+        x:current().scrollLeft,y:current().scrollTop,history:history.length,path:location.hash,
+        sameBody:body()===originalBody,committed:__app.lastDay('bellora')});
       const rail=current(),tile=rail.querySelector('[aria-current="date"]'),box=tile.getBoundingClientRect();
       const x=box.left+box.width/2,y=box.top+box.height/2;
       const event=(name,mx,my,target=window)=>target.dispatchEvent(new PointerEvent(name,{
@@ -789,14 +801,20 @@ async function run(engine, base) {
       const start=read();event('pointerdown',0,0,tile);
       event('pointermove',dx,dy);const first=read();
       event('pointermove',nextDx,nextDy);const second=read();
-      event('pointerup',nextDx,nextDy);return {start,first,second};
-    },{dx,dy,nextDx,nextDy});
+      event(finishType,nextDx,nextDy);return {start,first,second,end:read()};
+    },{dx,dy,nextDx,nextDy,finishType});
     const vertical=await dragDial(-6,48,-85,54);
     assert.deepEqual(vertical.first,vertical.start,'vertical intent does not move or select the date rail');
     assert.deepEqual(vertical.second,vertical.start,'a vertical drag never switches axes');
     const horizontal=await dragDial(-40,2,-102,28);
     assert.equal(horizontal.first.day,'3','the first centered date is selected while the finger is down');
-    assert.equal(horizontal.second.day,'4','selection follows the finger across the replacement view');
+    assert.equal(horizontal.second.day,'4','selection follows the finger across more than one date');
+    for(const state of [horizontal.first,horizontal.second]){
+      assert.equal(state.sameBody,true,'Spending contents stay mounted while dragging');
+      assert.equal(state.committed,horizontal.start.committed,'Spending does not persist an intermediate date');
+    }
+    assert.equal(horizontal.end.committed,4);
+    assert.equal(horizontal.end.sameBody,false);
     assert.equal(horizontal.first.x-horizontal.start.x,40,'the first selection does not snap the finger-driven rail');
     assert.equal(horizontal.second.x-horizontal.start.x,102,'the rail stays under the finger across successive dates');
     assert.equal(horizontal.second.y,0,'the rail never moves vertically');
@@ -807,8 +825,64 @@ async function run(engine, base) {
     const tripDrag=await dragDial(40,2,102,20);
     assert.equal(tripDrag.first.day,'3');
     assert.equal(tripDrag.second.day,'2');
-    assert.equal(tripDrag.second.history-tripDrag.start.history,1,'one continuous drag creates only one history entry');
+    for(const state of [tripDrag.first,tripDrag.second]){
+      assert.equal(state.history,tripDrag.start.history,'no history entry before release');
+      assert.equal(state.path,tripDrag.start.path);
+      assert.equal(state.sameBody,true,'Trip timeline stays mounted while dragging');
+    }
+    assert.equal(tripDrag.end.history-tripDrag.start.history,1,'release creates only one history entry');
     await page.waitForURL('**/#/trip/bellora/day/3');
+    await selectedDayIsCentered();
+    await assertEdgeToEdge();
+    await page.locator('#tabbar [data-tab="map"]').tap();
+    await page.waitForURL('**/#/trip/bellora/map/3');
+    await selectedDayIsCentered();
+    const mapCancel=await dragDial(-40,2,-102,20,'pointercancel');
+    assert.equal(mapCancel.second.day,'4');
+    assert.equal(mapCancel.end.day,'2','cancelling restores the selected date');
+    assert.equal(mapCancel.end.path,mapCancel.start.path);
+    assert.equal(mapCancel.end.sameBody,true);
+    await selectedDayIsCentered();
+    const mapDrag=await dragDial(-40,2,-102,20);
+    assert.equal(mapDrag.first.day,'3');
+    assert.equal(mapDrag.second.day,'4');
+    assert.equal(mapDrag.second.path,mapDrag.start.path);
+    assert.equal(mapDrag.second.sameBody,true,'Map keeps displaying the original route during the drag');
+    assert.equal(mapDrag.end.sameBody,false);
+    await page.waitForURL('**/#/trip/bellora/map/5');
+    await selectedDayIsCentered();
+    await dragDial(40,2,102,20);
+    await page.waitForURL('**/#/trip/bellora/map/3');
+    if(!webKit){
+      // Real browser touch input exercises capture and the synthetic-click shield.
+      await selectedDayIsCentered();
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      const touch=await page.context().newCDPSession(page);
+      const box=await page.locator('#outlet .day-slider [aria-current="date"]').boundingBox();
+      const x=box.x+box.width/2,y=box.y+box.height/2;
+      const send=(type,point)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
+      await send('touchStart',{x,y});
+      await send('touchMove',{x:x-18,y});
+      await send('touchMove',{x:x-52,y});
+      await page.locator('#outlet .day-slider [data-day="3"][aria-current="date"]').waitFor();
+      assert.match(page.url(),/\/map\/3$/,'trusted touch does not replace the route before release');
+      const previewMotion=await page.locator('#outlet .day-slider [data-day="3"] .day-face').evaluate(face=>
+        face.getAnimations().some(animation=>{
+          const frames=animation.effect.getKeyframes();
+          return Number(frames[0].scale)<Number(frames.at(-1).scale)&&frames[0].backgroundColor!==frames.at(-1).backgroundColor;
+        }));
+      assert.equal(previewMotion,true,'preview animates scale and color while still held');
+      await send('touchEnd');
+      await page.waitForURL('**/#/trip/bellora/map/4');
+      await selectedDayIsCentered();
+      await page.waitForFunction(()=>document.querySelector('#outlet .day-slider').getAnimations().length===0);
+      const previous=await page.locator('#outlet .day-slider [data-day="2"]').boundingBox();
+      await send('touchStart',{x:previous.x+previous.width/2,y:previous.y+previous.height/2});
+      await send('touchEnd');
+      await page.waitForURL('**/#/trip/bellora/map/3',{timeout:5000});
+      await touch.detach();
+      await page.emulateMedia({reducedMotion:'reduce'});
+    }
     await page.locator('#tabbar [data-tab="spend"]').tap();
     await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
