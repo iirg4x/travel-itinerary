@@ -3,6 +3,7 @@ import { SpendingModel } from './spending-model.js';
 import { spendingCategory, spendingConversion, spendingCurrencyOptions, spendingDateLabel, spendingMoney } from './spending.js';
 import { AppData } from './storage-repository.js';
 import { cIcon } from './trip-presenters.js';
+import { spendingIcon } from './spending-icons.js';
 import { CATS, esc, toast, uid } from './ui-primitives.js';
 
 'use strict';
@@ -27,7 +28,7 @@ function app_openExpenseSheet(trip, onDone, existing, options = {}) {
     <p class="expense-estimate" id="exEstimate" aria-live="polite"></p>
     <div class="expense-note-field"><label class="sr-only" for="exNote">Note (optional)</label><input id="exNote" name="note" type="text" placeholder="Add a note (optional)" autocomplete="off" value="${editing ? esc(existing.note || '') : ''}"></div>
     <label class="expense-detail-row" for="exDate"><span>Date</span><span class="expense-detail-value" aria-hidden="true"><span id="exDateValue">${esc(spendingDateLabel(date))}</span>${cIcon('chevron')}</span><input id="exDate" name="date" type="date" value="${esc(date)}" required></label>
-    <label class="expense-detail-row" for="exCat"><span>Category</span><span class="expense-detail-value" aria-hidden="true"><span id="exCatValue">${esc(spendingCategory(category))}</span>${cIcon('chevron')}</span><select id="exCat" name="category">${categoryOptions}</select></label>
+    <label class="expense-detail-row" for="exCat"><span>Category</span><span class="expense-detail-value" aria-hidden="true"><span id="exCatIcon">${spendingIcon(category)}</span><span id="exCatValue">${esc(spendingCategory(category))}</span>${cIcon('chevron')}</span><select id="exCat" name="category">${categoryOptions}</select></label>
     ${editing ? '<button type="button" class="expense-delete" id="exDel">Delete expense</button>' : ''}
   </form>`);
   ui.sheet.classList.add('expense-sheet');
@@ -42,7 +43,7 @@ function app_openExpenseSheet(trip, onDone, existing, options = {}) {
   amountEl.addEventListener('input', () => { ui.$('#exAmtMeasure').textContent = amountEl.value || '0.00'; estimate(); });
   currencyEl.addEventListener('change', () => { ui.$('#exCurValue').textContent = currencyEl.value; estimate(); });
   ui.$('#exDate').addEventListener('change', event => { ui.$('#exDateValue').textContent = spendingDateLabel(event.target.value); });
-  ui.$('#exCat').addEventListener('change', event => { ui.$('#exCatValue').textContent = spendingCategory(event.target.value); });
+  ui.$('#exCat').addEventListener('change', event => { ui.$('#exCatValue').textContent = spendingCategory(event.target.value); ui.$('#exCatIcon').innerHTML = spendingIcon(event.target.value); });
   estimate();
   ui.$('#exCancel').addEventListener('click', () => {
     if (ui.requestClose) ui.requestClose();

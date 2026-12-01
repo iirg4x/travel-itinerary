@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');
+const {CATS}=require('../assets/ui-primitives.js');
+const {spendingIcon}=require('../assets/spending-icons.js');
+const glyph=id=>spendingIcon(id).match(/data-spend-glyph="([^"]*)"/)[1];
+assert.deepEqual(Object.keys(CATS).map(glyph),['activities','food','groceries','fuel','parking','hotel','flight','public-transit','shopping','other']);
+assert.equal(glyph('Café'),'cafe');
+assert.equal(glyph('Bike rental'),'bike-rental');
+assert.equal(glyph('Mobile Data'),'mobile-data');
+assert.equal(glyph('<script>'),'other');
+assert.equal(glyph('__proto__'),'other');
+assert.ok(Object.keys(CATS).every(id=>spendingIcon(id).includes('fill-rule="evenodd"')));
+console.log('PASS Spending atlas preserves existing category keys and safely matches imported labels');
