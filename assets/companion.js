@@ -10,7 +10,7 @@ import { Storage } from './storage.js';
 import { timelineProgress } from './timeline-progress.js';
 import { attachDaySwipe } from './trip-day-swipe.js';
 import { mountTripEditing } from './trip-editor.js';
-import { cIcon, companionDayIndex, tripMainHeader, mountTripHeader, centerTripDay, mountTripDayAnchor, dayRailNavigation, companionURL, companionVisits, tripPath } from './trip-presenters.js';
+import { cIcon, companionDayIndex, tripMainHeader, tripDaySelector, mountTripHeader, centerTripDay, mountTripDayAnchor, dayRailNavigation, companionURL, companionVisits, tripPath } from './trip-presenters.js';
 import { esc, svg, toast, uid } from './ui-primitives.js';
 
 class CompanionTripView extends View {
@@ -28,7 +28,7 @@ class CompanionTripView extends View {
   const pins=resolveMapLocations(d,t).pins;
   const next=stops.findIndex(s=>!s._visitId||!visits[s._visitId]),groups=ItineraryModel.groupDay(d,t);
   const dateLabel=t.dayDate(this.idx).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  return tripMainHeader(t,this.idx)+(days.length?'<div class="day-caption"><button type="button" class="day-counter" id="dayTools" aria-haspopup="dialog" aria-label="'+esc('Day information: '+dateLabel+', day '+(this.idx+1)+' of '+days.length)+'">Day '+(this.idx+1)+' of '+days.length+'</button><div class="day-view-controls"><button type="button" class="day-map-link" aria-label="Show day on map" data-show-day-map>'+svg('map')+'</button></div></div>':'')+
+  return tripMainHeader(t)+(days.length?tripDaySelector(t,this.idx)+'<div class="day-caption"><button type="button" class="day-counter" id="dayTools" aria-haspopup="dialog" aria-label="'+esc('Day information: '+dateLabel+', day '+(this.idx+1)+' of '+days.length)+'">Day '+(this.idx+1)+' of '+days.length+'</button><div class="day-view-controls"><button type="button" class="day-map-link" aria-label="Show day on map" data-show-day-map>'+svg('map')+'</button></div></div>':'')+
    '<div class="companion-timeline itinerary-groups">'+groups.map((group,gi)=>{
     const areaTitle=ItineraryModel.heading(group.area,group.entries);
     const onlySubgroup=group.subgroups.length===1?group.subgroups[0]:null;

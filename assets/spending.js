@@ -54,6 +54,14 @@ function spendingDateLabel(value) {
   const date = new Date(value + 'T12:00:00');
   return Number.isNaN(date.getTime()) ? value : `${date.getDate()} ${MO[date.getMonth()]}${date.getFullYear() === new Date().getFullYear() ? '' : ' ' + date.getFullYear()}`;
 }
+function spendingRange(trip) {
+  const start = trip.start, end = trip.end;
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return '';
+  const dayMonth=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'});
+  if(start.getFullYear()!==end.getFullYear())return `${spendingDateLabel(trip.startDate)} – ${spendingDateLabel(trip.endDate)}`;
+  const first=start.getMonth()===end.getMonth()?start.getDate():dayMonth.format(start);
+  return `${first} – ${dayMonth.format(end)}`;
+}
 function spendingIcon(category) { return svg((CATS[category] || CATS.other).icon); }
 function spendingCategory(category) { return (CATS[category] || {}).label || String(category || 'Other'); }
 function spendingColor(category) {
@@ -127,15 +135,13 @@ class CompanionSpendingView extends View {
     return `<button type="button" id="addExpBtn" class="spend-add" aria-label="Add expense">${cIcon('plus')}</button><button type="button" class="spend-icon-button" id="spendPDF" aria-label="Export spending report">${cIcon('downloadFile')}${this.state.panel==='activity'?'<span aria-hidden="true">PDF</span>':''}</button>`;
   }
   header() {
-    return this.state.panel === 'activity' ? `<header class="spend-header expenses-header"><button type="button" id="spendBack" class="spend-icon-button" aria-label="Back to spending">${cIcon('chevron')}</button><h1>Expenses</h1>${this.actions()}</header>` : '';
+    return this.state.panel === 'activity' ? `<header class="spend-header expenses-header"><button type="button" id="spendBack" class="spend-icon-button" aria-label="Back to spending">${cIcon('chevron')}</button><h1>Expenses</h1>${this.actions()}</header>` : tripMainHeader(this.trip);
   }
-  allDaysButton(all) {
-    return `<button type="button" class="spend-all-days" data-all-days aria-pressed="${all}">All Days</button>`;
-  }
-  dayPicker(period) {
+  dayPicker(period, {overview=false}={}) {
     const all=period.value==='all';
     const anchor=all?Math.max(0,Math.min(this.trip.days.length-1,this.state.sharedDay??0)):undefined;
-    return this.allDaysButton(all)+tripDaySelector(this.trip,period.dayIndex,{spending:true,anchor,compact:false});
+    return `<button type="button" class="spend-all-days" data-all-days aria-pressed="${all}"><span>All</span> <strong>Days</strong></button>`+
+      tripDaySelector(this.trip,period.dayIndex,{spending:true,anchor,compact:overview});
   }
   mountDayRail(from) {
     mountTripHeader(this.el,this.app,this.trip);
@@ -170,10 +176,9 @@ class CompanionSpendingView extends View {
       const missing = Object.entries(category.unknownOriginalTotals).map(([currency, amount]) => spendingMoney(amount,currency)).join(' + ');
       return `<li><button type="button" class="spend-category" data-category="${esc(category.key)}" style="--category-color:${spendingColor(category.key)}" aria-label="Show ${esc(category.label)} expenses, ${esc(spendingMoney(category.total,currency))}${missing ? ', plus ' + esc(missing) + ' without exchange rate' : ''}"><span class="spend-category-dot" aria-hidden="true"></span><span class="spend-category-name">${esc(category.label)}${missing ? `<small>${esc(missing)} · no rate</small>` : ''}</span><span class="spend-category-share">${esc(category.percentage || '')}</span><span class="spend-category-amount">${category.convertedCount ? esc(spendingMoney(category.total,currency)) : '—'}</span></button></li>`;
     }).join('');
-    return `${tripMainHeader(t,whole?this.state.sharedDay??0:selected.dayIndex)}
-      <div class="spend-overview-top">
-        <div class="spend-toolbar">${this.allDaysButton(whole)}<p class="spend-trip-range">${esc(whole?'All trip expenses':selected.dateLabel)}</p><div class="spend-period-actions">${this.actions()}</div></div>
-      </div>
+    return `<header class="spend-overview-top">
+      <div class="spend-toolbar">${this.dayPicker(selected,{overview:true})}<div class="spend-period-actions">${this.actions()}</div></div>
+      <p class="spend-trip-range">${esc(whole?spendingRange(t):selected.dateLabel)}</p></header>
       <div class="spend-day-content">
       <section class="spend-summary" aria-label="Spending breakdown"><div class="spend-ring-frame"><svg class="spend-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">${summary.ringMode === 'segments' ? ring : '<circle cx="120" cy="120" r="106" fill="none" stroke="var(--card-soft)" stroke-width="12"/>'}</svg><div class="spend-ring-center">${spendingChoiceTrigger('spendTotalCurrency','Total currency',currency,currency,true)}<div class="spend-total" id="spendTotal" style="--amount-characters:${Math.max(5,display.length)}" aria-live="polite">${esc(display)}</div><span class="spend-description">${caption}</span></div></div>
       ${summary.ringMode === 'refunds' ? '<p class="spend-ring-caption">A category has a negative total; shares are not shown.</p>' : !expenses.length ? '<p class="spend-ring-caption">No spending in this period</p>' : ''}
@@ -344,4 +349,4 @@ class CompanionSpendingView extends View {
   updateAmounts(){if(this.state.panel==='activity')this.updateActivityList();else this.rerender();}
 }
 
-export { CompanionSpendingView, app_resetSpendingOverview, spendingArc, openSpendingChoiceDrawer, spendingChoiceTrigger, spendingCurrencyChoices, spendingCategory, spendingColor, spendingConversion, spendingCurrencyOptions, spendingDateLabel, spendingIcon, spendingMoney, spendingRateLabel, spendingSummary };
+export { CompanionSpendingView, app_resetSpendingOverview, spendingArc, openSpendingChoiceDrawer, spendingChoiceTrigger, spendingCurrencyChoices, spendingCategory, spendingColor, spendingConversion, spendingCurrencyOptions, spendingDateLabel, spendingIcon, spendingMoney, spendingRange, spendingRateLabel, spendingSummary };
