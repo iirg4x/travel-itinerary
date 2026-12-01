@@ -1,0 +1,370 @@
+{
+  "id": "japan-example",
+  "exampleTemplate": "japan-week",
+  "name": "Japan · Example Trip",
+  "country": "Japan",
+  "tagline": "Tokyo, Mt. Fuji, Kyoto and Osaka · sample dates and times; nothing booked",
+  "startDate": "2027-10-18",
+  "endDate": "2027-10-24",
+  "timeZone": "Asia/Tokyo",
+  "travelers": 2,
+  "baseCurrency": "JPY",
+  "homeCurrency": "AED",
+  "tags": [
+    "Rail",
+    "Scenic walks"
+  ],
+  "prep": [
+    {
+      "title": "Before you go",
+      "items": [
+        {
+          "id": "japan-airports",
+          "text": "Confirm flights and terminals",
+          "hint": "Arrive at Tokyo Haneda and depart from Kansai for this route. Dates and times are examples."
+        },
+        {
+          "id": "japan-reservations",
+          "text": "Choose stays and reserve the long transfers",
+          "hint": "Three nights in Tokyo, two in Kyoto, one in Osaka. Confirm the Fuji coach and Tokyo–Kyoto Shinkansen."
+        },
+        {
+          "id": "japan-weather",
+          "text": "Check Fuji visibility and ropeway operation",
+          "hint": "Keep the Fuji day flexible and skip the ropeway if conditions are poor."
+        }
+      ]
+    }
+  ],
+  "days": [
+    {
+      "title": "Land in Tokyo",
+      "date": "2027-10-18",
+      "town": "Tokyo",
+      "timeline": [
+        {
+          "time": "14:00",
+          "label": "Haneda Terminal 3 arrival",
+          "area": "Tokyo Bay",
+          "subarea": "Haneda",
+          "placeQuery": "Haneda Airport Terminal 3, Tokyo",
+          "lat": 35.5444,
+          "lon": 139.7689,
+          "kind": "travel",
+          "note": "Example arrival, not a flight reservation. Allow time for immigration and bags."
+        },
+        {
+          "time": "17:00",
+          "label": "Asakusa check-in window",
+          "area": "East Tokyo",
+          "subarea": "Asakusa",
+          "placeQuery": "Toei Asakusa Station, Tokyo",
+          "lat": 35.7081,
+          "lon": 139.7965,
+          "kind": "sleep",
+          "note": "The pin is the station near the suggested base, not a booked hotel. Take a Keikyu service toward the Toei Asakusa Line; check whether your train runs through."
+        },
+        {
+          "time": "18:15",
+          "label": "Sumida riverside stroll",
+          "area": "East Tokyo",
+          "subarea": "Asakusa",
+          "placeQuery": "Sumida Park, Taito City, Tokyo",
+          "lat": 35.7133,
+          "lon": 139.799,
+          "note": "Keep the evening easy. Skip the walk if arrival runs late."
+        }
+      ]
+    },
+    {
+      "title": "Old Tokyo and Shibuya",
+      "date": "2027-10-19",
+      "town": "Tokyo",
+      "timeline": [
+        {
+          "time": "09:00",
+          "label": "Kaminarimon and Nakamise",
+          "area": "East Tokyo",
+          "subarea": "Asakusa",
+          "placeQuery": "Kaminarimon Gate, Tokyo",
+          "lat": 35.7111,
+          "lon": 139.7964,
+          "kind": "highlight"
+        },
+        {
+          "time": "09:40",
+          "label": "Sensō-ji courtyard",
+          "area": "East Tokyo",
+          "subarea": "Asakusa",
+          "placeQuery": "Sensō-ji Temple, Tokyo",
+          "lat": 35.7148,
+          "lon": 139.7967
+        },
+        {
+          "time": "11:00",
+          "label": "Sumida Park river walk",
+          "area": "East Tokyo",
+          "subarea": "Sumida River",
+          "placeQuery": "Sumida Park, Taito City, Tokyo",
+          "lat": 35.7133,
+          "lon": 139.799,
+          "note": "Stay on the Asakusa bank for the skyline view. Keep lunch and the early afternoon free."
+        },
+        {
+          "time": "15:30",
+          "label": "Shibuya Crossing and Hachikō",
+          "area": "West Tokyo",
+          "subarea": "Shibuya",
+          "placeQuery": "Shibuya Scramble Crossing, Tokyo",
+          "lat": 35.6595,
+          "lon": 139.7004,
+          "kind": "highlight",
+          "incomingTravelMinutes": 45,
+          "note": "Use the Hachikō exit and keep dinner in this neighborhood."
+        }
+      ]
+    },
+    {
+      "title": "Mt. Fuji from Lake Kawaguchiko",
+      "date": "2027-10-20",
+      "town": "Fujikawaguchiko",
+      "timeline": [
+        {
+          "time": "08:00",
+          "label": "Coach from Shinjuku",
+          "area": "Tokyo",
+          "subarea": "Shinjuku",
+          "placeQuery": "Busta Shinjuku Expressway Bus Terminal, Tokyo",
+          "lat": 35.6891,
+          "lon": 139.7011,
+          "kind": "travel",
+          "note": "Choose a real coach time when booking. The times here are planning targets."
+        },
+        {
+          "time": "10:15",
+          "label": "Kawaguchiko Station arrival",
+          "area": "Lake Kawaguchiko",
+          "subarea": "Station area",
+          "placeQuery": "Kawaguchiko Station, Yamanashi",
+          "lat": 35.4982,
+          "lon": 138.7688,
+          "kind": "travel",
+          "incomingTravelMinutes": 120
+        },
+        {
+          "time": "11:15",
+          "label": "Ōishi Park lakeside walk",
+          "area": "Lake Kawaguchiko",
+          "subarea": "North shore",
+          "placeQuery": "Oishi Park, Fujikawaguchiko",
+          "lat": 35.5237,
+          "lon": 138.7463,
+          "kind": "highlight",
+          "note": "Use the local sightseeing bus. Start with this north-shore view while visibility is best."
+        },
+        {
+          "time": "14:00",
+          "label": "Mt. Fuji Panoramic Ropeway (optional)",
+          "area": "Lake Kawaguchiko",
+          "subarea": "East shore",
+          "placeQuery": "Mt. Fuji Panoramic Ropeway, Fujikawaguchiko",
+          "lat": 35.5036,
+          "lon": 138.7771,
+          "note": "If closed, visibility is poor, or the queue is long, stay by the lake instead.",
+          "stopInfo": {
+            "tip": "Check visibility and ropeway operation before leaving Tokyo."
+          }
+        },
+        {
+          "time": "16:30",
+          "label": "Return coach to Shinjuku",
+          "area": "Lake Kawaguchiko",
+          "subarea": "Station area",
+          "placeQuery": "Kawaguchiko Station, Yamanashi",
+          "lat": 35.4982,
+          "lon": 138.7688,
+          "kind": "travel",
+          "note": "Same station pin as arrival. Confirm both coach departures before travel."
+        }
+      ]
+    },
+    {
+      "title": "Bullet train and eastern Kyoto",
+      "date": "2027-10-21",
+      "town": "Kyoto",
+      "timeline": [
+        {
+          "time": "09:00",
+          "label": "Shinkansen from Tokyo Station",
+          "area": "Tokyo",
+          "subarea": "Marunouchi",
+          "placeQuery": "Tokyo Station, Tokyo",
+          "lat": 35.6812,
+          "lon": 139.7671,
+          "kind": "travel"
+        },
+        {
+          "time": "11:30",
+          "label": "Kyoto Station and bag drop",
+          "area": "Kyoto",
+          "subarea": "Kyoto Station area",
+          "placeQuery": "Kyoto Station, Kyoto",
+          "lat": 34.9858,
+          "lon": 135.7588,
+          "kind": "travel",
+          "incomingTravelMinutes": 140,
+          "note": "Suggested base near the station. Confirm luggage storage and a real train before travel."
+        },
+        {
+          "time": "15:00",
+          "label": "Kiyomizu-dera terrace",
+          "area": "Kyoto",
+          "subarea": "Higashiyama",
+          "placeQuery": "Kiyomizu-dera, Kyoto",
+          "lat": 34.9949,
+          "lon": 135.785,
+          "kind": "highlight"
+        },
+        {
+          "time": "16:15",
+          "label": "Sannenzaka and Ninenzaka walk",
+          "area": "Kyoto",
+          "subarea": "Higashiyama",
+          "placeQuery": "Sannenzaka, Kyoto",
+          "lat": 34.9962,
+          "lon": 135.7809,
+          "note": "Walk downhill through the old streets. The route includes slopes and steps."
+        }
+      ]
+    },
+    {
+      "title": "Bamboo and riverside Kyoto",
+      "date": "2027-10-22",
+      "town": "Kyoto",
+      "timeline": [
+        {
+          "time": "08:45",
+          "label": "Saga-Arashiyama Station arrival",
+          "area": "Western Kyoto",
+          "subarea": "Sagano",
+          "placeQuery": "Saga-Arashiyama Station, Kyoto",
+          "lat": 35.0187,
+          "lon": 135.6813,
+          "kind": "travel",
+          "note": "Take the JR Sagano Line from Kyoto Station."
+        },
+        {
+          "time": "09:15",
+          "label": "Arashiyama Bamboo Grove",
+          "area": "Western Kyoto",
+          "subarea": "Sagano",
+          "placeQuery": "Arashiyama Bamboo Grove, Kyoto",
+          "lat": 35.0169,
+          "lon": 135.6713,
+          "kind": "highlight"
+        },
+        {
+          "time": "11:00",
+          "label": "Togetsukyō Bridge and riverbank",
+          "area": "Western Kyoto",
+          "subarea": "Katsura River",
+          "placeQuery": "Togetsukyō Bridge, Kyoto",
+          "lat": 35.0128,
+          "lon": 135.6778,
+          "kind": "highlight",
+          "note": "Keep the afternoon open for a riverside lunch or a slow return to Kyoto."
+        }
+      ]
+    },
+    {
+      "title": "Osaka castle grounds and canal",
+      "date": "2027-10-23",
+      "town": "Osaka",
+      "timeline": [
+        {
+          "time": "09:30",
+          "label": "Local train from Kyoto Station",
+          "area": "Kyoto",
+          "subarea": "Kyoto Station area",
+          "placeQuery": "Kyoto Station, Kyoto",
+          "lat": 34.9858,
+          "lon": 135.7588,
+          "kind": "travel",
+          "note": "Take the JR Kyoto Line to Osaka Station; this is not the Shinkansen."
+        },
+        {
+          "time": "10:30",
+          "label": "Osaka Station arrival",
+          "area": "Osaka",
+          "subarea": "Umeda",
+          "placeQuery": "JR Osaka Station, Osaka",
+          "lat": 34.7025,
+          "lon": 135.4959,
+          "kind": "travel"
+        },
+        {
+          "time": "12:30",
+          "label": "Osaka Castle Park moat walk",
+          "area": "Osaka",
+          "subarea": "Osakajō",
+          "placeQuery": "Osaka Castle Park, Osaka",
+          "lat": 34.6874,
+          "lon": 135.5258,
+          "kind": "highlight",
+          "note": "Stay outdoors around the park and moats; no museum visit is needed."
+        },
+        {
+          "time": "15:30",
+          "label": "Namba check-in window",
+          "area": "Osaka",
+          "subarea": "Namba",
+          "placeQuery": "Nankai Namba Station, Osaka",
+          "lat": 34.6638,
+          "lon": 135.5013,
+          "kind": "sleep",
+          "note": "Station pin marks the suggested overnight area, not a hotel reservation."
+        },
+        {
+          "time": "18:00",
+          "label": "Dōtonbori evening canal walk",
+          "area": "Osaka",
+          "subarea": "Namba",
+          "placeQuery": "Dotonbori, Osaka",
+          "lat": 34.6685,
+          "lon": 135.5026,
+          "kind": "highlight"
+        }
+      ]
+    },
+    {
+      "title": "Fly out of Kansai",
+      "date": "2027-10-24",
+      "town": "Osaka",
+      "timeline": [
+        {
+          "time": "09:00",
+          "label": "Airport train from Nankai Namba",
+          "area": "Osaka",
+          "subarea": "Namba",
+          "placeQuery": "Nankai Namba Station, Osaka",
+          "lat": 34.6638,
+          "lon": 135.5013,
+          "kind": "travel",
+          "note": "Adjust both times to the actual flight. Confirm airport rail service and terminal."
+        },
+        {
+          "time": "10:00",
+          "label": "Kansai Airport Terminal 1 check-in",
+          "area": "Kansai Airport",
+          "subarea": "Terminal 1",
+          "placeQuery": "Kansai International Airport Terminal 1, Osaka",
+          "lat": 34.4358,
+          "lon": 135.2438,
+          "kind": "travel",
+          "incomingTravelMinutes": 50,
+          "note": "This example assumes Terminal 1. Check your airline and allow its required check-in buffer."
+        }
+      ]
+    }
+  ]
+}

@@ -2,6 +2,12 @@
 
 A self-hosted travel companion with four trip tabs: **Trip**, **Map**, **Spending** and **Converter**. Import an itinerary, follow the day's stops, mark places visited, and keep a local expense log. It is a static, installable PWA with no build step, account, application backend or cloud sync.
 
+## Try an example
+
+Open **Your Trips → Import → Open Japan example** for a seven-day editable sample. This opens the existing copy if you've already added it. The plan uses Tokyo as a base for the Lake Kawaguchiko day trip, then continues to Kyoto and Osaka. Follow the timeline to see area and subarea headings, map pins, transfer estimates, and room for rest. Dates and times are illustrative; no reservations or expenses are included.
+
+[Download the example itinerary JSON](assets/examples/japan-example.json) to import manually. Route references: [JNTO on the Fuji Five Lakes](https://www.japan.travel/en/itineraries/fuji-five-lakes-itinerary/), [JR Central on Tokyo–Kyoto rail](https://global.jr-central.co.jp/en/onlinebooking/contents/hello_kyoto/), [JNTO on Kansai](https://www.japan.travel/en/in/itineraries/kansai-new/) and [Kansai Airport access](https://www.kansai-airport.or.jp/en/access/faq).
+
 ## Using the app
 
 - **Trip:** choose a day (the selected date centers in the strip; swipe across the Trip page to change days; the old day disappears immediately and only the new day fades in downward as the date colors ease), read stops under main-area and optional subarea headings, tap a stop to open Google Maps, and mark or unmark a visit. **Map** shows the selected day; **Edit** provides stop editing and **Group stops** for assigning several adjacent stops together.

@@ -3,7 +3,7 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v139-a5ed1289be118c98c616ab28';
+const SHELL_CACHE = 'swiss-shell-v140-874663b7099142b9c5b3f4b5';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
   "./index.html": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
@@ -64,7 +64,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/day-sharing.js": "4b57ca2b7a3a221ff2191e4b019f1c574dbe5c1d2fc78ede38087c380c9c77db",
   "./assets/tickets.js": "1026baf17daead39effb2b2cc598972027506ad1e021c3c4de27e60d8e5f0fb0",
   "./assets/ticket-transfer.js": "51444e6d48cf6f5cb9aa2da4a9ebe1f79ebbf7b8aa3ddb250f79b8e99bbbea41",
-  "./assets/trip-library.js": "9a35e37e203239a31af3af4bded914c93611020334634b666e2229f159c3848d",
+  "./assets/trip-library.js": "dc7f7b744c139187ed021dec1d87445ca77c424ac729bbcf89f247138293236f",
   "./assets/tab-navigation.js": "d05078a07848e9fab7d9c2b55bc658be334d410c6518db9e524c207c6009a4e2",
   "./assets/boot.js": "140cb6e557008feb2de778017d60c0588580cacc0668e16caa9a7c421043ef29",
   "./assets/register.js": "4056a119452ebb82b9ff6254a5b81680519f474a1bcb5b12a6ddf48d5dd6c23a",
@@ -73,6 +73,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/trip-covers/austria.webp": "2fba6810acf0d1e00e21f5149f0f701f3a4d876f55fb5a74841c23e18e21ed77",
   "./assets/trip-covers/japan.webp": "c87b48cd73966516c5f187da7c9087c08b4fb39cf23151945d4f99b823002a7d",
   "./assets/trip-covers/default.webp": "0fbe45401b12dfbb005dd15f77a917b238375267d583f6ced2561a1001aa4ffd",
+  "./assets/examples/japan-example.json": "3ed3b2ae9cce3883c6e4dbe8a8d20f54218b7489b289eecc0088ea61d4a8fb37",
   "./assets/initial-state.js": "228c5b7493a893b7303c547441b4269b37f46acb6d0938296efed247d405b7c8",
   "./assets/vendor/leaflet/leaflet.js": "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a",
   "./assets/vendor/leaflet/leaflet.css": "337bfca5cabd03b39815b2700febe2b3b7edf55921c59cd49f88ecb328212303",
@@ -107,6 +108,7 @@ const SHELL_ASSETS = [
   './assets/spending-model.js', './assets/spending.js', './assets/expense-editor.js', './assets/currency-converter.js', './assets/trip-editor.js', './assets/day-sharing.js', './assets/tickets.js', './assets/ticket-transfer.js', './assets/trip-library.js', './assets/tab-navigation.js', './assets/boot.js', './assets/register.js',
   './assets/trip-utilities.js',
   './assets/trip-covers/switzerland.webp','./assets/trip-covers/austria.webp','./assets/trip-covers/japan.webp','./assets/trip-covers/default.webp',
+  './assets/examples/japan-example.json',
   './assets/initial-state.js',
   './assets/vendor/leaflet/leaflet.js', './assets/vendor/leaflet/leaflet.css', './assets/vendor/leaflet/LICENSE',
   './assets/vendor/leaflet/images/marker-icon.png', './assets/vendor/leaflet/images/marker-icon-2x.png',

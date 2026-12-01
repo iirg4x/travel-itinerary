@@ -51,7 +51,8 @@ class TripLibraryView extends View {
   const ui=this.app.sheet('<div class="sheet-title-row"><h3>Import</h3><button type="button" class="icon-btn" id="libraryClose" aria-label="Close">'+cIcon('close')+'</button></div>'+
    '<div class="menu-list"><button type="button" id="chooseFile">'+cIcon('folder')+'Choose from Files</button>'+
    '<button type="button" id="pasteTrip">'+cIcon('document')+'Paste itinerary JSON</button>'+
-   '<button type="button" id="restoreBackup">'+cIcon('downloadFile')+'Restore a backup</button></div>'+
+   '<button type="button" id="restoreBackup">'+cIcon('downloadFile')+'Restore a backup</button>'+
+   '<button type="button" id="openJapanExample">'+svg('map')+'Open Japan example</button></div>'+
    '<input type="file" id="initialFile" accept=".json,application/json" hidden><p class="import-error" id="importError" role="alert"></p>');
   const input=ui.$('#initialFile'),button=ui.$('#chooseFile'),error=ui.$('#importError');
   ui.$('#libraryClose').onclick=ui.close;
@@ -68,6 +69,22 @@ class TripLibraryView extends View {
   };
   ui.$('#pasteTrip').onclick=()=>this.app.openImport(id=>{if(id)this.open(id);});
   ui.$('#restoreBackup').onclick=()=>this.app.openRestore();
+  const example=ui.$('#openJapanExample');
+  example.onclick=async()=>{
+   example.disabled=true;error.textContent='';
+   try{
+    const response=await fetch(new URL('./examples/japan-example.json',import.meta.url));
+    if(!response.ok)throw new Error('Could not load the Japan example.');
+    const raw=await response.json();
+    const id=await AppData.writeModal(ui,()=>{
+     this.app.store.refreshFromStorage();
+     const saved=this.app.store.list().find(trip=>trip.exampleTemplate===raw.exampleTemplate);
+     return saved?.id||this.app.importTripJSON(raw);
+    });
+    if(id&&this.app.router.current===this){ui.close();this.open(id);}
+   }catch(reason){if(ui.isCurrent())error.textContent=reason.message||'Could not open the Japan example.';}
+   finally{example.disabled=false;}
+  };
  }
  mount(){
   this.el.querySelectorAll('button[data-trip]').forEach(button=>button.onclick=()=>this.open(button.dataset.trip));

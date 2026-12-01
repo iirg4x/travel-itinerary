@@ -135,7 +135,26 @@ async function run(engine, base) {
     await importMenu.getByRole('button',{name:'Restore a backup'}).waitFor();
     assert.equal(await importMenu.getByText(/saved tickets/i).count(),0);
     assert.equal(await libraryBar.count(),0);
-    await importMenu.getByRole('button',{name:'Close'}).tap();
+    const beforeExample=await page.evaluate(()=>JSON.parse(localStorage.getItem('trips_v1')));
+    await importMenu.getByRole('button',{name:'Open Japan example'}).tap();
+    await page.waitForURL('**/#/trip/japan-example/day/1');
+    await page.getByRole('button',{name:'Japan · Example Trip, back to Your Trips'}).waitFor();
+    assert.equal(await page.locator('#dayTools').innerText(),'Day 1 of 7');
+    await page.getByText('Haneda Terminal 3 arrival',{exact:true}).waitFor();
+    const withExample=await page.evaluate(()=>JSON.parse(localStorage.getItem('trips_v1')));
+    const {['japan-example']:example,...unrelated}=withExample;
+    assert.deepEqual(unrelated,beforeExample,'adding the example does not change imported trips');
+    assert.equal(example.days.length,7);
+    await page.getByRole('button',{name:'Show day on map'}).tap();
+    await page.waitForURL('**/#/trip/japan-example/map/1');
+    await page.locator('.atlas-land, .map-schematic').first().waitFor();
+    await page.evaluate(()=>__app.router.go('/trips',{instant:true}));
+    await libraryBar.waitFor();
+    await libraryBar.getByRole('button',{name:'Import',exact:true}).tap();
+    await importMenu.getByRole('button',{name:'Open Japan example'}).tap();
+    await page.waitForURL('**/#/trip/japan-example/day/1');
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('trips_v1'))),withExample,'reopening keeps the same copy and does not rewrite it');
+    await page.getByRole('button',{name:'Japan · Example Trip, back to Your Trips'}).tap();
     await libraryBar.waitFor();
     await page.evaluate(()=>{
       const download=__app.download;
