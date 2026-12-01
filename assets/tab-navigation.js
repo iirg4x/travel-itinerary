@@ -40,8 +40,8 @@ const TabNavigation=(()=>{
   const cancel=()=>{if(drag?.motion)TabMotion.cancel(drag.motion);drag=null;};
   bar.addEventListener('click',event=>{
    if(suppress&&event.detail!==0&&event.timeStamp-suppress.time<500){event.preventDefault();event.stopPropagation();suppress=null;return;}
-   const link=event.target.closest('a[data-tab]');if(!link)return;
-   if(event.button||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+   const link=event.target.closest('button[data-tab]');if(!link)return;
+   if(event.button)return;
    event.preventDefault();event.stopPropagation();activate(app,link.dataset.tab);
   });
   bar.addEventListener('keydown',event=>{

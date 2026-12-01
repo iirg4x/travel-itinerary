@@ -111,6 +111,23 @@ async function run(engine, base) {
     assert.equal(await libraryBar.evaluate(bar=>getComputedStyle(bar).position),'fixed');
     await page.waitForFunction(()=>document.querySelector('[data-trip="release-map-names"] img')?.naturalWidth>0);
     assert.match(await page.locator('[data-trip="release-map-names"] img').getAttribute('src'),/switzerland.webp$/);
+    const gesturePolicy=await page.locator('[data-trip="bellora"]').evaluate(card=>{
+      const emit=(node,type,props={})=>{
+        const event=Object.assign(new Event(type,{bubbles:true,cancelable:true}),props);
+        node.dispatchEvent(event);return event.defaultPrevented;
+      };
+      const editor=document.createElement('textarea'),map=document.createElement('div');
+      map.className='online-map-canvas';card.append(editor,map);
+      try{return {
+        noPreviewTarget:card.tagName==='BUTTON'&&!card.closest('a[href]')&&!card.querySelector('img').draggable,
+        context:emit(card,'contextmenu',{pointerType:'touch'}),
+        pinch:emit(card,'gesturestart')&&emit(card,'gesturechange')&&emit(card,'touchmove',{touches:[{},{}]}),
+        mapPinch:!emit(map,'touchmove',{touches:[{},{}]}),
+        textEdit:!emit(editor,'contextmenu',{pointerType:'touch'}),
+        scroll:!emit(card,'touchmove',{touches:[{}]})
+      };}finally{editor.remove();map.remove();}
+    });
+    assert.deepEqual(gesturePolicy,{noPreviewTarget:true,context:true,pinch:true,mapPinch:true,textEdit:true,scroll:true});
     await libraryBar.getByRole('button',{name:'Import',exact:true}).tap();
     const importMenu=page.getByRole('dialog',{name:'Import',exact:true});
     await importMenu.getByRole('button',{name:'Choose from Files'}).waitFor();
@@ -128,9 +145,10 @@ async function run(engine, base) {
     await page.waitForFunction(()=>window.libraryBackup?.format==='travel-itinerary-backup');
     await page.locator('[data-trip="bellora"]').tap();
     await page.waitForURL('**/#/trip/bellora/day/3');
-    await page.getByRole('link', { name: 'Trip', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Trip', exact: true }).waitFor();
+    assert.equal(await page.locator('#tabbar a[data-tab]').count(),0,'app tabs are not browser preview links');
     await page.locator('.trip-view h1').getByText('Bellora', { exact: false }).waitFor();
-    await page.getByRole('link', { name: 'Show day on map' }).waitFor();
+    await page.getByRole('button', { name: 'Show day on map' }).waitFor();
     assert.ok(await page.locator('.itinerary-area').last().evaluate(area=>{
       const end=[...area.querySelectorAll('.rail-dot')].at(-1).getBoundingClientRect();
       const paint=getComputedStyle(area,'::before');
@@ -777,7 +795,7 @@ async function run(engine, base) {
     await stepSpending(12,112,'.day-selector');
     await stepSpending(12,112);
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
-    assert.equal(await page.locator('.spending-view').evaluate(view=>getComputedStyle(view).touchAction),'pan-y pinch-zoom');
+    assert.equal(await page.locator('.spending-view').evaluate(view=>getComputedStyle(view).touchAction),'pan-y');
     await stepSpending(117,6);
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
     await allDays.tap();

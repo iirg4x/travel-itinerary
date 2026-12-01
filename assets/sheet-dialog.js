@@ -132,7 +132,7 @@ function app_sheet(innerHTML, {variant}={}) {
           if (!target && previousFocusId) target = document.getElementById(previousFocusId);
           if (!target && previousFocusKey) target = [...document.querySelectorAll('[' + previousFocusKey.attribute + ']')].find(element => element.getAttribute(previousFocusKey.attribute) === previousFocusKey.value);
           if (!target && previousFocusKey && previousFocusKey.attribute === 'data-expense-id') target = document.getElementById('addExpBtn');
-          if (!target || target.closest('.sheet')) target = document.querySelector('#tabbar a[aria-current="page"]') || document.querySelector('#outlet');
+          if (!target || target.closest('.sheet')) target = document.querySelector('#tabbar [aria-current="page"]') || document.querySelector('#outlet');
           if (target && typeof target.focus === 'function') {
             if (target.id === 'outlet' && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
             target.focus({ preventScroll: true });

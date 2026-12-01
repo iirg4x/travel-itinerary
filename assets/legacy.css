@@ -58,8 +58,8 @@
     min-height: 100vh;
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
-    /* Kill the 300ms double-tap-to-zoom gesture (pinch-zoom still works). */
-    touch-action: manipulation;
+    /* Allow scrolling without browser zoom gestures. */
+    touch-action: pan-x pan-y;
   }
   body.no-scroll { overflow: hidden; }
   h1,h2,h3,h4 { font-family:var(--font-ui); color: var(--navy-text); line-height: 1.12; }

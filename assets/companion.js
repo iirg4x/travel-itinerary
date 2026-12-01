@@ -27,7 +27,7 @@ class CompanionTripView extends View {
   const pins=resolveMapLocations(d,t).pins;
   const next=stops.findIndex(s=>!s._visitId||!visits[s._visitId]),groups=ItineraryModel.groupDay(d,t);
   const dateLabel=t.dayDate(this.idx).toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  return tripHeading(t)+(days.length?tripDaySelector(t,this.idx)+'<div class="day-caption"><button type="button" class="day-counter" id="dayTools" aria-haspopup="dialog" aria-label="'+esc('Day information: '+dateLabel+', day '+(this.idx+1)+' of '+days.length)+'">Day '+(this.idx+1)+' of '+days.length+'</button><div class="day-view-controls"><a class="day-map-link" aria-label="Show day on map" href="#'+esc(tripPath(t.id,'map/'+(this.idx+1)))+'">'+svg('map')+'</a></div></div>':'')+
+  return tripHeading(t)+(days.length?tripDaySelector(t,this.idx)+'<div class="day-caption"><button type="button" class="day-counter" id="dayTools" aria-haspopup="dialog" aria-label="'+esc('Day information: '+dateLabel+', day '+(this.idx+1)+' of '+days.length)+'">Day '+(this.idx+1)+' of '+days.length+'</button><div class="day-view-controls"><button type="button" class="day-map-link" aria-label="Show day on map" data-show-day-map>'+svg('map')+'</button></div></div>':'')+
    '<div class="companion-timeline itinerary-groups">'+groups.map((group,gi)=>{
     const areaTitle=ItineraryModel.heading(group.area,group.entries);
     const onlySubgroup=group.subgroups.length===1?group.subgroups[0]:null;
@@ -146,6 +146,8 @@ class CompanionTripView extends View {
   this.el.querySelector('#tripSwitch').onclick=()=>this.app.openTripSwitcher();
   this.el.querySelector('#tripMenuTrigger').onclick=()=>this.app.openTripMenu(this.trip);
   if(this.params.section==='prep')queueMicrotask(()=>{if(this.app.router.current===this)openTripPreparation(this.app,this.trip);});
+  const mapButton=this.el.querySelector('[data-show-day-map]');
+  if(mapButton)mapButton.onclick=()=>this.app.router.go(tripPath(this.trip.id,'map/'+(this.idx+1)));
   const dayTools=this.el.querySelector('#dayTools');if(dayTools)dayTools.onclick=()=>this.app.openDayInformation(this.trip,this.idx);
   const selectDay=index=>{
    if(index===this.idx&&this.dayTarget==null){centerTripDay(this.el,{smooth:!AppMotion.reduced()});return;}
@@ -200,7 +202,7 @@ function app_tabItems(id){
 };
 function app__tabs(id,active){
  const items=this.tabItems(id),selected=items.some(item=>item.key===active)?active:'trip';
- return items.map(({key,icon,label,path})=>'<a class="tab'+(key===selected?' active':'')+'" data-tab="'+key+'" '+(key===selected?'aria-current="page"':'')+' href="#'+esc(path)+'"><span class="tab-selection">'+(key==='map'?svg(icon):cIcon(icon))+'<span>'+label+'</span></span></a>').join('');
+ return items.map(({key,icon,label})=>'<button type="button" class="tab'+(key===selected?' active':'')+'" data-tab="'+key+'"'+(key===selected?' aria-current="page"':'')+'><span class="tab-selection">'+(key==='map'?svg(icon):cIcon(icon))+'<span>'+label+'</span></span></button>').join('');
 };
 function app_openDayInformation(t,i){
  const d=t.days[i]||{},checks=Array.isArray(d.checklist)?d.checklist:[],saved=Storage.getJSON('chk_'+t.id+'_'+i,[]);

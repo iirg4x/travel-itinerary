@@ -35,8 +35,8 @@ body{font-size:var(--type-body);line-height:1.4;background:var(--bg);color:var(-
 /* One opaque status-area cover; each route owns its inset exactly once. */
 body:before{content:"";position:fixed;top:0;left:0;right:0;height:var(--screen-top);background:var(--bg);z-index:130;pointer-events:none;}
 h1,h2,h3,h4{letter-spacing:-.4px;}
-/* Prevent accidental double-tap zoom while retaining pan, pinch and text selection. */
-.view-outlet,.appbar,.tabbar,.sheet,.pdf-overlay,button,a,input,select,textarea{touch-action:manipulation;}
+/* Let the browser scroll; page zoom does not own touch gestures. */
+.view-outlet,.appbar,.tabbar,.sheet,.pdf-overlay,button,a,input,select,textarea{touch-action:pan-x pan-y;}
 /* Text entry also matches :focus-visible after touch. Keep its focus cue quiet;
    navigation controls retain a clear outline selected by the browser. */
 button:focus-visible,a:focus-visible,select:focus-visible,.field select:focus-visible,summary:focus-visible,input[type="checkbox"]:focus-visible,input[type="radio"]:focus-visible{outline:3px solid var(--accent);outline-offset:3px;}
