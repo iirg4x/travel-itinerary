@@ -56,10 +56,7 @@ html[data-keyboard-open="true"] .converter-view .currency-converter {min-height:
 html[data-keyboard-open="true"] .converter-controls {padding:0;}
 @media(max-height:600px) {
  .converter-view .currency-converter {padding-top:0;}
- .converter-view :is(.converter-amount,.converter-result) {font-size:clamp(1.125rem,calc((100cqi / var(--value-length,5)) * 1.54),2rem);}
- .converter-cards {gap:6px;}
- .converter-card {min-height:56px;padding:4px 14px;}
- .converter-card-input {min-height:76px;padding-top:29px;}
- .converter-controls {padding-block:3px;}
+ .converter-card {min-height:76px;padding:8px 14px;}
+ .converter-card-input {min-height:94px;padding-top:35px;}
  .converter-clear {inset:0 4px auto auto;}
 }

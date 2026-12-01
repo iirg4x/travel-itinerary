@@ -3,7 +3,7 @@ import { View } from './router.js';
 import { openSpendingChoiceDrawer, spendingChoiceTrigger, spendingConversion, spendingCurrencyChoices, spendingMoney } from './spending.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
-import { animateTripDayFaces, captureTripDayFaces, centerTripDay, mountTripDayAnchor, mountTripHeader, rememberedTripDay, tripMainHeader, tripPath } from './trip-presenters.js';
+import { mountTripHeader, tripMainHeader, tripPath } from './trip-presenters.js';
 import { esc, toast } from './ui-primitives.js';
 
 'use strict';
@@ -66,7 +66,7 @@ class CompactConverterView extends View {
   }
   render() {
     if (!this.trip) return this.app.notFound();
-    return `${tripMainHeader(this.trip,rememberedTripDay(this.app,this.trip))}<section class="currency-converter" aria-labelledby="converterTitle">
+    return `${tripMainHeader(this.trip)}<section class="currency-converter" aria-labelledby="converterTitle">
       <h2 id="converterTitle" class="sr-only">Converter</h2>
       <div class="converter-cards">
         <div class="converter-card converter-card-input">
@@ -92,22 +92,6 @@ class CompactConverterView extends View {
     if (!this.trip) return;
     this._mounted = true;
     mountTripHeader(this.el,this.app,this.trip);
-    this._disposeDayAnchor=mountTripDayAnchor(this.el);
-    this.el.querySelectorAll('.trip-main-header [data-day]').forEach(button=>button.onclick=()=>{
-      if(!this.isCurrent())return;
-      const day=Number(button.dataset.day);
-      if(day!==rememberedTripDay(this.app,this.trip)){
-        const faces=captureTripDayFaces(this.el);
-        this.app.setLastDay(this.trip.id,day);
-        this.el.querySelectorAll('.trip-main-header [data-day]').forEach(tile=>{
-          const selected=tile===button;
-          tile.classList.toggle('selected',selected);
-          tile.setAttribute('aria-current',selected?'date':'false');
-        });
-        animateTripDayFaces(this.el,faces);
-      }
-      centerTripDay(this.el,{smooth:!AppMotion.reduced()});
-    });
     this.assignAmountFields();
     this.fromEl = this.el.querySelector('#converterFrom');
     this.toEl = this.el.querySelector('#converterTo');
@@ -205,7 +189,6 @@ class CompactConverterView extends View {
   }
   unmount() {
     this._mounted = false;
-    this._disposeDayAnchor?.();
     window.removeEventListener('online', this._online);
     window.removeEventListener('offline', this._offline);
   }
