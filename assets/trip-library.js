@@ -73,7 +73,7 @@ class TripLibraryView extends View {
   example.onclick=async()=>{
    example.disabled=true;error.textContent='';
    try{
-    const response=await fetch(new URL('./examples/japan-example.json',import.meta.url));
+    const response=await fetch('./assets/examples/japan-example.json');
     if(!response.ok)throw new Error('Could not load the Japan example.');
     const raw=await response.json();
     const id=await AppData.writeModal(ui,()=>{

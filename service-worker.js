@@ -3,7 +3,7 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v140-874663b7099142b9c5b3f4b5';
+const SHELL_CACHE = 'swiss-shell-v140-02d52c8dc8c54e354557f1f4';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
   "./index.html": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
@@ -64,7 +64,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/day-sharing.js": "4b57ca2b7a3a221ff2191e4b019f1c574dbe5c1d2fc78ede38087c380c9c77db",
   "./assets/tickets.js": "1026baf17daead39effb2b2cc598972027506ad1e021c3c4de27e60d8e5f0fb0",
   "./assets/ticket-transfer.js": "51444e6d48cf6f5cb9aa2da4a9ebe1f79ebbf7b8aa3ddb250f79b8e99bbbea41",
-  "./assets/trip-library.js": "dc7f7b744c139187ed021dec1d87445ca77c424ac729bbcf89f247138293236f",
+  "./assets/trip-library.js": "00e6b62cbe7c10ba52768d429edb9d8eb6e79fbafbfbb92f284bb0ff4cc120d8",
   "./assets/tab-navigation.js": "d05078a07848e9fab7d9c2b55bc658be334d410c6518db9e524c207c6009a4e2",
   "./assets/boot.js": "140cb6e557008feb2de778017d60c0588580cacc0668e16caa9a7c421043ef29",
   "./assets/register.js": "4056a119452ebb82b9ff6254a5b81680519f474a1bcb5b12a6ddf48d5dd6c23a",
