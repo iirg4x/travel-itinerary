@@ -274,7 +274,7 @@ class CompanionSpendingView extends View {
     const faces=captureTripDayFaces(this.el);
     s.period=s.activityPeriod=value;
     if(Number.isInteger(selected.dayIndex)){s.sharedDay=selected.dayIndex;this.app.setLastDay(this.trip.id,selected.dayIndex);}
-    return this.rerender(false,{dayFrom,afterCommit:()=>animateTripDayFaces(this.el,faces,AppMotion.easing)});
+    return this.rerender(false,{dayFrom,afterCommit:()=>animateTripDayFaces(this.el,faces)});
   }
   openPeriodPicker(trigger) {
     trigger.focus({preventScroll:true});

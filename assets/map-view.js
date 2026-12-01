@@ -4,7 +4,7 @@ import { googleStopURL, resolveMapLocations } from './map-locations.js';
 import { connectBasemap } from './map-basemap.js';
 import { AppMotion } from './motion.js';
 import { View } from './router.js';
-import { cIcon, centerTripDay, mountTripDayAnchor, companionURL, tripDaySelector, tripPath } from './trip-presenters.js';
+import { cIcon, centerTripDay, mountTripDayAnchor, dayRailNavigation, companionURL, tripDaySelector, tripPath } from './trip-presenters.js';
 import { esc, svg } from './ui-primitives.js';
 
 const recenterIcon='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 8V6a3 3 0 0 1 3-3h2m8 0h2a3 3 0 0 1 3 3v2m0 8v2a3 3 0 0 1-3 3h-2m-8 0H6a3 3 0 0 1-3-3v-2"/><circle cx="12" cy="12" r="2.5"/></svg>';
@@ -117,7 +117,7 @@ class MapView extends View {
     this._mounted=true;
     this.el.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>{
       const i=Number(button.dataset.day);
-      if(i!==this.focus||this.dayTarget!=null)this.app.router.go(tripPath(this.trip.id,'map/'+(i+1)),{resetScroll:true});
+      if(i!==this.focus||this.dayTarget!=null)this.app.router.go(tripPath(this.trip.id,'map/'+(i+1)),{resetScroll:true,...dayRailNavigation(this.el)});
       else centerTripDay(this.el,{smooth:!AppMotion.reduced()});
     });
     this._disposeDayAnchor=mountTripDayAnchor(this.el,{from:this.dayStripStart,smooth:Number.isFinite(this.dayStripStart)&&!AppMotion.reduced()});

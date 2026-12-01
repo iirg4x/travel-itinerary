@@ -49,7 +49,7 @@ class Router {
   }
   go(path, opts){
     if(!opts?.admitted&&!this.admitNavigation())return false;
-    if(('#'+path) !== location.hash) history.pushState(null, '', '#'+path);
+    if(('#'+path) !== location.hash) history[opts?.replaceHistory?'replaceState':'pushState'](null, '', '#'+path);
     this.resolve(opts);return true;
   }
   resolve(opts){
@@ -132,7 +132,7 @@ class Router {
       this.current=view;this._scrollKey=key;this._renderPath=path;
       this.app.applyChrome(view);
       try{view.mount();}catch(e){console.error(e);}
-      if(dayFaces)animateTripDayFaces(node,dayFaces,AppMotion.easing);
+      if(dayFaces)animateTripDayFaces(node,dayFaces);
       if(focusDay!==undefined&&focusDay!==false)node.querySelector('[data-day="'+focusDay+'"]')?.focus({preventScroll:true});
       window.scrollTo({top:target,left:0,behavior:'instant'});
     };

@@ -9,7 +9,7 @@ import { Storage } from './storage.js';
 import { timelineProgress } from './timeline-progress.js';
 import { attachDaySwipe } from './trip-day-swipe.js';
 import { mountTripEditing } from './trip-editor.js';
-import { cIcon, companionDayIndex, tripHeading, tripDaySelector, centerTripDay, mountTripDayAnchor, companionURL, companionVisits, tripPath } from './trip-presenters.js';
+import { cIcon, companionDayIndex, tripHeading, tripDaySelector, centerTripDay, mountTripDayAnchor, dayRailNavigation, companionURL, companionVisits, tripPath } from './trip-presenters.js';
 import { esc, svg, toast, uid } from './ui-primitives.js';
 
 class CompanionTripView extends View {
@@ -149,7 +149,7 @@ class CompanionTripView extends View {
   const dayTools=this.el.querySelector('#dayTools');if(dayTools)dayTools.onclick=()=>this.app.openDayInformation(this.trip,this.idx);
   const selectDay=index=>{
    if(index===this.idx&&this.dayTarget==null){centerTripDay(this.el,{smooth:!AppMotion.reduced()});return;}
-   if(index>=0&&index<this.trip.days.length)this.app.router.go(tripPath(this.trip.id,'day/'+(index+1)),{resetScroll:true,dayPicker:true});
+   if(index>=0&&index<this.trip.days.length)this.app.router.go(tripPath(this.trip.id,'day/'+(index+1)),{resetScroll:true,dayPicker:true,...dayRailNavigation(this.el)});
   };
   this.el.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>selectDay(Number(button.dataset.day)));
   this._disposeTripSwipe?.();
