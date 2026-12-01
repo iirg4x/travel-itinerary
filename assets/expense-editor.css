@@ -13,16 +13,15 @@
 .expense-amount-row #exAmt { position:absolute; inset:0; width:100%; min-width:0; min-height:44px; padding:4px 2px; margin:0; border:0; outline:0; background:transparent; color:var(--text); caret-color:var(--text); border-radius:4px; box-shadow:none; font:inherit; letter-spacing:inherit; text-align:center; font-variant-numeric:tabular-nums; }
 .expense-sheet #exAmt::placeholder { color:var(--text-muted); opacity:1; }
 .expense-sheet input:focus,.expense-sheet select:focus,.expense-sheet button:focus { outline:0; box-shadow:none; }
-.expense-currency { position:relative; display:grid; place-items:center; flex:0 0 auto; min-width:44px; min-height:44px; border-radius:6px; }
-.expense-currency-value { display:flex; gap:6px; align-items:center; justify-content:center; font-size:var(--type-control); font-weight:var(--weight-medium); }
-.expense-currency svg { width:16px; height:16px; }
-.expense-currency select,.expense-detail-row input,.expense-detail-row select { position:absolute; inset:0; width:100%; height:100%; min-width:0; min-height:44px; margin:0; padding:0; opacity:0; cursor:pointer; font-family:inherit; font-size:max(var(--type-control),16px); color:var(--text); background:var(--card); }
+.expense-amount-row .currency-choice-chip {flex:none;}
+.expense-detail-row input { position:absolute; inset:0; width:100%; height:100%; min-width:0; min-height:44px; margin:0; padding:0; opacity:0; cursor:pointer; font-family:inherit; font-size:max(var(--type-control),16px); color:var(--text); background:var(--card); }
 .expense-sheet .expense-estimate { color:var(--text-muted); font-size:var(--type-caption); line-height:1.4; text-align:center; margin:-4px 0 12px; }
 .expense-estimate:empty { display:none; }
 .expense-note-field { display:flex; align-items:center; min-height:52px; border-bottom:1px solid var(--border); }
 .expense-note-field input { width:100%; min-width:0; min-height:52px; padding:12px 0; border:0; outline:0; border-radius:0; box-shadow:none; background:transparent; color:var(--text); caret-color:var(--text); font-size:max(var(--type-control),16px); font-weight:var(--weight-regular); line-height:1.4; font-family:inherit; }
 .expense-note-field input::placeholder { color:var(--text-muted); opacity:1; }
 .expense-detail-row { display:grid; position:relative; grid-template-columns:minmax(0,1fr) minmax(0,2fr); align-items:center; gap:12px; min-height:52px; padding:12px 0; border-bottom:1px solid var(--border); font-size:var(--type-control); line-height:1.4; cursor:pointer; }
+button.expense-detail-row {width:100%;border:0;border-bottom:1px solid var(--border);background:transparent;text-align:left;color:var(--text);}
 .expense-detail-value { display:flex; align-items:center; justify-content:flex-end; gap:10px; min-width:0; text-align:right; }
 .expense-detail-value>span { overflow-wrap:anywhere; }
 .expense-detail-value svg { flex:none; width:16px; height:16px; color:var(--text-muted); }
@@ -31,13 +30,11 @@
 .expense-delete { display:block; width:100%; min-height:44px; margin:12px 0 0; padding:10px 0; color:var(--red); font-size:var(--type-control); line-height:1.4; border:0; border-radius:6px; background:transparent; }
 /* The native accessory may overlap the lowest part of the visual viewport.
    Delete returns with the viewport, rather than becoming a covered action. */
-html[data-keyboard-open="true"] .expense-sheet #exCatIcon {display:grid;place-items:center;flex:none;}
-#exCatIcon svg {width:18px;height:18px;color:var(--accent);}
-.expense-delete { display:none; }
+html[data-keyboard-open="true"] .expense-sheet .expense-delete { display:none; }
 html[data-input-modality="keyboard"] .expense-sheet button:focus,
 html[data-input-modality="keyboard"] .expense-amount-control:has(input:focus),
 html[data-input-modality="keyboard"] .expense-note-field:has(input:focus),
-html[data-input-modality="keyboard"] .expense-currency:has(select:focus),
+html[data-input-modality="keyboard"] .expense-sheet .currency-choice-chip:focus,
 html[data-input-modality="keyboard"] .expense-detail-row:has(:focus) { outline:2px solid var(--accent); outline-offset:2px; }
 .expense-sheet .expense-form-error { color:var(--error-text); font-size:var(--type-body); line-height:1.4; margin:4px 0 8px; }
 .expense-form-error[hidden] { display:none; }

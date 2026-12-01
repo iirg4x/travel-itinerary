@@ -5,7 +5,7 @@ import { syncThemeColor } from './theme.js';
 import { h, uid } from './ui-primitives.js';
 
 /* One sheet owns focus and motion at a time, including during replacement. */
-function app_sheet(innerHTML, {variant}={}) {
+function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
   const floating=variant==='sync';
   const app=this, invokedFocus=document.activeElement;
   // Let a visible page transition finish; forcing it to its end caused a cut
@@ -13,6 +13,8 @@ function app_sheet(innerHTML, {variant}={}) {
   const backgroundReady=Promise.all([app.router?.whenTransitionEnds?.(),
     ...[...document.querySelectorAll('.spending-view')].map(element=>AppMotion.whenFadeEnds?.(element))]);
   const previous = app._activeSheet;
+  const parent=requestedParent===previous&&previous?.isCurrent()&&!previous.parent?previous:null;
+  const parentFocusToken=parent?app._sheetFocusToken:null;
   const navigationBarrier=previous?.departingForNavigation ? previous.closed : previous?.navigationBarrier;
   const pending = app._pendingSheetFocus;
   const handoff = (previous && !previous.departingForNavigation ? previous : null) || (pending && pending.returnRoute === location.hash ? pending : null);
@@ -26,12 +28,12 @@ function app_sheet(innerHTML, {variant}={}) {
   // Keep every visible predecessor painted during rapid replacements. The next
   // sheet slides over them; a taller predecessor moves only as far as needed to
   // be covered. There is no empty frame or second backdrop between sheets.
-  let retained=previous?.retainForReplacement?.({keepBackdrop:true}) || [];
+  let retained=parent?[]:previous?.retainForReplacement?.({keepBackdrop:true}) || [];
 
   // Reuse the painted tint during replacement, including an interrupted fade.
   const inheritedBackdrop=retained.length?previous?.handoffBackdrop?.():null;
-  const back = inheritedBackdrop || h('<div class="sheet-backdrop"></div>');
-  if(!inheritedBackdrop)back.style.opacity='0';
+  const back = parent?.back || inheritedBackdrop || h('<div class="sheet-backdrop"></div>');
+  if(!parent&&!inheritedBackdrop)back.style.opacity='0';
   const sheet = h('<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="sheet-handle" aria-hidden="true"><div class="sheet-grip"></div></div><div class="sheet-scroll"><div class="sheet-content">' + innerHTML + '</div></div></div>');
   if(floating)sheet.classList.add('sheet--sync');
   const heading = sheet.querySelector('h1,h2,h3');
@@ -44,7 +46,7 @@ function app_sheet(innerHTML, {variant}={}) {
   });
 
   let phase='opening', animations=[], motionToken=0, navigationExit=false;
-  let ownsBackdrop=true,backdropAnimation=null;
+  let ownsBackdrop=!parent,backdropAnimation=null;
   const pane=sheet.querySelector('.sheet-scroll'),content=sheet.querySelector('.sheet-content');
   const syncOverflow=()=>{pane.dataset.overflow=String(pane.scrollHeight>pane.clientHeight+1);};
   const overflowObserver=typeof ResizeObserver==='function'?new ResizeObserver(syncOverflow):null;
@@ -115,6 +117,15 @@ function app_sheet(innerHTML, {variant}={}) {
     if(typeof OverlayScroll!=='undefined')OverlayScroll.release(sheet);
     const predecessors=retained;retained=[];
     predecessors.forEach(item=>item.close({immediate:true,restoreFocus:false,keepScrollLock:true}));
+    if(parent?.sheet.isConnected){
+      if(app._activeSheet===ui&&!options.forNavigation){
+        app._activeSheet=parent;app._sheetFocusToken=parentFocusToken;
+        parent.sheet.inert=false;parent.sheet.removeAttribute('aria-hidden');
+        if(mayRestoreFocus)parent.focus(invokedFocus?.isConnected?invokedFocus:parent.sheet);
+        resolveClosed();return;
+      }
+      parent.close({immediate:true,restoreFocus:false,keepScrollLock:true});
+    }
     if (app._activeSheet === ui) {
       app._activeSheet = null;
       if(app.sync?.needsRefresh)requestAnimationFrame(()=>app.sync.refresh());
@@ -190,7 +201,7 @@ function app_sheet(innerHTML, {variant}={}) {
     const end=slideDistance(y);
     const remaining=Math.max(0,1-y/Math.max(1,end));
     phase = 'closing';app._closingSheet=ui;cancelMotion();delete sheet.dataset.dirty;
-    sheet.classList.add('closing');back.classList.add('closing');
+    sheet.classList.add('closing');if(ownsBackdrop)back.classList.add('closing');
     sheet.inert = true;removeListeners();
     const token=motionToken;
     const departures=retained.map(item=>item.close({restoreFocus:false,keepScrollLock:true}));
@@ -202,7 +213,7 @@ function app_sheet(innerHTML, {variant}={}) {
     return closed;
   };
   const requestClose = () => {
-    if(sheet.dataset.dismissLocked==='true'||(sheet.dataset.dirty==='true'&&!confirm('Discard your unsaved changes?')))return false;
+    if(!isCurrent()||sheet.dataset.dismissLocked==='true'||(sheet.dataset.dirty==='true'&&!confirm('Discard your unsaved changes?')))return false;
     close();return true;
   };
   const handle=sheet.querySelector('.sheet-handle');
@@ -234,8 +245,9 @@ function app_sheet(innerHTML, {variant}={}) {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); focus(first); }
     }
   };
-  const ui = { back, sheet, close, requestClose, focus, isCurrent, closed, departed:closed, navigationBarrier, get departingForNavigation(){return navigationExit;}, retainForReplacement, handoffBackdrop, coverWith, returnFocus: previousFocus, returnFocusId: previousFocusId, returnFocusKey: previousFocusKey, returnRoute, $: selector => sheet.querySelector(selector) };
+  const ui = { back, sheet, close, requestClose, focus, isCurrent, closed, departed:closed, navigationBarrier, parent, get departingForNavigation(){return navigationExit;}, retainForReplacement, handoffBackdrop, coverWith, returnFocus: previousFocus, returnFocusId: previousFocusId, returnFocusKey: previousFocusKey, returnRoute, $: selector => sheet.querySelector(selector) };
   app._activeSheet = ui;
+  if(parent){parent.sheet.inert=true;parent.sheet.setAttribute('aria-hidden','true');}
   sheet.addEventListener('input', markDirty);
   sheet.addEventListener('change', markDirty);
   back.addEventListener('click', requestClose);
@@ -257,7 +269,7 @@ function app_sheet(innerHTML, {variant}={}) {
     const motion=animate([{transform:'translateY('+slideDistance()+'px)'},{transform:'translateY(0)'}]);
     const backdropEntry=tint(1,AppMotion.duration);
     const arrived=()=>{
-      if(phase!=='opening' || app._activeSheet!==ui)return;
+      if(phase!=='opening')return;
       phase='open';cancelMotion();sheet.style.removeProperty('transform');
       const predecessors=retained;retained=[];
       predecessors.forEach(item=>item.close({immediate:true,restoreFocus:false,keepScrollLock:true}));

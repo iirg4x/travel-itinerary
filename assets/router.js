@@ -39,7 +39,7 @@ class Router {
     return this;
   }
   admitNavigation(){
-    const sheet=this.app._activeSheet?.sheet;
+    const sheet=this.app._activeSheet?.parent?.sheet||this.app._activeSheet?.sheet;
     if(sheet?.dataset.dismissLocked==='true')return false;
     if(sheet?.dataset.dirty==='true'){
       if(!confirm('Discard your unsaved changes?'))return false;
