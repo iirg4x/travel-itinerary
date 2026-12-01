@@ -12,6 +12,18 @@ function installInputModality(){
   if(['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter',' '].includes(event.key))document.documentElement.dataset.inputModality='keyboard';
  },true);
 }
+// Cut off native touch Callouts and WebKit's viewport-scale fallback. Inputs
+// keep text editing gestures; the map handles its own two-finger zoom.
+const editable=target=>target?.closest?.('input,textarea,select,[contenteditable="true"]');
+const ownsMap=target=>target?.closest?.('.online-map-canvas');
+document.addEventListener('contextmenu',event=>{
+  if(editable(event.target))return;
+  if(event.pointerType==='mouse'&&!window.matchMedia('(any-pointer: coarse)').matches)return;
+  event.preventDefault();
+},true);
+const stopViewportZoom=event=>{if(!ownsMap(event.target)&&event.cancelable)event.preventDefault();};
+for(const name of ['gesturestart','gesturechange'])document.addEventListener(name,stopViewportZoom,{passive:false});
+document.addEventListener('touchmove',event=>{if(event.touches.length>1)stopViewportZoom(event);},{passive:false});
 installInputModality();
 AppMotion.connectTransitionCapture(TabMotion.capture);
 TabMotion.connectInertPolicy(OverlayScroll);

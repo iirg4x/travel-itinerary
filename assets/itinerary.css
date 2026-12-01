@@ -44,7 +44,7 @@
  --trip-date-gap:4px;
  --day-tile-width:calc((100% - 4 * var(--trip-date-gap)) / 3.84);
  --day-fade-left:0px;--day-fade-right:0px;
- width:min(100%,var(--day-slider-preferred));margin-inline:auto;align-items:center;padding:4px 0;overflow-y:hidden;overflow-anchor:none;touch-action:pan-y pinch-zoom;
+ width:min(100%,var(--day-slider-preferred));margin-inline:auto;align-items:center;padding:4px 0;overflow-y:hidden;overflow-anchor:none;touch-action:pan-y;
  mask-image:linear-gradient(to right,transparent,#000 var(--day-fade-left),#000 calc(100% - var(--day-fade-right)),transparent);
 }
 :is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-selector .day-choice {
@@ -148,4 +148,4 @@
 .trip-view .visit-toggle {position:relative;z-index:1;}
 
 /* The independently scrolling date strip retains its native horizontal pan. */
-.trip-view {touch-action:pan-y pinch-zoom;}
+.trip-view {touch-action:pan-y;}

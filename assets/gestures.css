@@ -1,12 +1,9 @@
-/* Keep scroll boundaries inside the app. Browsers may reserve their own edge
-   navigation/system gestures; do not trap history or cancel native pinch. */
-html {overscroll-behavior:none;}
-
-/* These are the app's actual independent scrollers. `contain` still permits
-   elastic bounce; `none` suppresses that affordance as well as scroll chaining.
-   Do not restrict touch-action on a shared ancestor: maps and horizontal day
-   strips must continue to own their pan gestures, and zoom remains available. */
+/* Ordinary app surfaces pan without browser zoom or a long-press
+   callout. Editable fields keep their native text controls. */
+html {overscroll-behavior:none;touch-action:pan-x pan-y;}
+:is(.view-outlet,.sheet,.tabbar,.pdf-overlay) {-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+:is(.view-outlet,.sheet,.tabbar,.pdf-overlay) :is(a,button,img) {-webkit-touch-callout:none;}
+:is(input,textarea,select,[contenteditable="true"]) {-webkit-touch-callout:default;-webkit-user-select:text;user-select:text;}
+.sheet-scroll,.pdf-scroll,.day-share-preview {touch-action:pan-x pan-y;}
 .day-selector {overscroll-behavior-x:none;}
-.sheet-scroll,.pdf-scroll,.day-share-preview,
-.sheet textarea {overscroll-behavior:none;}
-.tabbar {overscroll-behavior:none;}
+.sheet-scroll,.pdf-scroll,.day-share-preview,.sheet textarea,.tabbar {overscroll-behavior:none;}

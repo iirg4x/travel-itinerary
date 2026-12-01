@@ -37,9 +37,9 @@ class TripLibraryView extends View {
  render(){
   const trips=this.app.store.list();
   return '<header class="trip-library-header"><h1>Your Trips</h1><button type="button" class="library-settings" id="librarySettings" aria-label="App settings" aria-haspopup="dialog">'+cIcon('settings')+'</button></header>'+
-   (trips.length?'<ul class="trip-library-list">'+trips.map(t=>'<li><a class="library-trip" data-trip="'+esc(t.id)+'" href="#'+esc(TripLibraryModel.path(this.app,t))+'">'+
-    '<img class="library-cover" src="./assets/trip-covers/'+TripLibraryModel.cover(t)+'.webp" alt="" width="480" height="320" decoding="async">'+
-    '<span class="library-trip-copy"><strong>'+esc(t.name||'Untitled trip')+'</strong><span>'+esc(TripLibraryModel.metadata(t))+'</span></span>'+cIcon('chevron')+'</a></li>').join('')+'</ul>':
+   (trips.length?'<ul class="trip-library-list">'+trips.map(t=>'<li><button type="button" class="library-trip" data-trip="'+esc(t.id)+'">'+
+    '<img class="library-cover" src="./assets/trip-covers/'+TripLibraryModel.cover(t)+'.webp" alt="" draggable="false" width="480" height="320" decoding="async">'+
+    '<span class="library-trip-copy"><strong>'+esc(t.name||'Untitled trip')+'</strong><span>'+esc(TripLibraryModel.metadata(t))+'</span></span>'+cIcon('chevron')+'</button></li>').join('')+'</ul>':
     '<section class="trip-library-empty"><div aria-hidden="true">'+cIcon('folder')+'</div><h2>Start with your itinerary</h2><p>Import a trip, or create your first one.</p></section>');
  }
  renderActionBar(){
@@ -70,6 +70,7 @@ class TripLibraryView extends View {
   ui.$('#restoreBackup').onclick=()=>this.app.openRestore();
  }
  mount(){
+  this.el.querySelectorAll('button[data-trip]').forEach(button=>button.onclick=()=>this.open(button.dataset.trip));
   this.el.querySelector('#librarySettings').onclick=()=>openAppSettings(this.app);
   const bar=document.getElementById('tabbar');
   bar.querySelector('#libraryNew').onclick=()=>this.app.openTripForm(null,id=>this.open(id));

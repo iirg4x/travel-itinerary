@@ -123,5 +123,5 @@ html[data-theme="dark"] .spending-view {
 }
 .spend-all-days strong {font-size:.9375rem;}
 .spend-all-days[aria-pressed="true"] {background:var(--accent);color:var(--primary-ink);}
-.spending-view:has(.spend-overview-top) {touch-action:pan-y pinch-zoom;padding-inline:max(var(--day-slider-edge),var(--app-safe-left)) max(var(--day-slider-edge),var(--app-safe-right));}
+.spending-view:has(.spend-overview-top) {touch-action:pan-y;padding-inline:max(var(--day-slider-edge),var(--app-safe-left)) max(var(--day-slider-edge),var(--app-safe-right));}
 .spend-day-sheet {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;}
