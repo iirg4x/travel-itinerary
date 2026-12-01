@@ -67,6 +67,7 @@ function tripDaySelector(t,index,{spending=false,anchor,compact=true}={}){
  return '<div class="day-selector'+(compact?' day-slider':'')+'" aria-label="'+(spending?'Choose spending day':'Choose day')+'">'+tiles+'</div>';
 }
 const dayMotion={duration:360,easing:'cubic-bezier(.3,.08,.25,1)'};
+const dayColorMotion={...dayMotion,duration:160};
 const railMoves=new WeakMap();
 
 function centerTripDay(root,{from,smooth=false,onFrame}={}){
@@ -244,9 +245,13 @@ function animateTripDayFaces(root,before){
  if(!before)return;
  const animate=(face,from)=>{
   if(!face?.animate||!from)return;
-  faceAnimations.get(face)?.cancel();
-  const to=dayFacePose(face);
-  if(Object.keys(to).some(key=>from[key]!==to[key]))faceAnimations.set(face,face.animate([from,to],dayMotion));
+  faceAnimations.get(face)?.forEach(animation=>animation.cancel());
+  const to=dayFacePose(face),animations=[];
+  if(from.scale!==to.scale)animations.push(face.animate([{scale:from.scale},{scale:to.scale}],dayMotion));
+  const colors=({backgroundColor,color})=>({backgroundColor,color});
+  if(from.backgroundColor!==to.backgroundColor||from.color!==to.color)
+   animations.push(face.animate([colors(from),colors(to)],dayColorMotion));
+  faceAnimations.set(face,animations);
  };
  for(const face of root.querySelectorAll('.day-slider .day-face'))animate(face,before.faces.get(face.parentElement.dataset.day));
  animate(root.querySelector('.spend-toolbar [data-all-days]'),before.all);

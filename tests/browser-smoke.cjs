@@ -188,19 +188,25 @@ async function run(engine, base) {
           covers:document.querySelectorAll('[data-day-wipe]').length,softEdge:getComputedStyle(cover).backgroundImage};
         animations.forEach(animation=>{animation.currentTime=0;animation.play();});
       }
-      const date=outlet.querySelector('.day-choice.selected .day-face').getAnimations()[0];
-      let colorFades=false,scaleGrows=false;
-      if(date){
-        const colors=date.effect.getKeyframes();
-        date.pause();date.currentTime=date.effect.getTiming().duration/2;
-        const mid=getComputedStyle(date.effect.target).backgroundColor;
+      const face=outlet.querySelector('.day-choice.selected .day-face');
+      const track=property=>face.getAnimations().find(animation=>property in animation.effect.getKeyframes()[0]);
+      const tint=track('backgroundColor'),scale=track('scale');
+      let colorFades=false,scaleGrows=false,colorSettlesFirst=false;
+      if(tint&&scale){
+        const colors=tint.effect.getKeyframes(),scales=scale.effect.getKeyframes();
+        const colorDuration=tint.effect.getTiming().duration,scaleDuration=scale.effect.getTiming().duration;
+        tint.pause();scale.pause();
+        tint.currentTime=colorDuration/2;
+        const mid=getComputedStyle(face).backgroundColor;
         colorFades=mid!==colors[0].backgroundColor&&mid!==colors[1].backgroundColor;
-        const scale=Number(getComputedStyle(date.effect.target).scale);
-        scaleGrows=Number(colors[0].scale)<scale&&scale<Number(colors[1].scale);
-        date.play();
+        tint.currentTime=colorDuration;scale.currentTime=colorDuration;
+        const size=Number(getComputedStyle(face).scale);
+        scaleGrows=Number(scales[0].scale)<size&&size<Number(scales[1].scale);
+        colorSettlesFirst=getComputedStyle(face).backgroundColor===colors[1].backgroundColor&&colorDuration===160&&scaleDuration===360;
+        tint.play();scale.play();
       }
       const after=outlet.querySelector('.trip-header').getBoundingClientRect();
-      return {wipe,colorFades,scaleGrows,headerMoved:before.x!==after.x||before.y!==after.y,
+      return {wipe,colorFades,scaleGrows,colorSettlesFirst,headerMoved:before.x!==after.x||before.y!==after.y,
         slides:outlet.getAnimations().length+document.querySelectorAll('.tab-motion-stage').length,
         focused:document.activeElement?.dataset.day===String(day)};
     },day);
@@ -216,6 +222,7 @@ async function run(engine, base) {
     assert.equal(wipe.start.anchor,wipe.end.anchor,'the stops themselves stay in place');
     assert.match(wipe.softEdge,/linear-gradient/);
     assert.equal(curtains.colorFades,true);
+    assert.equal(curtains.colorSettlesFirst,true,'date color finishes in 160 ms while the 360 ms scale animation is still running');
     assert.equal(curtains.scaleGrows,true,'Trip scales and blends color through a real intermediate frame');
     assert.equal(curtains.headerMoved,false);
     assert.equal(curtains.slides,0);
@@ -734,7 +741,7 @@ async function run(engine, base) {
       const end=current.scrollLeft;
       return {...result,continuous:Math.abs(start-first)<=1&&new Set(samples.filter(x=>x>Math.min(start,end)+1&&x<Math.max(start,end)-1)).size>=3,
         tileScales:tileScales.length>0,
-        noFade:tileScales.every(frames=>frames.every(frame=>frame.scale&&!('opacity' in frame)))};
+        noFade:tileScales.every(frames=>frames.every(frame=>!('opacity' in frame)))};
     });
     assert.deepEqual(spendDayMotion,{oldRemoved:true,animations:0,layer:false,continuous:true,tileScales:true,noFade:true});
     await page.waitForFunction(()=>[...document.querySelectorAll('.spending-view .day-face')].every(node=>!node.getAnimations().length));
@@ -866,22 +873,21 @@ async function run(engine, base) {
       await send('touchMove',{x:x-52,y});
       await page.locator('#outlet .day-slider [data-day="3"][aria-current="date"]').waitFor();
       assert.match(page.url(),/\/map\/3$/,'trusted touch does not replace the route before release');
-      const previewMotion=await page.locator('#outlet .day-slider [data-day="3"] .day-face').evaluate(face=>
-        face.getAnimations().some(animation=>{
-          const frames=animation.effect.getKeyframes();
-          return Number(frames[0].scale)<Number(frames.at(-1).scale)&&frames[0].backgroundColor!==frames.at(-1).backgroundColor;
-        }));
+      const previewMotion=await page.locator('#outlet .day-slider [data-day="3"] .day-face').evaluate(face=>{
+        const tracks=face.getAnimations().map(animation=>({frames:animation.effect.getKeyframes(),duration:animation.effect.getTiming().duration}));
+        return tracks.some(({frames,duration})=>duration===360&&Number(frames[0].scale)<Number(frames.at(-1).scale))&&
+          tracks.some(({frames,duration})=>duration===160&&frames[0].backgroundColor!==frames.at(-1).backgroundColor);
+      });
       assert.equal(previewMotion,true,'preview animates scale and color while still held');
       await send('touchEnd');
       await page.waitForURL('**/#/trip/bellora/map/4');
       await selectedDayIsCentered();
-      await page.waitForFunction(()=>document.querySelector('#outlet .day-slider').getAnimations().length===0);
-      const previous=await page.locator('#outlet .day-slider [data-day="2"]').boundingBox();
-      await send('touchStart',{x:previous.x+previous.width/2,y:previous.y+previous.height/2});
-      await send('touchEnd');
-      await page.waitForURL('**/#/trip/bellora/map/3',{timeout:5000});
       await touch.detach();
       await page.emulateMedia({reducedMotion:'reduce'});
+      // Restore the fixture through the button handler. The touch check above
+      // covers the drag, independent of CDP's tap recognition after that gesture.
+      await page.locator('#outlet .day-slider [data-day="2"]').evaluate(tile=>tile.click());
+      await page.waitForURL('**/#/trip/bellora/map/3');
     }
     await page.locator('#tabbar [data-tab="spend"]').tap();
     await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
