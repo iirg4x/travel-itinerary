@@ -131,11 +131,14 @@ class CompanionSpendingView extends View {
   build() { const el = super.build(); el.classList.add('companion-view', 'spending-view'); return el; }
   overviewCurrency() { return this.state.overviewCurrency || this.trip.homeCurrency; }
   records() { return SpendingModel.chronological(this.app.expensesFor(this.trip.id)); }
-  actions() {
-    return `<button type="button" id="addExpBtn" class="spend-add" aria-label="Add expense">${cIcon('plus')}</button><button type="button" class="spend-icon-button" id="spendPDF" aria-label="Export spending report">${cIcon('downloadFile')}${this.state.panel==='activity'?'<span aria-hidden="true">PDF</span>':''}</button>`;
+  addButton(id,extra='') {
+    return `<button type="button" id="${id}" class="spend-add${extra}" aria-label="Add expense">${cIcon('plus')}</button>`;
+  }
+  exportButton() {
+    return `<button type="button" class="spend-icon-button" id="spendPDF" aria-label="Export spending report">${cIcon('downloadFile')}${this.state.panel==='activity'?'<span aria-hidden="true">PDF</span>':''}</button>`;
   }
   header() {
-    return this.state.panel === 'activity' ? `<header class="spend-header expenses-header"><button type="button" id="spendBack" class="spend-icon-button" aria-label="Back to spending">${cIcon('chevron')}</button><h1>Expenses</h1>${this.actions()}</header>` : tripMainHeader(this.trip);
+    return this.state.panel === 'activity' ? `<header class="spend-header expenses-header"><button type="button" id="spendBack" class="spend-icon-button" aria-label="Back to spending">${cIcon('chevron')}</button><h1>Expenses</h1>${this.addButton('addExpBtn')}${this.exportButton()}</header>` : tripMainHeader(this.trip);
   }
   dayPicker(period, {overview=false}={}) {
     const all=period.value==='all';
@@ -177,7 +180,7 @@ class CompanionSpendingView extends View {
       return `<li><button type="button" class="spend-category" data-category="${esc(category.key)}" style="--category-color:${spendingColor(category.key)}" aria-label="Show ${esc(category.label)} expenses, ${esc(spendingMoney(category.total,currency))}${missing ? ', plus ' + esc(missing) + ' without exchange rate' : ''}"><span class="spend-category-dot" aria-hidden="true"></span><span class="spend-category-name">${esc(category.label)}${missing ? `<small>${esc(missing)} · no rate</small>` : ''}</span><span class="spend-category-share">${esc(category.percentage || '')}</span><span class="spend-category-amount">${category.convertedCount ? esc(spendingMoney(category.total,currency)) : '—'}</span></button></li>`;
     }).join('');
     return `<header class="spend-overview-top">
-      <div class="spend-toolbar">${this.dayPicker(selected,{overview:true})}<div class="spend-period-actions">${this.actions()}</div></div>
+      <div class="spend-toolbar">${this.dayPicker(selected,{overview:true})}<div class="spend-period-actions">${this.exportButton()}</div></div>
       <p class="spend-trip-range">${esc(whole?spendingRange(t):selected.dateLabel)}</p></header>
       <div class="spend-day-content">
       <section class="spend-summary" aria-label="Spending breakdown"><div class="spend-ring-frame"><svg class="spend-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">${summary.ringMode === 'segments' ? ring : '<circle cx="120" cy="120" r="106" fill="none" stroke="var(--card-soft)" stroke-width="12"/>'}</svg><div class="spend-ring-center">${spendingChoiceTrigger('spendTotalCurrency','Total currency',currency,currency,true)}<div class="spend-total" id="spendTotal" style="--amount-characters:${Math.max(5,display.length)}" aria-live="polite">${esc(display)}</div><span class="spend-description">${caption}</span></div></div>
@@ -296,7 +299,7 @@ class CompanionSpendingView extends View {
       if(changed)this.rerender(false,{afterCommit:restore});else restore();
     };
   }
-  unmount(){this._disposeDaySwipe?.();this._disposeDayAnchor?.();this._rowMotion?.forEach(animation=>animation.cancel());if(this._searchFrame)cancelAnimationFrame(this._searchFrame);}
+  unmount(){this._floatingAdd?.remove();this._disposeDaySwipe?.();this._disposeDayAnchor?.();this._rowMotion?.forEach(animation=>animation.cancel());if(this._searchFrame)cancelAnimationFrame(this._searchFrame);}
   mount() {
     if (!this.trip) return;
     this._disposeDayAnchor=this.mountDayRail();
@@ -309,13 +312,26 @@ class CompanionSpendingView extends View {
       }
     });
     const refresh = () => this.rerender(false,{motion:'move'});
+    const addExpense = (trigger) => {
+      const period=SpendingModel.periods(this.trip).find(p=>p.value===this.state.period);
+      trigger.focus({preventScroll:true});
+      this.app.openExpenseSheet(this.trip,refresh,null,{date:period?.date});
+    };
+    // Sibling of the tab bar, outside the scrolling and animated outlet.
+    const bar=document.getElementById('tabbar');
+    bar.insertAdjacentHTML('beforebegin',this.addButton('spendFloatingAdd',' spend-floating-add'));
+    this._floatingAdd=bar.previousElementSibling;
+    this._floatingAdd.onclick=()=>{
+      if(this.app.router.current!==this||this.state.panel!=='overview'||this.el.closest('[inert]')||this.app._activeSheet||this.app._closingSheet)return;
+      addExpense(this._floatingAdd);
+    };
     this.el.addEventListener('click', event => {
       const button = event.target.closest('button'); if (!button || button.disabled) return;
       if (button.dataset.expenseId != null) { const expense = this.records().find(e => String(e.id) === button.dataset.expenseId); if (expense) this.app.openExpenseSheet(this.trip,refresh,expense); return; }
       if (button.dataset.category != null) { this.showActivity(button.dataset.category); return; }
       const s = this.state;
       if(button.dataset.day!=null){const period=SpendingModel.periods(this.trip).find(item=>item.dayIndex===Number(button.dataset.day));if(period)this.selectOverviewPeriod(period.value);return;}
-      if (button.id === 'addExpBtn') { const period=SpendingModel.periods(this.trip).find(period=>period.value===s.period);this.app.openExpenseSheet(this.trip,refresh,null,{date:period?.date}); }
+      if (button.id === 'addExpBtn') addExpense(button);
       else if (button.id === 'spendSeeAll') this.showActivity();
       else if (button.id === 'spendBack') this.showOverview();
       else if (button.id === 'spendMore') { const prior=this._activityLimit||60;this._activityLimit=prior+60;this.updateActivityList({focusIndex:prior}); }

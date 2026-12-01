@@ -23,7 +23,7 @@ const OverlayScroll=(()=>{
   const surface=document.getElementById('appSurface')||body;
   const p=position(),gutter=Math.max(0,window.innerWidth-root.clientWidth);
   saved={...p,surface,surfaceStyles:snapshot(surface.style,surfaceProps),root:snapshot(root.style,rootProps),bar,barInert:bar?.inert,background:new Map()};
-  for(const id of ['appbar','outlet']){const element=document.getElementById(id);if(element){saved.background.set(element,element.inert);element.inert=true;}}
+  for(const id of ['appbar','outlet','spendFloatingAdd']){const element=document.getElementById(id);if(element){saved.background.set(element,element.inert);element.inert=true;}}
   // Freeze the page, not the body holding the drawer. Safari can rebase or
   // clip a fixed drawer in a frozen body when it adjusts the visible viewport.
   root.dataset.overlayOpen='true';root.style.overflow='hidden';
