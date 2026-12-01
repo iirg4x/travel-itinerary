@@ -1,5 +1,5 @@
 {
-  "id": "japan-example",
+  "id": "japan-example-v2",
   "exampleTemplate": "japan-week",
   "name": "Japan · Example Trip",
   "country": "Japan",
@@ -55,14 +55,15 @@
         },
         {
           "time": "17:00",
-          "label": "Asakusa check-in window",
+          "label": "Check in · Richmond Hotel Asakusa",
           "area": "East Tokyo",
           "subarea": "Asakusa",
-          "placeQuery": "Toei Asakusa Station, Tokyo",
-          "lat": 35.7081,
-          "lon": 139.7965,
+          "placeQuery": "Richmond Hotel Asakusa, Japan",
+          "lat": 35.71423,
+          "lon": 139.79424,
+          "directionsUrl": "https://maps.google.com/?cid=1747645324519365804",
           "kind": "sleep",
-          "note": "The pin is the station near the suggested base, not a booked hotel. Take a Keikyu service toward the Toei Asakusa Line; check whether your train runs through."
+          "note": "Illustrative accommodation, not booked. From Haneda, take a Keikyu service toward the Toei Asakusa Line and confirm whether it runs through."
         },
         {
           "time": "18:15",
@@ -73,6 +74,17 @@
           "lat": 35.7133,
           "lon": 139.799,
           "note": "Keep the evening easy. Skip the walk if arrival runs late."
+        },
+        {
+          "time": "19:30",
+          "label": "Return · Richmond Hotel Asakusa",
+          "area": "East Tokyo",
+          "subarea": "Asakusa",
+          "placeQuery": "Richmond Hotel Asakusa, Japan",
+          "lat": 35.71423,
+          "lon": 139.79424,
+          "directionsUrl": "https://maps.google.com/?cid=1747645324519365804",
+          "kind": "sleep"
         }
       ]
     },
@@ -121,6 +133,17 @@
           "kind": "highlight",
           "incomingTravelMinutes": 45,
           "note": "Use the Hachikō exit and keep dinner in this neighborhood."
+        },
+        {
+          "time": "19:30",
+          "label": "Return · Richmond Hotel Asakusa",
+          "area": "East Tokyo",
+          "subarea": "Asakusa",
+          "placeQuery": "Richmond Hotel Asakusa, Japan",
+          "lat": 35.71423,
+          "lon": 139.79424,
+          "directionsUrl": "https://maps.google.com/?cid=1747645324519365804",
+          "kind": "sleep"
         }
       ]
     },
@@ -185,6 +208,17 @@
           "lon": 138.7688,
           "kind": "travel",
           "note": "Same station pin as arrival. Confirm both coach departures before travel."
+        },
+        {
+          "time": "20:00",
+          "label": "Return · Richmond Hotel Asakusa",
+          "area": "East Tokyo",
+          "subarea": "Asakusa",
+          "placeQuery": "Richmond Hotel Asakusa, Japan",
+          "lat": 35.71423,
+          "lon": 139.79424,
+          "directionsUrl": "https://maps.google.com/?cid=1747645324519365804",
+          "kind": "sleep"
         }
       ]
     },
@@ -205,7 +239,7 @@
         },
         {
           "time": "11:30",
-          "label": "Kyoto Station and bag drop",
+          "label": "Kyoto Station arrival",
           "area": "Kyoto",
           "subarea": "Kyoto Station area",
           "placeQuery": "Kyoto Station, Kyoto",
@@ -213,7 +247,19 @@
           "lon": 135.7588,
           "kind": "travel",
           "incomingTravelMinutes": 140,
-          "note": "Suggested base near the station. Confirm luggage storage and a real train before travel."
+          "note": "Confirm the actual train time, then head to the sample hotel."
+        },
+        {
+          "time": "12:00",
+          "label": "Drop bags · Daiwa Roynet Kyoto Ekimae",
+          "area": "Kyoto",
+          "subarea": "Kyoto Station area",
+          "placeQuery": "Daiwa Roynet Kyoto Ekimae, Japan",
+          "lat": 34.98875,
+          "lon": 135.75915,
+          "directionsUrl": "https://maps.google.com/?cid=14559544467886789483",
+          "kind": "sleep",
+          "note": "Illustrative accommodation, not booked. Confirm luggage storage before arrival."
         },
         {
           "time": "15:00",
@@ -234,6 +280,17 @@
           "lat": 34.9962,
           "lon": 135.7809,
           "note": "Walk downhill through the old streets. The route includes slopes and steps."
+        },
+        {
+          "time": "18:30",
+          "label": "Return and check in · Daiwa Roynet Kyoto Ekimae",
+          "area": "Kyoto",
+          "subarea": "Kyoto Station area",
+          "placeQuery": "Daiwa Roynet Kyoto Ekimae, Japan",
+          "lat": 34.98875,
+          "lon": 135.75915,
+          "directionsUrl": "https://maps.google.com/?cid=14559544467886789483",
+          "kind": "sleep"
         }
       ]
     },
@@ -273,6 +330,17 @@
           "lon": 135.6778,
           "kind": "highlight",
           "note": "Keep the afternoon open for a riverside lunch or a slow return to Kyoto."
+        },
+        {
+          "time": "16:00",
+          "label": "Return · Daiwa Roynet Kyoto Ekimae",
+          "area": "Kyoto",
+          "subarea": "Kyoto Station area",
+          "placeQuery": "Daiwa Roynet Kyoto Ekimae, Japan",
+          "lat": 34.98875,
+          "lon": 135.75915,
+          "directionsUrl": "https://maps.google.com/?cid=14559544467886789483",
+          "kind": "sleep"
         }
       ]
     },
@@ -315,14 +383,15 @@
         },
         {
           "time": "15:30",
-          "label": "Namba check-in window",
+          "label": "Check in · Hotel Gracery Osaka Namba",
           "area": "Osaka",
           "subarea": "Namba",
-          "placeQuery": "Nankai Namba Station, Osaka",
-          "lat": 34.6638,
-          "lon": 135.5013,
+          "placeQuery": "Hotel Gracery Osaka Namba, Japan",
+          "lat": 34.66554,
+          "lon": 135.49757,
+          "directionsUrl": "https://maps.google.com/?cid=2412365023949380360",
           "kind": "sleep",
-          "note": "Station pin marks the suggested overnight area, not a hotel reservation."
+          "note": "Illustrative accommodation, not booked."
         },
         {
           "time": "18:00",
@@ -333,6 +402,17 @@
           "lat": 34.6685,
           "lon": 135.5026,
           "kind": "highlight"
+        },
+        {
+          "time": "20:00",
+          "label": "Return · Hotel Gracery Osaka Namba",
+          "area": "Osaka",
+          "subarea": "Namba",
+          "placeQuery": "Hotel Gracery Osaka Namba, Japan",
+          "lat": 34.66554,
+          "lon": 135.49757,
+          "directionsUrl": "https://maps.google.com/?cid=2412365023949380360",
+          "kind": "sleep"
         }
       ]
     },
@@ -341,6 +421,17 @@
       "date": "2027-10-24",
       "town": "Osaka",
       "timeline": [
+        {
+          "time": "08:30",
+          "label": "Check out · Hotel Gracery Osaka Namba",
+          "area": "Osaka",
+          "subarea": "Namba",
+          "placeQuery": "Hotel Gracery Osaka Namba, Japan",
+          "lat": 34.66554,
+          "lon": 135.49757,
+          "directionsUrl": "https://maps.google.com/?cid=2412365023949380360",
+          "kind": "sleep"
+        },
         {
           "time": "09:00",
           "label": "Airport train from Nankai Namba",
@@ -365,6 +456,27 @@
           "note": "This example assumes Terminal 1. Check your airline and allow its required check-in buffer."
         }
       ]
+    }
+  ],
+  "exampleRevision": 2,
+  "hotels": [
+    {
+      "name": "Richmond Hotel Asakusa",
+      "nights": "18–21 Oct · 3 nights · example only",
+      "loc": "Asakusa",
+      "url": "https://richmondhotel.jp/asakusa/access/"
+    },
+    {
+      "name": "Daiwa Roynet Kyoto Ekimae",
+      "nights": "21–23 Oct · 2 nights · example only",
+      "loc": "Kyoto Station area",
+      "url": "https://www.daiwaroynet.jp/en/kyoto-ekimae/"
+    },
+    {
+      "name": "Hotel Gracery Osaka Namba",
+      "nights": "23–24 Oct · 1 night · example only",
+      "loc": "Namba",
+      "url": "https://en.gracery.com/namba/access/"
     }
   ]
 }

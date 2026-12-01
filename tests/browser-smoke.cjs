@@ -23,6 +23,9 @@ trips['release-map-names']={
     {label:'Chillon Castle',placeQuery:'Chillon Castle'}]},
   {title:'No recognized places',timeline:[{label:'Undisclosed appointment'}]}]
 };
+// An older customized sample must remain untouched when the updated example is added.
+trips['japan-example']={id:'japan-example',exampleTemplate:'japan-week',name:'My edited first Japan example',
+  startDate:'2027-10-18',endDate:'2027-10-18',days:[{title:'Keep my edit',timeline:[{label:'My original stop'}]}]};
 storage.trips_v1 = JSON.stringify(trips);
 const testTile = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+r2lYAAAAASUVORK5CYII=', 'base64');
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
@@ -137,24 +140,26 @@ async function run(engine, base) {
     assert.equal(await libraryBar.count(),0);
     const beforeExample=await page.evaluate(()=>JSON.parse(localStorage.getItem('trips_v1')));
     await importMenu.getByRole('button',{name:'Open Japan example'}).tap();
-    await page.waitForURL('**/#/trip/japan-example/day/1');
-    await page.getByRole('button',{name:'Japan · Example Trip, back to Your Trips'}).waitFor();
+    await page.waitForURL('**/#/trip/japan-example-v2/day/1');
+    await page.getByRole('button',{name:'Japan · Example Trip (hotel pins), back to Your Trips'}).waitFor();
     assert.equal(await page.locator('#dayTools').innerText(),'Day 1 of 7');
     await page.getByText('Haneda Terminal 3 arrival',{exact:true}).waitFor();
     const withExample=await page.evaluate(()=>JSON.parse(localStorage.getItem('trips_v1')));
-    const {['japan-example']:example,...unrelated}=withExample;
+    const {['japan-example-v2']:example,...unrelated}=withExample;
     assert.deepEqual(unrelated,beforeExample,'adding the example does not change imported trips');
     assert.equal(example.days.length,7);
     await page.getByRole('button',{name:'Show day on map'}).tap();
-    await page.waitForURL('**/#/trip/japan-example/map/1');
+    await page.waitForURL('**/#/trip/japan-example-v2/map/1');
     await page.locator('.atlas-land, .map-schematic').first().waitFor();
+    const hotelGroup=page.locator('.itinerary-map-marker').filter({hasText:'2 · 4'});
+    assert.match(await hotelGroup.getAttribute('aria-label'),/Check in · Richmond Hotel Asakusa; 4\. Return · Richmond Hotel Asakusa/);
     await page.evaluate(()=>__app.router.go('/trips',{instant:true}));
     await libraryBar.waitFor();
     await libraryBar.getByRole('button',{name:'Import',exact:true}).tap();
     await importMenu.getByRole('button',{name:'Open Japan example'}).tap();
-    await page.waitForURL('**/#/trip/japan-example/day/1');
+    await page.waitForURL('**/#/trip/japan-example-v2/day/1');
     assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('trips_v1'))),withExample,'reopening keeps the same copy and does not rewrite it');
-    await page.getByRole('button',{name:'Japan · Example Trip, back to Your Trips'}).tap();
+    await page.getByRole('button',{name:'Japan · Example Trip (hotel pins), back to Your Trips'}).tap();
     await libraryBar.waitFor();
     await page.evaluate(()=>{
       const download=__app.download;
@@ -614,6 +619,13 @@ async function run(engine, base) {
     await page.locator('#tabbar [data-tab="map"]').tap();
     await page.getByText('Day 3 of 7', {exact:true}).waitFor();
     await page.locator('.online-map-canvas[data-coverage="atlas"]').waitFor();
+    const pinCentered=async()=>page.waitForFunction(()=>{
+      const view=__app.router.current,map=view?._map,marker=view?._markerForSelected();
+      if(!map||!marker||map.getZoom()!==16)return false;
+      const pin=map.latLngToContainerPoint(marker.getLatLng()),center=map.getSize().divideBy(2);
+      return pin.distanceTo(center)<=2;
+    });
+    await pinCentered();
     await page.getByText('Offline map', {exact:false}).first().waitFor();
     assert.ok(await page.locator('.atlas-land').count() > 0, 'offline map draws real land geometry');
     assert.equal(await page.locator('#mapRecenter').evaluate(button=>{
@@ -660,15 +672,24 @@ async function run(engine, base) {
       const bar=document.querySelector('#tabbar').getBoundingClientRect();
       return card.bottom<bar.top;
     },null,{timeout:4000});
+    await pinCentered();
     await page.setViewportSize(initialViewport);
+    await pinCentered();
     const group=page.locator('.itinerary-map-marker').filter({hasText:'1 · 2'});
+    const recenter=page.getByRole('button', {name:'Recenter day route'});
+    await recenter.tap();
     await group.tap();
+    await pinCentered();
     await page.getByRole('link', {name:/Bellora gardens/}).filter({has:page.locator('strong')}).waitFor();
     assert.match(await page.locator('#mapStopLink').getAttribute('href'), /maps\/search\/\?api=1&query=45%2C12/);
     await swipeMapCard(-120,0);
     await page.locator('#mapStopLink').getByText('Lunch at the harbour').waitFor();
+    await pinCentered();
+    const camera=()=>page.evaluate(()=>{const m=__app.router.current._map;return [m.getCenter().lat,m.getCenter().lng,m.getZoom()];});
+    const lastPinnedCamera=await camera();
     await swipeMapCard(-120,0);
     await page.locator('#mapStopLink').getByText('No saved pin').waitFor();
+    assert.deepEqual(await camera(),lastPinnedCamera,'an unpinned stop keeps the previous camera');
     assert.equal(new URL(await page.locator('#mapStopLink').getAttribute('href')).hostname,'www.google.com');
     assert.equal(await page.locator('#mapNext,#mapPrev,#mapDirections').count(),0);
     await swipeMapCard(-120,0);
@@ -686,9 +707,10 @@ async function run(engine, base) {
     await page.getByRole('button',{name:'Retry map'}).tap();
     await page.locator('.online-map-canvas[data-coverage="live"]').waitFor();
     assert.equal(await page.locator('.itinerary-map-marker').count(),2);
-    await page.locator('.itinerary-map-marker').filter({hasText:'1 · 2'}).tap();
+    await recenter.tap();
+    await group.tap();
     await page.locator('#mapStopLink').getByText('Morning market').waitFor();
-    const recenter=page.getByRole('button', {name:'Recenter day route'});
+    await pinCentered();
     await page.evaluate(() => {
       __app.router.current._map.panBy([100,60],{animate:false});
     });
@@ -705,6 +727,9 @@ async function run(engine, base) {
     await page.locator('#mapStopLink').focus();
     await page.keyboard.press('ArrowRight');
     await page.locator('#mapStopLink').getByText('Bellora gardens').waitFor();
+    await page.keyboard.press('ArrowRight');
+    await page.locator('#mapStopLink').getByText('Lunch at the harbour').waitFor();
+    await pinCentered();
     assert.equal(await page.locator('#mapStopLink').evaluate(node=>node.getAnimations().length),0,'Map stop changes do not fade');
     await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
     const mapMotion=await page.evaluate(()=>{

@@ -78,8 +78,10 @@ class TripLibraryView extends View {
     const raw=await response.json();
     const id=await AppData.writeModal(ui,()=>{
      this.app.store.refreshFromStorage();
-     const saved=this.app.store.list().find(trip=>trip.exampleTemplate===raw.exampleTemplate);
-     return saved?.id||this.app.importTripJSON(raw);
+     const copies=this.app.store.list().filter(trip=>trip.exampleTemplate===raw.exampleTemplate);
+     const saved=copies.find(trip=>trip.exampleRevision===raw.exampleRevision);
+     // Updated examples are separate copies; never overwrite an earlier plan or its progress.
+     return saved?.id||this.app.importTripJSON(copies.length?{...raw,name:raw.name+' (hotel pins)'}:raw);
     });
     if(id&&this.app.router.current===this){ui.close();this.open(id);}
    }catch(reason){if(ui.isCurrent())error.textContent=reason.message||'Could not open the Japan example.';}
