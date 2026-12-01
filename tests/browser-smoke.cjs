@@ -875,27 +875,44 @@ async function run(engine, base) {
     await spendDates.locator('[data-day="2"]').evaluate(tile=>tile.click());
     await selectedDayIsCentered();
     // Preview the dial without changing any page state before pointerup.
-    const dragDial=async(dx,dy,nextDx,nextDy,finishType="pointerup",quickRelease=false)=>page.evaluate(async ({dx,dy,nextDx,nextDy,finishType,quickRelease})=>{
-      const current=()=>document.querySelector('#outlet .day-slider');
-      const body=()=>document.querySelector('#outlet .spend-day-content,#outlet .companion-timeline,#outlet .map-stage');
-      const originalBody=body();
-      const read=()=>({day:current().querySelector('[aria-current="date"]')?.dataset.day,
-        x:current().scrollLeft,y:current().scrollTop,history:history.length,path:location.hash,
-        sameBody:body()===originalBody,committed:__app.lastDay('bellora')});
-      const rail=current(),tile=rail.querySelector('[aria-current="date"]'),box=tile.getBoundingClientRect();
-      const x=box.left+box.width/2,y=box.top+box.height/2;
-      const event=(name,mx,my,target=window)=>target.dispatchEvent(new PointerEvent(name,{
-        pointerId:43,pointerType:'touch',isPrimary:true,button:0,bubbles:true,cancelable:true,clientX:x+mx,clientY:y+my
-      }));
-      const start=read();event('pointerdown',0,0,tile);
-      const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
-      event('pointermove',dx,dy);const pending=read();
-      await nextFrame();const first=read();
-      event('pointermove',nextDx,nextDy);
-      if(!quickRelease)await nextFrame();
-      const second=read();
-      event(finishType,nextDx,nextDy);return {start,pending,first,second,end:read()};
-    },{dx,dy,nextDx,nextDy,finishType,quickRelease});
+    const dragDial=async(dx,dy,nextDx,nextDy,finishType="pointerup",quickRelease=false)=>{
+      const prepared=await page.evaluate(({dx,dy})=>{
+        const current=()=>document.querySelector('#outlet .day-slider');
+        const body=()=>document.querySelector('#outlet .spend-day-content,#outlet .companion-timeline,#outlet .map-stage');
+        const originalBody=body();
+        const read=()=>({day:current().querySelector('[aria-current="date"]')?.dataset.day,
+          x:current().scrollLeft,y:current().scrollTop,history:history.length,path:location.hash,
+          sameBody:body()===originalBody,committed:__app.lastDay('bellora')});
+        const tile=current().querySelector('[aria-current="date"]'),box=tile.getBoundingClientRect();
+        const x=box.left+box.width/2,y=box.top+box.height/2;
+        const event=(name,mx,my,target=window)=>target.dispatchEvent(new PointerEvent(name,{
+          pointerId:43,pointerType:'touch',isPrimary:true,button:0,bubbles:true,cancelable:true,clientX:x+mx,clientY:y+my
+        }));
+        const state=window.__smokeDrag={event,read,frame:0};
+        const start=read();event('pointerdown',0,0,tile);event('pointermove',dx,dy);
+        requestAnimationFrame(()=>{state.frame=1;});
+        return {start,pending:read()};
+      },{dx,dy});
+      await page.waitForFunction(()=>window.__smokeDrag?.frame===1);
+      const next=await page.evaluate(({nextDx,nextDy,finishType,quickRelease})=>{
+        const state=window.__smokeDrag,{event,read}=state;
+        const first=read();event('pointermove',nextDx,nextDy);
+        if(quickRelease){
+          const second=read();event(finishType,nextDx,nextDy);
+          return {first,second,end:read()};
+        }
+        requestAnimationFrame(()=>{state.frame=2;});
+        return {first};
+      },{nextDx,nextDy,finishType,quickRelease});
+      if(quickRelease)return {...prepared,...next};
+      await page.waitForFunction(()=>window.__smokeDrag?.frame===2);
+      const ending=await page.evaluate(({nextDx,nextDy,finishType})=>{
+        const {event,read}=window.__smokeDrag,second=read();
+        event(finishType,nextDx,nextDy);
+        return {second,end:read()};
+      },{nextDx,nextDy,finishType});
+      return {...prepared,...next,...ending};
+    };
     const vertical=await dragDial(-6,48,-85,54);
     assert.deepEqual(vertical.first,vertical.start,'vertical intent does not move or select the date rail');
     assert.deepEqual(vertical.second,vertical.start,'a vertical drag never switches axes');
