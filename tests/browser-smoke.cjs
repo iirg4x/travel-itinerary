@@ -887,9 +887,9 @@ async function run(engine, base) {
       const add=button.getBoundingClientRect(),bar=document.querySelector('#tabbar').getBoundingClientRect(),see=document.querySelector('#spendSeeAll').getBoundingClientRect();
       const heading=document.querySelector('.spend-recent .spend-section-heading');
       const sharedInset=parseFloat(getComputedStyle(document.querySelector('.spend-categories .spend-section-heading')).paddingInlineEnd);
-      return {fixed:getComputedStyle(button).position==='fixed',gap:Math.round(bar.top-add.bottom),separate:add.right<=see.left,rightAligned:Math.abs(heading.getBoundingClientRect().right-see.right-sharedInset)<1};
+      return {fixed:getComputedStyle(button).position==='fixed',gap:Math.round(bar.top-add.bottom),overlap:add.left<see.right&&see.left<add.right,rightAligned:Math.abs(heading.getBoundingClientRect().right-see.right-sharedInset)<1};
     });
-    assert.deepEqual(fixedLayout,{fixed:true,gap:12,separate:true,rightAligned:true});
+    assert.deepEqual(fixedLayout,{fixed:true,gap:12,overlap:true,rightAligned:true});
     const fixedBefore=await floatAdd.boundingBox(),scrollBefore=await page.evaluate(()=>window.scrollY);
     await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
     await page.waitForFunction(before=>Math.abs(window.scrollY-before)>20,scrollBefore);

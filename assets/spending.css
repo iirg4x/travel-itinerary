@@ -131,8 +131,8 @@ html[data-theme="dark"] .spending-view {
 }
 .spend-floating-add {
  position:fixed;z-index:55;
- /* Leave the right-aligned See all control in its original column. */
- inset-inline-end:calc(max(0px,(100% - var(--page-width)) / 2) + max(clamp(14px,5vw,22px),var(--app-safe-right)) + max(58px,3.625rem));
+ /* Share the right column with See all without moving the heading. */
+ inset-inline-end:max(20px,var(--app-safe-right),calc((100% - var(--page-width)) / 2 + 22px));
  bottom:calc(var(--tabbar-footprint,var(--tabbar-h)) + var(--tabbar-bottom) + 12px);
  width:52px;min-height:52px;border-radius:50%;box-shadow:var(--shadow-pop);
  visibility:hidden;opacity:0;pointer-events:none;transition:opacity .16s ease,visibility .16s;
