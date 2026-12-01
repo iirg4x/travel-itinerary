@@ -1,0 +1,46 @@
+/* The sync dialog floats above Your Trips; the other drawers still attach
+   to the bottom and keep their keyboard overdraw. */
+html .sheet.sheet--sync {
+ --sync-gap:clamp(16px,11dvh,112px);
+ --sync-side:clamp(24px,5.6vw,40px);
+ --sync-bottom:max(var(--sync-gap),calc(var(--app-safe-bottom) + 12px));
+ width:min(604px,calc(100% - max(32px,calc(var(--app-safe-left) + var(--app-safe-right) + 24px))));
+ max-width:none;
+ bottom:calc(var(--keyboard-inset,0px) + var(--sync-bottom));
+ max-height:calc(var(--visual-viewport-height,100dvh) - var(--sync-bottom) - 12px);
+ border:0;border-radius:32px;background:var(--card);box-shadow:0 16px 52px #0003;
+}
+html[data-keyboard-open="true"] .sheet.sheet--sync {--sync-bottom:12px;}
+html[data-theme="dark"] .sheet.sheet--sync {background:#191a1c;}
+html .sheet.sheet--sync::after,.sheet--sync>.sheet-handle {display:none;}
+.sheet--sync .sheet-scroll{
+ max-height:none;flex:0 1 auto;min-height:0;overflow-y:auto;scroll-padding:16px;
+ padding:clamp(24px,5vw,38px) var(--sync-side) clamp(24px,5vw,34px);
+}
+.sheet--sync .sheet-content{padding:0;}
+.sheet--sync .sheet-title-row{position:relative;min-height:36px;margin:0 0 5px;padding-right:42px;}
+.sheet--sync .sheet-title-row h3{font-size:clamp(1.375rem,4vw,1.875rem);font-weight:750;letter-spacing:0;line-height:1.2;}
+.sheet--sync .sheet-title-row .icon-btn{position:absolute;right:-12px;top:-14px;color:var(--text-muted);}
+.sheet--sync .sheet-title-row .ic{width:21px;height:21px;}
+.sheet--sync .sync-intro{color:var(--text-muted);font-size:1.125rem;margin:7px 0 25px;}
+.sheet--sync #syncStatus[hidden]{display:none;}
+.sync-credentials{display:grid;gap:16px;}
+.sync-field{display:grid;gap:6px;min-width:0;}
+.sync-field label{align-self:center;color:var(--text-muted);font-size:1rem;font-weight:650;}
+.sync-label-row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:30px;}
+.sheet--sync input{width:100%;min-width:0;min-height:56px;padding:0 19px;border:0;border-radius:16px;background:var(--card-soft);font-size:1.125rem;}
+.sheet--sync input:focus-visible{box-shadow:inset 0 0 0 2px var(--accent);}
+.sync-password{position:relative;}
+.sync-password input{padding-right:56px;}
+.sync-eye{position:absolute;inset-inline-end:7px;top:6px;display:grid;place-items:center;width:44px;height:44px;color:var(--text-muted);}
+.sync-eye .ic{width:24px;height:24px;}
+.sync-eye:not([aria-pressed="true"]) .sync-eye-slash{display:none;}
+.sync-link{color:var(--accent);font-weight:700;font-size:1rem;min-height:34px;padding:0 2px;}
+.sheet--sync .sync-submit{min-height:56px;margin-top:14px;border-radius:16px;font-weight:750;font-size:1.1875rem;}
+.sync-register{justify-self:center;min-height:44px;font-size:1.125rem;}
+@media(max-width:600px){
+ html .sheet.sheet--sync {--sync-gap:clamp(16px,6dvh,44px);border-radius:25px;}
+ .sheet--sync .sync-intro{font-size:1rem;margin-bottom:19px;}
+ .sync-credentials{gap:12px;}
+ .sheet--sync .sync-submit{margin-top:8px;}
+}

@@ -2,7 +2,9 @@ import { openSyncBackend } from './trip-sync-transport.js';
 import { toStorage } from './trip-sync-model.js';
 import { syncTripData } from './trip-sync-engine.js';
 
-const preference='itinerary_sync_enabled_v1';
+import { AppData } from './storage-repository.js';
+
+const preference=AppData.syncEnabledKey;
 const messages={
   starting:'Connecting to Firestore…',signedout:'Sign in with the same email on both phones.',
   unverified:'Open the verification email, then tap “I verified my email.”',

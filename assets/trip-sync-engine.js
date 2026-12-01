@@ -1,7 +1,7 @@
 import { decodeRemote, reconcile, resolveConflictingTrips, toStorage, tripRecords } from './trip-sync-model.js';
 import { AppData } from './storage-repository.js';
 
-const baselineKey='itinerary_sync_baseline_v1';
+const baselineKey=AppData.syncBaselineKey;
 const noChanges=(a,b)=>a.size===b.size&&[...a].every(([id,value])=>value.payload===b.get(id)?.payload);
 const ownerMismatch=()=>Error('This device is linked to a different sync account. Your local data has not been sent.');
 
