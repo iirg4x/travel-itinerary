@@ -74,7 +74,7 @@ html[data-theme="dark"] .spending-view {
  .spend-row{gap:8px;}
 }
 @media(min-width:700px){.spend-header{margin-bottom:12px;}}
-@media print{.spending-view{display:none;}}
+@media print{.spending-view,.spend-floating-add{display:none;}}
 
 .spend-text-button[hidden]{display:none;}
 
@@ -111,10 +111,9 @@ html[data-theme="dark"] .spending-view {
 .expenses-ledger .spend-group:first-child {margin-top:0;}
 
 .spend-overview-top {margin-bottom:12px;}
-.spend-toolbar {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--day-slider-gap);max-width:var(--day-slider-toolbar);margin-inline:auto;}
-.spend-period-actions {display:flex;align-items:center;}
+.spend-toolbar {display:grid;grid-template-columns:minmax(var(--day-slider-all),1fr) minmax(0,var(--day-compact-width)) minmax(var(--day-slider-all),1fr);align-items:center;gap:var(--day-slider-gap);max-width:var(--day-slider-toolbar);margin-inline:auto;}
+.spend-period-actions {display:flex;align-items:center;justify-self:end;}
 .spend-period-actions>button {width:var(--day-slider-action);flex-basis:var(--day-slider-action);}
-.spend-period-actions .spend-add {background:none;}
 .spend-period-actions svg {width:25px;height:25px;}
 .spend-all-days {
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
@@ -123,5 +122,21 @@ html[data-theme="dark"] .spending-view {
 }
 .spend-all-days strong {font-size:.9375rem;}
 .spend-all-days[aria-pressed="true"] {background:var(--accent);color:var(--primary-ink);}
-.spending-view:has(.spend-overview-top) {touch-action:pan-y;padding-inline:max(var(--day-slider-edge),var(--app-safe-left)) max(var(--day-slider-edge),var(--app-safe-right));}
+.spending-view:has(.spend-overview-top) {
+ touch-action:pan-y;
+ padding-inline:max(var(--day-slider-edge),var(--app-safe-left)) max(var(--day-slider-edge),var(--app-safe-right));
+ padding-bottom:calc(var(--tabbar-clearance) + 56px);
+}
+.spend-recent .spend-section-heading {padding-inline-end:62px;}
+.spend-floating-add {
+ position:fixed;z-index:55;inset-inline-end:max(20px,var(--app-safe-right),calc((100% - 620px) / 2 + 22px));
+ bottom:calc(var(--tabbar-footprint,var(--tabbar-h)) + var(--tabbar-bottom) + 12px);
+ width:52px;min-height:52px;border-radius:50%;box-shadow:var(--shadow-pop);
+ visibility:hidden;opacity:0;pointer-events:none;transition:opacity .16s ease,visibility .16s;
+ touch-action:manipulation;
+}
+.spend-floating-add svg {width:24px;height:24px;}
+html:not([data-overlay-open="true"]):not([data-keyboard-open="true"]) body:has(#outlet:not([inert]) > .spending-view .spend-overview-top) > .spend-floating-add {
+ visibility:visible;opacity:1;pointer-events:auto;transition-delay:0s;
+}
 .spend-day-sheet {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;}
