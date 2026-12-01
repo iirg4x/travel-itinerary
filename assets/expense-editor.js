@@ -1,6 +1,6 @@
 import { isoLocal } from './dates.js';
 import { SpendingModel } from './spending-model.js';
-import { spendingCategory, spendingConversion, spendingCurrencyOptions, spendingDateLabel, spendingMoney } from './spending.js';
+import { openSpendingChoiceDrawer, spendingCategory, spendingChoiceTrigger, spendingConversion, spendingCurrencyChoices, spendingDateLabel, spendingMoney } from './spending.js';
 import { AppData } from './storage-repository.js';
 import { cIcon } from './trip-presenters.js';
 import { spendingIcon } from './spending-icons.js';
@@ -16,7 +16,9 @@ function app_openExpenseSheet(trip, onDone, existing, options = {}) {
   const validSuggestion=/^\d{4}-\d{2}-\d{2}$/.test(suggested||'')&&Number.isFinite(parsedSuggestion.getTime())&&isoLocal(parsedSuggestion)===suggested;
   const date = editing && existing.date ? existing.date : !editing&&validSuggestion ? suggested : this.defaultExpenseDate(trip);
   const category = editing ? existing.cat || 'other' : 'other';
-  const categoryOptions = (!CATS[category] ? `<option value="${esc(category)}">${esc(category)}</option>` : '') + Object.entries(CATS).map(([key, value]) => `<option value="${esc(key)}"${key === category ? ' selected' : ''}>${esc(value.label)}</option>`).join('');
+  const categories=Object.entries(CATS).map(([value,{label}])=>({value,label,categoryIcon:true}));
+  if(!Object.hasOwn(CATS,category))categories.unshift({value:category,label:category,categoryIcon:true});
+  let currency=initialCurrency,selectedCategory=category;
   const originalAmount = editing ? String(existing.amt) : '';
   const formattedAmount = editing && Number.isFinite(Number(existing.amt)) ? Number(existing.amt).toFixed(SpendingModel.fractionDigits(initialCurrency)) : originalAmount;
   // Formatting must not round an imported amount merely by opening and saving.
@@ -24,26 +26,35 @@ function app_openExpenseSheet(trip, onDone, existing, options = {}) {
   const ui = this.sheet(`<form id="expenseForm" class="expense-form" novalidate>
     <header class="expense-sheet-header"><button type="button" id="exCancel" aria-label="Cancel">${cIcon('close')}</button><h2>${editing ? 'Edit expense' : 'Add expense'}</h2><button type="submit" id="exSave">Save</button></header>
     <p class="expense-form-error" id="exError" role="alert" hidden></p>
-    <div class="expense-amount-row"><label class="expense-amount-control"><span class="sr-only">Amount</span><span id="exAmtMeasure" class="expense-amount-measure" aria-hidden="true">${esc(amount || '0.00')}</span><input id="exAmt" name="amount" inputmode="decimal" type="text" placeholder="0.00" autocomplete="off" required value="${esc(amount)}" aria-describedby="exEstimate exError"></label><label class="expense-currency"><span class="sr-only">Currency</span><span class="expense-currency-value" aria-hidden="true"><span id="exCurValue">${esc(initialCurrency)}</span>${cIcon('down')}</span><select id="exCur" name="currency" aria-label="Currency">${spendingCurrencyOptions(this, initialCurrency)}</select></label></div>
+    <div class="expense-amount-row"><label class="expense-amount-control"><span class="sr-only">Amount</span><span id="exAmtMeasure" class="expense-amount-measure" aria-hidden="true">${esc(amount || '0.00')}</span><input id="exAmt" name="amount" inputmode="decimal" type="text" placeholder="0.00" autocomplete="off" required value="${esc(amount)}" aria-describedby="exEstimate exError"></label>${spendingChoiceTrigger('exCur','Currency',initialCurrency,initialCurrency,true)}</div>
     <p class="expense-estimate" id="exEstimate" aria-live="polite"></p>
     <div class="expense-note-field"><label class="sr-only" for="exNote">Note (optional)</label><input id="exNote" name="note" type="text" placeholder="Add a note (optional)" autocomplete="off" value="${editing ? esc(existing.note || '') : ''}"></div>
     <label class="expense-detail-row" for="exDate"><span>Date</span><span class="expense-detail-value" aria-hidden="true"><span id="exDateValue">${esc(spendingDateLabel(date))}</span>${cIcon('chevron')}</span><input id="exDate" name="date" type="date" value="${esc(date)}" required></label>
-    <label class="expense-detail-row" for="exCat"><span>Category</span><span class="expense-detail-value" aria-hidden="true"><span id="exCatIcon">${spendingIcon(category)}</span><span id="exCatValue">${esc(spendingCategory(category))}</span>${cIcon('chevron')}</span><select id="exCat" name="category">${categoryOptions}</select></label>
+    <button type="button" class="expense-detail-row" id="exCat" aria-haspopup="dialog" aria-label="Category: ${esc(spendingCategory(category))}"><span>Category</span><span class="expense-detail-value" aria-hidden="true"><span id="exCatIcon">${spendingIcon(category)}</span><span id="exCatValue">${esc(spendingCategory(category))}</span>${cIcon('chevron')}</span></button>
     ${editing ? '<button type="button" class="expense-delete" id="exDel">Delete expense</button>' : ''}
   </form>`);
   ui.sheet.classList.add('expense-sheet');
-  const amountEl = ui.$('#exAmt'), currencyEl = ui.$('#exCur'), errorEl = ui.$('#exError');
+  const amountEl=ui.$('#exAmt'),currencyTrigger=ui.$('#exCur'),categoryTrigger=ui.$('#exCat'),errorEl=ui.$('#exError');
   const estimate = () => {
     const amount = Number(amountEl.value.trim().replace(',', '.'));
-    const value = spendingConversion(this, amount, currencyEl.value, trip.homeCurrency);
-    const state = this.fx.describePair?.(currencyEl.value,trip.homeCurrency)?.source || this.fx.status || (this.fx.live ? 'live' : this.fx.fetchedAt ? 'saved' : 'fallback');
+    const value = spendingConversion(this, amount, currency, trip.homeCurrency);
+    const state = this.fx.describePair?.(currency,trip.homeCurrency)?.source || this.fx.status || (this.fx.live ? 'live' : this.fx.fetchedAt ? 'saved' : 'fallback');
     const rateLabel = state === 'live' ? 'live rate' : state === 'saved' ? 'saved rate' : 'estimated rate';
-    ui.$('#exEstimate').textContent = amount > 0 && currencyEl.value !== trip.homeCurrency ? (value !== null ? `About ${spendingMoney(value, trip.homeCurrency)} · ${rateLabel}` : 'Conversion unavailable; original amount will be kept.') : '';
+    ui.$('#exEstimate').textContent = amount > 0 && currency !== trip.homeCurrency ? (value !== null ? `About ${spendingMoney(value, trip.homeCurrency)} · ${rateLabel}` : 'Conversion unavailable; original amount will be kept.') : '';
   };
   amountEl.addEventListener('input', () => { ui.$('#exAmtMeasure').textContent = amountEl.value || '0.00'; estimate(); });
-  currencyEl.addEventListener('change', () => { ui.$('#exCurValue').textContent = currencyEl.value; estimate(); });
+  currencyTrigger.onclick=()=>openSpendingChoiceDrawer(this,currencyTrigger,'Currency',spendingCurrencyChoices(currency),currency,(value,changed)=>{
+    if(!changed||!ui.isCurrent())return;
+    currency=value;ui.sheet.dataset.dirty='true';currencyTrigger.setAttribute('aria-label','Currency: '+value);
+    currencyTrigger.querySelector('[data-choice-value]').textContent=value;estimate();
+  },{parent:ui});
   ui.$('#exDate').addEventListener('change', event => { ui.$('#exDateValue').textContent = spendingDateLabel(event.target.value); });
-  ui.$('#exCat').addEventListener('change', event => { ui.$('#exCatValue').textContent = spendingCategory(event.target.value); ui.$('#exCatIcon').innerHTML = spendingIcon(event.target.value); });
+  categoryTrigger.onclick=()=>openSpendingChoiceDrawer(this,categoryTrigger,'Category',categories,selectedCategory,(value,changed)=>{
+    if(!changed||!ui.isCurrent())return;
+    selectedCategory=value;ui.sheet.dataset.dirty='true';const label=spendingCategory(value);
+    categoryTrigger.setAttribute('aria-label','Category: '+label);
+    ui.$('#exCatValue').textContent=label;ui.$('#exCatIcon').innerHTML=spendingIcon(value);
+  },{parent:ui});
   estimate();
   ui.$('#exCancel').addEventListener('click', () => {
     if (ui.requestClose) ui.requestClose();
@@ -63,7 +74,7 @@ function app_openExpenseSheet(trip, onDone, existing, options = {}) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDate) || Number.isNaN(parsedDate.getTime()) || isoLocal(parsedDate) !== nextDate) {
       fail('Choose a valid date.'); ui.$('#exDate').focus(); return;
     }
-    const patch = { amt:amount, cur:currencyEl.value, note:ui.$('#exNote').value.trim(), date:nextDate, cat:ui.$('#exCat').value };
+    const patch = { amt:amount, cur:currency, note:ui.$('#exNote').value.trim(), date:nextDate, cat:selectedCategory };
     if(typeof AppData!=='undefined'&&!AppData.tripSnapshot().trips[trip.id]){fail('This trip was deleted in another window.');return;}
     const stored = this.expensesFor(trip.id);
     const records = Array.isArray(stored) ? stored.slice() : [];

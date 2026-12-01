@@ -24,7 +24,7 @@ function spendingCurrencyChoices(current,...extra){
   return [...known,...other.map(value=>({value,label:value,region:'Other'}))];
 }
 function renderSpendingChoices(choices,current){
-  const button=({value,label})=>`<button type="button" class="spend-day-choice" data-spend-choice="${esc(value)}"${value===current?' aria-current="true"':''}>${esc(label)}</button>`;
+  const button=({value,label,categoryIcon=false})=>`<button type="button" class="spend-day-choice${categoryIcon?' spend-icon-choice':''}" data-spend-choice="${esc(value)}"${value===current?' aria-current="true"':''}>${categoryIcon?spendingIcon(value):''}${esc(label)}</button>`;
   if(!choices.some(choice=>choice.region))return choices.map(button).join('');
   const groups=new Map();
   for(const choice of choices){
@@ -34,9 +34,9 @@ function renderSpendingChoices(choices,current){
   }
   return [...groups].map(([label,items])=>`<section class="spend-choice-region" aria-label="${esc(label)}"><h4>${esc(label)}</h4>${items.join('')}</section>`).join('');
 }
-function openSpendingChoiceDrawer(app,trigger,title,choices,current,onChoice){
+function openSpendingChoiceDrawer(app,trigger,title,choices,current,onChoice,{parent}={}){
   trigger.focus({preventScroll:true});
-  const ui=app.sheet(`<div class="sheet-title-row"><h3>${title}</h3><button type="button" class="icon-btn" data-choice-close aria-label="Close ${title.toLowerCase()}">${cIcon('close')}</button></div><div class="spend-day-choices">${renderSpendingChoices(choices,current)}</div>`);
+  const ui=app.sheet(`<div class="sheet-title-row"><h3>${title}</h3><button type="button" class="icon-btn" data-choice-close aria-label="Close ${title.toLowerCase()}">${cIcon('close')}</button></div><div class="spend-day-choices">${renderSpendingChoices(choices,current)}</div>`,{parent});
   ui.$('[data-choice-close]').onclick=ui.close;
   ui.$('.spend-day-choices').onclick=async event=>{
     const choice=event.target.closest('[data-spend-choice]');
@@ -44,7 +44,7 @@ function openSpendingChoiceDrawer(app,trigger,title,choices,current,onChoice){
     const value=choice.dataset.spendChoice;
     if(!choices.some(item=>item.value===value))return;
     await ui.close({restoreFocus:false});
-    if(trigger.isConnected&&!app._activeSheet)onChoice(value,value!==current);
+    if(trigger.isConnected&&(!app._activeSheet||app._activeSheet===parent))onChoice(value,value!==current);
   };
 }
 function spendingCurrencyOptions(app, selected) {
