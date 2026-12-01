@@ -64,6 +64,8 @@ const AppData = {
       if (replaceAll) Object.keys(before).forEach(key => { if (!(key in values)) localStorage.removeItem(key); });
       removeKeys.forEach(key => localStorage.removeItem(key));
       Object.entries(values).forEach(([key, value]) => localStorage.setItem(key, value));
+      if(replaceAll||Object.keys(values).concat(removeKeys).some(key=>key==='trips_v1'||/^(expenses_|visited_)/.test(key)))
+        globalThis.dispatchEvent?.(new Event('itinerary-records-changed'));
     } catch (error) {
       try {
         Object.keys(this.snapshot()).forEach(key => { if (!(key in before)) localStorage.removeItem(key); });

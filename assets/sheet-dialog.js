@@ -115,6 +115,7 @@ function app_sheet(innerHTML) {
     predecessors.forEach(item=>item.close({immediate:true,restoreFocus:false,keepScrollLock:true}));
     if (app._activeSheet === ui) {
       app._activeSheet = null;
+      if(app.sync?.needsRefresh)requestAnimationFrame(()=>app.sync.refresh());
       if (options.restoreFocus !== false && mayRestoreFocus) {
         // Callers may synchronously refresh the current view after close().
         // Resolve its replacement control before the next paint, even when
