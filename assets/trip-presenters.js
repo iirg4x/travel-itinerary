@@ -55,6 +55,20 @@ function companionDayIndex(app,t){
 function tripHeading(t){
  return '<header class="trip-header"><h1><button type="button" class="trip-switch" id="tripSwitch" aria-label="'+esc(t.name+', back to Your Trips')+'" data-library-return><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><strong>'+esc(t.name)+'</strong></button></h1><button type="button" class="trip-menu-trigger" id="tripMenuTrigger" aria-label="Trip &amp; data" aria-haspopup="dialog">'+cIcon('dots')+'</button><p class="trip-date-range">'+esc(companionRange(t,'month-first'))+'</p></header>';
 }
+// All four root tabs use the same trip chrome. Each tab still owns what a date changes.
+function tripMainHeader(t,index){
+ return '<div class="trip-main-header">'+tripHeading(t)+(t.days.length?tripDaySelector(t,index):'')+'</div>';
+}
+function mountTripHeader(root,app,trip){
+ const header=root.querySelector('.trip-main-header');
+ if(!header)return;
+ header.querySelector('#tripSwitch').onclick=()=>app.openTripSwitcher();
+ header.querySelector('#tripMenuTrigger').onclick=()=>app.openTripMenu(trip);
+}
+function rememberedTripDay(app,trip){
+ const index=app.lastDay?.(trip.id);
+ return Math.max(0,Math.min(trip.days.length-1,Number.isInteger(index)?index:0));
+}
 function tripDaySelector(t,index,{spending=false,anchor,compact=true}={}){
  const face=(top,bottom)=>{
   const label='<span>'+top+'</span> <strong>'+bottom+'</strong>';
@@ -112,8 +126,6 @@ function lockDayRailDrag(root,strip,stopScroll){
  const down=e=>{
   if(dayDrag||!e.isPrimary||e.button!==0)return;
   const tiles=[...strip.children],original=strip.querySelector('.day-choice.selected');
-  const all=root.querySelector('.spend-toolbar [data-all-days]');
-  const allWasSelected=all?.getAttribute('aria-pressed')==='true';
   const drag={id:e.pointerId,x:e.clientX,y:e.clientY,axis:null};
   let preview=original,frameId=null,latestDx=0,geometry;
   dayDrag=drag;
@@ -124,7 +136,6 @@ function lockDayRailDrag(root,strip,stopScroll){
    preview?.setAttribute('aria-current','false');
    next?.classList.add('selected');
    next?.setAttribute('aria-current','date');
-   if(all)all.setAttribute('aria-pressed',String(!next&&allWasSelected));
    preview=next;
    animateTripDayFaces(root,faces);
   };
@@ -271,4 +282,4 @@ function animateTripDayFaces(root,before){
  animate(root.querySelector('.spend-toolbar [data-all-days]'),before.all);
 }
 
-export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripHeading, tripDaySelector, centerTripDay, mountTripDayAnchor, dayRailNavigation, captureTripDayFaces, animateTripDayFaces };
+export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripHeading, tripMainHeader, mountTripHeader, rememberedTripDay, tripDaySelector, centerTripDay, mountTripDayAnchor, dayRailNavigation, captureTripDayFaces, animateTripDayFaces };

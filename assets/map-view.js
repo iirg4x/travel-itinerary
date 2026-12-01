@@ -4,7 +4,7 @@ import { googleStopURL, resolveMapLocations } from './map-locations.js';
 import { connectBasemap } from './map-basemap.js';
 import { AppMotion } from './motion.js';
 import { View } from './router.js';
-import { cIcon, centerTripDay, mountTripDayAnchor, dayRailNavigation, companionURL, tripDaySelector, tripPath } from './trip-presenters.js';
+import { cIcon, centerTripDay, mountTripDayAnchor, dayRailNavigation, companionURL, tripMainHeader, mountTripHeader, tripPath } from './trip-presenters.js';
 import { esc, svg } from './ui-primitives.js';
 
 // Neighborhood-level detail: enough context around the pin without zooming to a building footprint.
@@ -106,7 +106,7 @@ class MapView extends View {
     this.legs=MapView.legs(this.records,this.groups);
     const savedRoute=companionURL(t.days[this.focus]?.routeMapUrl);
     const label=t.days.length?'Day '+(this.focus+1)+' of '+t.days.length:'';
-    return '<div class="map-view"><div class="map-day-picker">'+(label?tripDaySelector(t,this.focus)+'<div class="day-caption">'+(savedRoute?'<button type="button" id="mapDayInfo" class="day-counter" aria-label="Day information: '+label+'" aria-haspopup="dialog">'+label+'</button>':'<span class="day-counter">'+label+'</span>')+'</div>':'')+'</div>'+
+    return '<div class="map-view">'+tripMainHeader(t,this.focus)+'<div class="map-day-picker">'+(label?'<div class="day-caption">'+(savedRoute?'<button type="button" id="mapDayInfo" class="day-counter" aria-label="Day information: '+label+'" aria-haspopup="dialog">'+label+'</button>':'<span class="day-counter">'+label+'</span>')+'</div>':'')+'</div>'+
       '<div class="map-stage"><div class="map-plot">'+
       ((this.groups.length||this.center)?'<div id="mapEl" class="map-canvas" role="region" aria-label="Map of itinerary stops">'+this._schematicHTML()+'</div>':
       '<div class="map-no-locations">'+svg('map')+'<p>No saved stop locations for this day</p>'+(this.records.length?'<button type="button" class="map-add-pin" id="mapAddPin">Add a pin</button>':'')+'</div>')+
@@ -117,6 +117,7 @@ class MapView extends View {
   mount(){
     if(!this.trip)return;
     this._mounted=true;
+    mountTripHeader(this.el,this.app,this.trip);
     this.el.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>{
       const i=Number(button.dataset.day);
       if(i!==this.focus||this.dayTarget!=null)this.app.router.go(tripPath(this.trip.id,'map/'+(i+1)),{resetScroll:true,...dayRailNavigation(this.el)});

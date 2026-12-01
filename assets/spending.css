@@ -15,7 +15,7 @@ html[data-theme="dark"] .spending-view {
 .spend-icon-button:disabled{color:var(--text-muted);opacity:.3;cursor:default;}
 .spend-add{display:grid;place-items:center;flex:0 0 44px;width:44px;min-height:44px;padding:0;border:0;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-family:inherit;font-size:var(--type-body);line-height:1.25;font-weight:var(--weight-medium);}
 .spend-add svg{width:20px;height:20px;}
-.spend-trip-range{margin:12px 0 0;text-align:center;color:var(--text-muted);font-size:.8125rem;line-height:1.4;}
+.spend-trip-range{margin:0;text-align:center;color:var(--text-muted);font-size:.8125rem;line-height:1.4;}
 .spend-summary{text-align:center;padding:2px 0 4px;}
 .spend-ring-frame{position:relative;container-type:inline-size;aspect-ratio:1;width:min(100%,clamp(13rem,68vw,17.5rem));margin-inline:auto;}
 .spend-ring{display:block;width:100%;height:100%;}
@@ -111,17 +111,15 @@ html[data-theme="dark"] .spending-view {
 .expenses-ledger .spend-group:first-child {margin-top:0;}
 
 .spend-overview-top {margin-bottom:12px;}
-.spend-toolbar {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--day-slider-gap);max-width:var(--day-slider-toolbar);margin-inline:auto;}
+.spend-toolbar {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;max-width:398px;margin-inline:auto;}
 .spend-period-actions {display:flex;align-items:center;}
-.spend-period-actions>button {width:var(--day-slider-action);flex-basis:var(--day-slider-action);}
+.spend-period-actions>button {width:44px;flex-basis:44px;}
 .spend-period-actions .spend-add {background:none;}
 .spend-period-actions svg {width:25px;height:25px;}
 .spend-all-days {
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  width:var(--day-slider-all,clamp(44px,13vw,56px));min-height:48px;padding:4px;border:0;border-radius:10px;
-  background:var(--card);color:var(--text);font-size:.75rem;line-height:1.15;
+ display:flex;align-items:center;justify-content:center;min-width:64px;min-height:44px;padding:4px 10px;
+ border:0;border-radius:10px;background:var(--card);color:var(--text);font-size:.8125rem;font-weight:650;line-height:1.15;
 }
-.spend-all-days strong {font-size:.9375rem;}
 .spend-all-days[aria-pressed="true"] {background:var(--accent);color:var(--primary-ink);}
-.spending-view:has(.spend-overview-top) {touch-action:pan-y;padding-inline:max(var(--day-slider-edge),var(--app-safe-left)) max(var(--day-slider-edge),var(--app-safe-right));}
+.spending-view:has(.spend-overview-top) {touch-action:pan-y;}
 .spend-day-sheet {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;}

@@ -1,5 +1,3 @@
-/* Keep the status-bar inset, but without the extra Trip header breathing room. */
-body:has(#outlet > .map-route) {--screen-top:calc(var(--app-safe-top) + 16px);}
 /* Map chrome reuses the Trip date strip and leaves the existing tab bar alone. */
 .map-route {--map-gutter-start:max(20px,var(--app-safe-left));--map-gutter-end:max(20px,var(--app-safe-right));--map-base:#e0e9ef;--map-clearance:calc(var(--tabbar-footprint,var(--tabbar-h)) + var(--tabbar-bottom) + 10px);padding-bottom:var(--map-clearance);max-width:900px;}
 html[data-theme="dark"] .map-route {--map-base:#142431;}

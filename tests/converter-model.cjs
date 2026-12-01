@@ -15,14 +15,13 @@ const context = {
   window:{addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:(name,fn)=>{if(listeners.get(name)===fn)listeners.delete(name);}},
   localStorage:{get length(){return memory.size;},key:i=>[...memory.keys()][i],getItem:k=>memory.get(k)||null,setItem:(k,v)=>{if(k===failKey){failKey=null;throw Error('quota');}memory.set(k,String(v));},removeItem:k=>memory.delete(k)},
   fetch:async()=>{throw Error('No network in converter model tests');},
-  cIcon:()=>'<svg></svg>', tripPath:(id,tail)=>'/trip/'+encodeURIComponent(id)+'/'+tail,
   setTimeout, clearTimeout
 };
 vm.createContext(context);
-for (const file of ['legacy.js','data.js','spending-model.js','spending.js','currency-converter.js']) vm.runInContext(fixtureSource(file),context);
+for (const file of ['legacy.js','data.js','dates.js','trip-presenters.js','spending-model.js','spending.js','currency-converter.js']) vm.runInContext(fixtureSource(file),context);
 const run = code => vm.runInContext(code, context);
 run(`
-const converterTrip={id:'fictional',baseCurrency:'CHF',homeCurrency:'AED',days:[]};
+const converterTrip={id:'fictional',name:'Test trip',start:new Date(2027,0,1),end:new Date(2027,0,1),baseCurrency:'CHF',homeCurrency:'AED',days:[]};
 const converterApp={store:{get:id=>id==='fictional'?converterTrip:null},router:{current:null,go(path){this.path=path;}},currencyOptions:App.prototype.currencyOptions,notFound:()=>'<p>Not found</p>',fx:new FX()};
 converterApp.fx.rates={CHF:1,EUR:.9,AED:4,ZZZ:undefined};
 converterApp.fx.rateSources={CHF:'live',EUR:'live',AED:'live'};
