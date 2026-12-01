@@ -26,7 +26,8 @@ function setup(overrides={}) {
     calls.sheets.push(ui);return ui;
   }
   class App {}
-  const context={App,TripTickets:api,Storage:{get:key=>storage.get(key)||null},isoLocal:()=> '2027-03-04',window:{},Date,JSON,Promise,encodeURIComponent,svg:()=>'<svg></svg>',toast:message=>calls.toasts.push(message)};
+  const AppData={hasSyncLink:()=>storage.has('linked'),linkedRestoreMessage:'This app is linked to sync.'};
+  const context={App,AppData,TripTickets:api,Storage:{get:key=>storage.get(key)||null},isoLocal:()=> '2027-03-04',window:{},Date,JSON,Promise,encodeURIComponent,esc:x=>String(x),svg:()=>'<svg></svg>',toast:message=>calls.toasts.push(message)};
   vm.createContext(context);vm.runInContext(source,context);
   const app=new App();Object.assign(app,{sheet,store:{trips:{}},download:(name,body)=>calls.downloads.push({name,body}),applyBackupStorage:values=>{calls.applies.push(values);return values.active_trip||null;},router:{go:route=>calls.routes.push(route)}});
   function file(name='sample-backup.json',text='sample',size=10) {let reads=0;return {name,size,text:()=>{reads++;return typeof text==='function'?text():Promise.resolve(text);},get reads(){return reads;}};}
@@ -68,6 +69,12 @@ async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
   await test('export failure creates no artifact or success toast and permits retry',async()=>{
     const x=setup({exportBackup:async()=>{throw Error('Ticket bytes unavailable');}});assert.equal(await x.app.exportBackup(),null);assert.equal(x.calls.downloads.length,0);assert.deepEqual(x.calls.toasts,['Saved file bytes unavailable']);assert.equal(x.app._backupExportPromise,null);
     x.api.exportBackup=async()=>candidate();assert(await x.app.exportBackup());assert.equal(x.calls.downloads.length,1);
+  });
+  await test('linked device offers no file picker and rejects a direct restore',async()=>{
+    const x=setup();x.storage.set('linked','signed-out-history');
+    const ui=x.app.openRestore();assert.match(ui.html,/linked to sync/);assert.doesNotMatch(ui.html,/restoreChoose/);
+    await assert.rejects(x.app.restoreBackup(candidate()),/linked to sync/);
+    assert.equal(x.calls.restores.length,0);assert.equal(x.calls.applies.length,0);
   });
   await test('persistent restore failure leaves in-memory state untouched',async()=>{
     const x=setup({restoreBackup:async()=>{throw Error('Could not publish backup');}});await assert.rejects(x.app.restoreBackup(candidate()),/Could not publish/);assert.equal(x.calls.applies.length,0);assert.equal(x.calls.routes.length,0);

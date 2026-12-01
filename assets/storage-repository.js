@@ -3,6 +3,12 @@ const AppData = {
   format: 'travel-itinerary-backup',
   version: 1,
   pendingWrites:0,
+  syncEnabledKey:'itinerary_sync_enabled_v1',
+  syncBaselineKey:'itinerary_sync_baseline_v1',
+  linkedRestoreMessage:'This app is linked to sync. To inspect or restore a backup, open the app in a separate browser profile where sync has never been turned on.',
+  hasSyncLink(){
+    return localStorage.getItem(this.syncEnabledKey)!==null||localStorage.getItem(this.syncBaselineKey)!==null;
+  },
   write(work) {
     // A read/write IDB transaction coordinates contexts even on WebKit
     // installations without Web Locks. Keep the independent coordinator
@@ -58,6 +64,9 @@ const AppData = {
     return values;
   },
   commit(values, replaceAll = false, removeKeys = []) {
+    // Restore is a replacement, not a set of ordinary device edits. Even if
+    // signed out, the saved sync baseline would treat omissions as deletes.
+    if(replaceAll&&this.hasSyncLink())throw Error(this.linkedRestoreMessage);
     if (Object.keys(values).some(key => !this.owns(key)) || removeKeys.some(key => !this.owns(key))) throw new Error('Unsupported app storage key.');
     const before = this.snapshot();
     try {

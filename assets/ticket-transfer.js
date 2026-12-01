@@ -1,3 +1,4 @@
+import { AppData } from './storage-repository.js';
 import { isoLocal } from './dates.js';
 import { Storage } from './storage.js';
 import { TripTickets } from './tickets.js';
@@ -22,10 +23,17 @@ function app_exportBackup() {
   return this._backupExportPromise;
 };
 async function app_restoreBackup(raw) {
+  if(AppData.hasSyncLink())throw Error(AppData.linkedRestoreMessage);
   const restored = await TripTickets.restoreBackup(raw);
   return this.applyBackupStorage(restored.storage);
 };
 function app_openRestore() {
+  if(AppData.hasSyncLink()){
+    const ui=this.sheet(`<h3>Restore a backup</h3><p class="hint" role="status">${esc(AppData.linkedRestoreMessage)}</p>
+      <button class="btn block" id="restoreCancel">Close</button>`);
+    ui.$('#restoreCancel').onclick=ui.close;
+    return ui;
+  }
   const ui = this.sheet(`<h3>Restore a backup</h3>
     <p class="hint">Restore trips, spending and progress. This replaces this app’s saved data on this device.</p>
     <button class="btn block" id="restoreChoose">${svg('folder')} Choose backup from Files</button>

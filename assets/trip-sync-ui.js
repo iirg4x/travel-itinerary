@@ -1,14 +1,16 @@
 import { esc } from './ui-primitives.js';
 
 function openTripSync(sync,show){
-  const ui=show('<p id="syncStatus" class="hint" role="status"></p><div id="syncActions"></div>');
+  const ui=show('<p class="sync-intro">Access your trips on all your devices.</p><p id="syncStatus" class="hint" role="status"></p><div id="syncActions"></div>');
+  ui.sheet.dataset.autosave='true';
+  const eye='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="2.5"/><path class="sync-eye-slash" d="M3 3l18 18"/></svg>';
   const actions=ui.$('#syncActions'),status=ui.$('#syncStatus');
   const button=(id,label)=>'<button type="button" class="btn block" id="'+id+'">'+label+'</button>';
   let busy=false,lastLayout;
-  const report=message=>{if(ui.isCurrent())status.textContent=message;};
+  const report=message=>{if(ui.isCurrent()){status.textContent=message;status.hidden=!message;}};
   const render=()=>{
     if(!ui.isCurrent())return;
-    report(sync.describe());
+    report(sync.status==='signedout'?'':sync.describe());
     const layout=sync.user?.emailVerified?(sync.active?(sync.status==='conflict'&&sync.conflict?'conflict':'enabled'):'ready'):sync.user?'unverified':sync.backend?'signedout':'loading';
     if(lastLayout===layout)return;
     lastLayout=layout;
@@ -17,10 +19,19 @@ function openTripSync(sync,show){
       return;
     }
     if(layout==='signedout'){
-      actions.innerHTML='<form id="syncCredentials"><label>Email<input name="email" type="email" autocomplete="username" required></label>'+
-        '<label>Password<input name="password" type="password" autocomplete="current-password" required></label>'+
-        '<button class="btn block" type="submit">Sign in</button>'+button('syncRegister','Create sync account')+
-        button('syncReset','Reset password')+'</form>';
+      actions.innerHTML='<form id="syncCredentials" class="sync-credentials">'+
+        '<div class="sync-field"><label for="syncEmail">Email</label><input id="syncEmail" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required></div>'+
+        '<div class="sync-field"><div class="sync-label-row"><label for="syncPassword">Password</label><button type="button" class="sync-link" id="syncReset">Forgot password?</button></div>'+
+          '<div class="sync-password"><input id="syncPassword" name="password" type="password" autocomplete="current-password" required>'+
+          '<button type="button" class="sync-eye" id="syncEye" aria-label="Show password" aria-pressed="false">'+eye+'</button></div></div>'+
+        '<button class="btn block sync-submit" type="submit">Sign in</button><button type="button" class="sync-link sync-register" id="syncRegister">Create account</button></form>';
+      const toggle=actions.querySelector('#syncEye'),password=actions.querySelector('#syncPassword');
+      toggle.onclick=()=>{
+        const show=password.type==='password';
+        password.type=show?'text':'password';
+        toggle.setAttribute('aria-pressed',String(show));
+        toggle.setAttribute('aria-label',show?'Hide password':'Show password');
+      };
       actions.querySelector('form').onsubmit=event=>{event.preventDefault();run('signin');};
       return;
     }

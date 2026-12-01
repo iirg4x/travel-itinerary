@@ -5,7 +5,8 @@ import { syncThemeColor } from './theme.js';
 import { h, uid } from './ui-primitives.js';
 
 /* One sheet owns focus and motion at a time, including during replacement. */
-function app_sheet(innerHTML) {
+function app_sheet(innerHTML, {variant}={}) {
+  const floating=variant==='sync';
   const app=this, invokedFocus=document.activeElement;
   // Let a visible page transition finish; forcing it to its end caused a cut
   // whenever a fast second tap opened a sheet. Callers can still bind immediately.
@@ -32,6 +33,7 @@ function app_sheet(innerHTML) {
   const back = inheritedBackdrop || h('<div class="sheet-backdrop"></div>');
   if(!inheritedBackdrop)back.style.opacity='0';
   const sheet = h('<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="sheet-handle" aria-hidden="true"><div class="sheet-grip"></div></div><div class="sheet-scroll"><div class="sheet-content">' + innerHTML + '</div></div></div>');
+  if(floating)sheet.classList.add('sheet--sync');
   const heading = sheet.querySelector('h1,h2,h3');
   if (heading) { heading.id = heading.id || 'sheet-title-' + uid(); sheet.setAttribute('aria-labelledby', heading.id); }
   else sheet.setAttribute('aria-label', 'Trip details');
@@ -155,14 +157,14 @@ function app_sheet(innerHTML) {
     sheet.classList.remove('closing');removeListeners();freezeBackdrop();if(!keepBackdrop)back.remove();
     return [...predecessors,ui];
   };
-  const coverWith=(height,duration)=>{
+  const coverWith=(height,duration,incomingFloating)=>{
     if(phase==='closed')return;
     const transform=getComputedStyle(sheet).transform;
     const y=transform==='none'?0:new DOMMatrixReadOnly(transform).m42;
     cancelMotion();sheet.style.transform=transform;
     // Its upper edge ends at or below the incoming edge, so removing it once
     // covered cannot expose a leftover strip of the outgoing form.
-    const target=Math.max(y,sheet.offsetHeight-height,0);
+    const target=Math.max(y,incomingFloating||floating?slideDistance(y):sheet.offsetHeight-height,0);
     animate([{transform},{transform:'translateY('+target+'px)'}],duration);
   };
   // The foot is deliberately taller than the viewport on iPhone. Only
@@ -171,7 +173,7 @@ function app_sheet(innerHTML) {
     const visual=window.visualViewport;
     const bottom=visual&&Math.abs(visual.scale-1)<.01?visual.height+visual.offsetTop:document.documentElement.clientHeight;
     const top=sheet.getBoundingClientRect().top-translatedY;
-    return Math.max(0,Math.min(sheet.offsetHeight,bottom-top+2));
+    return Math.max(0,floating?bottom-top+2:Math.min(sheet.offsetHeight,bottom-top+2));
   };
   const close = options => {
     // Event handlers may pass a MouseEvent; only named lifecycle options matter.
@@ -204,7 +206,7 @@ function app_sheet(innerHTML) {
     close();return true;
   };
   const handle=sheet.querySelector('.sheet-handle');
-  disposeDrag=attachSheetDrag(handle,{
+  if(!floating)disposeDrag=attachSheetDrag(handle,{
     canStart:()=>!waiting&&phase==='open'&&isCurrent()&&sheet.dataset.dismissLocked!=='true',
     start:cancelMotion,
     move:distance=>{sheet.style.transform='translateY('+distance+'px)';},
@@ -251,7 +253,7 @@ function app_sheet(innerHTML) {
     overflowObserver?.observe(pane);overflowObserver?.observe(content);syncOverflow();
     if(!back.isConnected)sheet.before(back);
     focus(queuedFocus||sheet);
-    retained.forEach(item=>item.coverWith(sheet.offsetHeight,AppMotion.duration));
+    retained.forEach(item=>item.coverWith(sheet.offsetHeight,AppMotion.duration,floating));
     const motion=animate([{transform:'translateY('+slideDistance()+'px)'},{transform:'translateY(0)'}]);
     const backdropEntry=tint(1,AppMotion.duration);
     const arrived=()=>{

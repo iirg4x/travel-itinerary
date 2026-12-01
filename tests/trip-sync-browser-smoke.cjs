@@ -50,7 +50,7 @@ async function run(engine,base){
     executablePath:process.env[wk?'SMOKE_WEBKIT_EXECUTABLE':'SMOKE_CHROMIUM_EXECUTABLE']
   });
   async function phone(seed){
-    const context=await browser.newContext({...devices[wk?'iPhone 13':'Pixel 7'],serviceWorkers:'block',reducedMotion:'reduce'});
+    const context=await browser.newContext({...devices[wk?'iPhone 13':'Pixel 7'],serviceWorkers:'block',reducedMotion:'reduce',colorScheme:'dark'});
     await context.route('**/*',route=>{
       const url=route.request().url();
       if(url.startsWith(base))return route.continue();
@@ -62,9 +62,33 @@ async function run(engine,base){
     const page=await context.newPage();await page.goto(base);
     await page.getByRole('button',{name:'App settings'}).tap();
     await page.getByRole('button',{name:'Sync across phones',exact:true}).tap();
-    const sheet=page.getByRole('dialog',{name:'Sync across phones'});
+    const sheet=page.getByRole('dialog',{name:'Sync your trips'});
+    await sheet.getByRole('textbox',{name:'Email',exact:true}).waitFor();
+    assert.equal(await sheet.getByText('Access your trips on all your devices.',{exact:true}).isVisible(),true);
+    assert.equal(await sheet.getByRole('button',{name:'Forgot password?',exact:true}).isVisible(),true);
+    assert.equal(await sheet.getByRole('button',{name:'Create account',exact:true}).isVisible(),true);
+    const geometry=()=>sheet.evaluate(dialog=>{
+      const rect=dialog.getBoundingClientRect(),submit=dialog.querySelector('.sync-submit').getBoundingClientRect(),email=dialog.querySelector('#syncEmail').getBoundingClientRect();
+      return {width:rect.width,offset:innerHeight-rect.bottom,center:Math.abs(rect.left+rect.width/2-innerWidth/2),
+        radius:parseFloat(getComputedStyle(dialog).borderBottomRightRadius),fullWidth:Math.abs(submit.width-email.width)<1,
+        noGrip:getComputedStyle(dialog.querySelector('.sheet-handle')).display==='none'};
+    });
+    const mobile=await geometry();
+    assert.ok(mobile.offset>=12&&mobile.center<1&&mobile.radius>=24&&mobile.fullWidth&&mobile.noGrip,'mobile login floats above the edge');
+    if(seed){
+      const old=page.viewportSize();
+      await page.setViewportSize({width:1587,height:991});
+      const tablet=await geometry();
+      assert.ok(Math.abs(tablet.width-604)<1&&tablet.offset>=95&&tablet.center<1&&tablet.radius===32&&tablet.fullWidth,'wide login matches reference dimensions');
+      if(process.env.SMOKE_ARTIFACTS){fs.mkdirSync(process.env.SMOKE_ARTIFACTS,{recursive:true});await page.screenshot({path:path.join(process.env.SMOKE_ARTIFACTS,engine+'-sync-wide.png')});}
+      await page.setViewportSize(old);
+    }
     await sheet.getByRole('textbox',{name:'Email',exact:true}).fill('sync@example.invalid');
     await sheet.getByLabel('Password',{exact:true}).fill('fake-password');
+    await sheet.getByRole('button',{name:'Show password',exact:true}).tap();
+    assert.equal(await sheet.getByLabel('Password',{exact:true}).getAttribute('type'),'text');
+    await sheet.getByRole('button',{name:'Hide password',exact:true}).tap();
+    assert.equal(await sheet.getByLabel('Password',{exact:true}).getAttribute('type'),'password');
     await sheet.getByRole('button',{name:'Sign in',exact:true}).tap();
     await sheet.getByRole('button',{name:'Turn on sync',exact:true}).waitFor();
     return {context,page,sheet};
@@ -91,7 +115,23 @@ async function run(engine,base){
     await first.page.getByRole('button',{name:'Sync across phones',exact:true}).tap();
     await first.sheet.getByRole('button',{name:'Sync now',exact:true}).click();
     await first.page.waitForFunction(()=>__app.expensesFor('sync-qa').some(item=>item.id==='coffee'));
-    console.log(engine+': Firestore opt-in and two-phone round trip (mock transport)');
+    await first.sheet.getByRole('button',{name:'Close',exact:true}).tap();
+    await first.sheet.waitFor({state:'detached'});
+    await first.page.getByRole('button',{name:'Import',exact:true}).tap();
+    await first.page.getByRole('button',{name:'Restore a backup',exact:true}).tap();
+    const restore=first.page.getByRole('dialog',{name:'Restore a backup'});
+    await restore.getByText(/linked to sync/).waitFor();
+    assert.equal(await restore.locator('input[type="file"]').count(),0);
+    const attempt=()=>first.page.evaluate(async()=>{
+      try{await __app.restoreBackup({format:'travel-itinerary-backup',version:1,storage:{trips_v1:'{}'}});return 'unexpected success';}
+      catch(error){return error.message;}
+    });
+    assert.match(await attempt(),/linked to sync/);
+    await first.page.evaluate(()=>__app.sync.signOut());
+    assert.match(await attempt(),/linked to sync/,'signing out does not make a previously synced device safe for restore');
+    assert.equal(Object.keys(data.records).length,2,'older backup neither deletes the trip nor changes cloud expenses');
+    assert.equal(await second.page.evaluate(()=>__app.expensesFor('sync-qa').length),1);
+    console.log(engine+': Firestore opt-in, two-phone round trip and restore isolation (mock transport)');
   }finally{await browser.close();}
 }
 (async()=>{
