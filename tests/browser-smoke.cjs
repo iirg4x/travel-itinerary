@@ -174,13 +174,15 @@ async function run(engine, base) {
     const japanStopEditor=page.locator('#stopEditForm');
     assert.equal(await japanStopEditor.locator('#sfIcon').inputValue(),'cable');
     assert.equal(await japanStopEditor.locator('#sfOptional').isChecked(),true);
-    await japanStopEditor.locator('#sfIcon').selectOption('scenic');
+    assert.equal(await japanStopEditor.locator('#sfIcon option').count(),38);
+    await japanStopEditor.locator('#sfIcon').selectOption('lake');
+    assert.equal(await japanStopEditor.locator('#sfIconPreview path[fill-rule="evenodd"]').count(),1);
     await japanStopEditor.locator('#sfOptional').uncheck();
     await japanStopEditor.getByRole('button',{name:'Save',exact:true}).tap();
-    await ropeway.locator('[data-place-icon="scenic"]').waitFor();
+    await ropeway.locator('[data-place-icon="lake"]').waitFor();
     assert.equal(await ropeway.locator('.stop-optional').count(),0);
     const savedAppearance=await page.evaluate(()=>JSON.parse(localStorage.getItem('trips_v1'))['japan-example-v2'].days[2].timeline[3]);
-    assert.equal(savedAppearance.placeIcon,'scenic');
+    assert.equal(savedAppearance.placeIcon,'lake');
     assert.equal(savedAppearance.optional,undefined);
     assert.deepEqual([savedAppearance.lat,savedAppearance.lon],[example.days[2].timeline[3].lat,example.days[2].timeline[3].lon]);
     await page.getByRole('button',{name:'Finish editing'}).tap();

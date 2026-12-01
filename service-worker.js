@@ -3,7 +3,7 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v147-4349a2d23b8d31fc4225c0e2';
+const SHELL_CACHE = 'swiss-shell-v148-9cae807f31d100fd587ae621';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
   "./index.html": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
@@ -48,7 +48,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/overlay-scroll.js": "dede91ab20eebf28f036390dcdf92563f743cad856d0cdc1c20e9d95f1909f47",
   "./assets/data.js": "4877c33d5248ed8d18d0389d82faa73e4ebc48af0284c6fe8f47e5251ff0d85a",
   "./assets/itinerary-model.js": "f0992a8ba6ce412fcf4525463a0064006e8e5aa32f8918a45e8c5975e46a1ac8",
-  "./assets/place-icons.js": "ed2c1850d00ddd888eeaa5451b4e3e6054db7abb48b67d8dfb2821361f226eed",
+  "./assets/place-icons.js": "7a71e0528323d0e5a5624c6a28db92569e0c63468010625f14e4b98e5ac21090",
   "./assets/companion.js": "b5fc43be357c48adcf3456e4ae55a39b0b3219fd17f08bbc4b866a17de3c5a3f",
   "./assets/map-card-swipe.js": "84ca320870ba34980fd06b512dbeace4a3be840ac3d76c2d31196c29b2ee31e3",
   "./assets/map-locations.js": "f50f421c352f976a2d705f6d1b98d705daba827fc92e5d882da2cc38a24c4631",
