@@ -849,8 +849,9 @@ async function run(engine, base) {
     await floatAdd.waitFor();
     const fixedLayout=await floatAdd.evaluate(button=>{
       const add=button.getBoundingClientRect(),bar=document.querySelector('#tabbar').getBoundingClientRect(),see=document.querySelector('#spendSeeAll').getBoundingClientRect();
-      const heading=document.querySelector('.spend-recent .spend-section-heading').getBoundingClientRect();
-      return {fixed:getComputedStyle(button).position==='fixed',gap:Math.round(bar.top-add.bottom),separate:add.right<=see.left,rightAligned:Math.abs(heading.right-see.right-2)<1};
+      const heading=document.querySelector('.spend-recent .spend-section-heading');
+      const sharedInset=parseFloat(getComputedStyle(document.querySelector('.spend-categories .spend-section-heading')).paddingInlineEnd);
+      return {fixed:getComputedStyle(button).position==='fixed',gap:Math.round(bar.top-add.bottom),separate:add.right<=see.left,rightAligned:Math.abs(heading.getBoundingClientRect().right-see.right-sharedInset)<1};
     });
     assert.deepEqual(fixedLayout,{fixed:true,gap:12,separate:true,rightAligned:true});
     const fixedBefore=await floatAdd.boundingBox(),scrollBefore=await page.evaluate(()=>window.scrollY);
