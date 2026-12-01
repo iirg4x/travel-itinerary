@@ -3,6 +3,7 @@ import { updateDerivedDayRoute } from './data.js';
 import { isoLocal } from './dates.js';
 import { ItineraryModel } from './itinerary-model.js';
 import { AppMotion } from './motion.js';
+import { optionalStop, placeChoices, placeIconFor, placeIconSVG, stopDisplayLabel, validPlaceIcon } from './place-icons.js';
 import { AppData } from './storage-repository.js';
 import { cIcon, tripPath } from './trip-presenters.js';
 import { Trip } from './trip-store.js';
@@ -31,6 +32,16 @@ const TripEditing = {
   if(si==null)this.bindIncomingTravel(day.timeline);
   const stop={...(si==null?{}:day.timeline[si]),label,time:String(fields.time||'').trim()};
   for(const key of ['area','subarea','placeQuery','directionsUrl','note'])if(Object.hasOwn(fields,key)){const value=String(fields[key]||'').trim();if(value)stop[key]=value;else if((key==='area'||key==='subarea')&&Object.hasOwn(stop,key))stop[key]='';else delete stop[key];}
+  if(Object.hasOwn(fields,'placeIcon')){
+   if(fields.placeIcon==null||fields.placeIcon==='')delete stop.placeIcon;
+   else if(validPlaceIcon(fields.placeIcon))stop.placeIcon=fields.placeIcon;
+   else throw Error('Choose a valid place icon.');
+  }
+  if(typeof fields.optional==='boolean'){
+   // Once edited, represent legacy "(optional)" titles with the real flag.
+   stop.label=stopDisplayLabel(stop);
+   if(fields.optional)stop.optional=true;else delete stop.optional;
+  }
   if(Object.hasOwn(fields,'mapCoordinates')){
    const text=String(fields.mapCoordinates??'').trim(),point=pairText(text);
    if(text&&!point)throw Error('Enter latitude and longitude separated by a comma.');
@@ -170,14 +181,24 @@ function refreshTripEditor(app,id,focusKey,{modeChange=false}={}){
  }
  restoreFocus();
 }
+function stopAppearanceFields(stop){
+ const selected=validPlaceIcon(stop.placeIcon)?stop.placeIcon:'';
+ return '<label class="trip-edit-field" for="sfIcon"><span>Place icon</span><span class="stop-icon-field"><span id="sfIconPreview">'+placeIconSVG(placeIconFor(stop))+'</span><select id="sfIcon"><option value="">Automatic</option>'+placeChoices.map(({id,label})=>'<option value="'+id+'"'+(id===selected?' selected':'')+'>'+label+'</option>').join('')+'</select></span></label>'+
+  '<label class="trip-edit-field stop-optional-field" for="sfOptional"><span>Optional stop</span><input id="sfOptional" type="checkbox"'+(optionalStop(stop)?' checked':'')+'></label>';
+}
 function app_openStopForm(trip,di,si,onDone,options={}){
  const raw=this.store.trips[trip.id],day=raw?.days[di];if(!day){toast('Day not found.');return;}
  const editing=si!=null,stop=editing?day.timeline[si]:{};if(!stop){toast('Stop not found.');return;}
  const savedPin=stop.lat!=null&&stop.lon!=null?String(stop.lat)+', '+String(stop.lon):'';
- const ui=tripEditorSetup(this,'<form id="stopEditForm" novalidate>'+tripEditorHeader(editing?'Edit stop':'Add stop')+tripEditorField('sfLabel','Name',stop.label||'','autocomplete="off" required')+tripEditorField('sfTime','Time',stop.time||'','autocomplete="off" placeholder="Optional"')+tripEditorAreaFields(raw,stop)+'<details class="trip-edit-more"'+(options.showPlace?' open':'')+'><summary>Place, travel & notes '+cIcon('down')+'</summary>'+tripEditorTravelFields(raw,day,si==null?day.timeline.length:si,stop)+tripEditorField('sfPlace','Place or address',stop.placeQuery||'','autocomplete="off" placeholder="Optional"')+tripEditorField('sfCoordinates','Map coordinates',savedPin,'autocomplete="off" autocapitalize="off" placeholder="Latitude, longitude"')+tripEditorField('sfDirections','Directions link',stop.directionsUrl||'','type="url" autocomplete="off" autocapitalize="off" placeholder="https://…"')+'<label class="trip-edit-field" for="sfNote"><span>Notes</span><textarea id="sfNote" rows="3" placeholder="Optional">'+esc(stop.note||'')+'</textarea></label></details>'+(editing?'<button type="button" class="trip-edit-delete" id="sfDelete">Delete stop</button>':'')+'</form>');
+ const ui=tripEditorSetup(this,'<form id="stopEditForm" novalidate>'+tripEditorHeader(editing?'Edit stop':'Add stop')+tripEditorField('sfLabel','Name',editing?stopDisplayLabel(stop):'','autocomplete="off" required')+tripEditorField('sfTime','Time',stop.time||'','autocomplete="off" placeholder="Optional"')+stopAppearanceFields(stop)+tripEditorAreaFields(raw,stop)+'<details class="trip-edit-more"'+(options.showPlace?' open':'')+'><summary>Place, travel & notes '+cIcon('down')+'</summary>'+tripEditorTravelFields(raw,day,si==null?day.timeline.length:si,stop)+tripEditorField('sfPlace','Place or address',stop.placeQuery||'','autocomplete="off" placeholder="Optional"')+tripEditorField('sfCoordinates','Map coordinates',savedPin,'autocomplete="off" autocapitalize="off" placeholder="Latitude, longitude"')+tripEditorField('sfDirections','Directions link',stop.directionsUrl||'','type="url" autocomplete="off" autocapitalize="off" placeholder="https://…"')+'<label class="trip-edit-field" for="sfNote"><span>Notes</span><textarea id="sfNote" rows="3" placeholder="Optional">'+esc(stop.note||'')+'</textarea></label></details>'+(editing?'<button type="button" class="trip-edit-delete" id="sfDelete">Delete stop</button>':'')+'</form>');
  tripEditorDisclosure(ui);
+ const icon=ui.$('#sfIcon'),name=ui.$('#sfLabel'),place=ui.$('#sfPlace');
+ let iconEdited=false;
+ const preview=()=>{ui.$('#sfIconPreview').innerHTML=placeIconSVG(placeIconFor({...stop,label:name.value,placeQuery:place.value,placeIcon:icon.value}));};
+ icon.addEventListener('change',()=>{iconEdited=true;preview();});
+ name.addEventListener('input',preview);place.addEventListener('input',preview);
  const travel=ui.$('#sfTravel');let travelEdited=false,zoneEdited=false,pinEdited=false;ui.$('#sfCoordinates').addEventListener('input',()=>{pinEdited=true;});travel?.addEventListener('input',()=>{travelEdited=true;});ui.$('#sfZone').addEventListener('input',()=>{zoneEdited=true;});
- ui.$('#stopEditForm').onsubmit=event=>{event.preventDefault();return AppData.writeModal(ui,()=>{try{TripEditing.saveStop(this,trip.id,di,si,{label:ui.$('#sfLabel').value,time:ui.$('#sfTime').value,area:ui.$('#sfArea').value,subarea:ui.$('#sfSubarea').value,placeQuery:ui.$('#sfPlace').value,directionsUrl:ui.$('#sfDirections').value,note:ui.$('#sfNote').value,...(pinEdited?{mapCoordinates:ui.$('#sfCoordinates').value}:{}),...(zoneEdited?{timeZone:ui.$('#sfZone').value}:{}),...(travel&&(travelEdited||(si==null&&travel.value.trim()))?{incomingTravelMinutes:travel.value}:{})});ui.close();if(tripEditorView(this,trip.id))refreshTripEditor(this,trip.id);else if(onDone)onDone();toast(editing?'Stop saved':'Stop added');}catch(error){ui.fail(error.message);}});};
+ ui.$('#stopEditForm').onsubmit=event=>{event.preventDefault();return AppData.writeModal(ui,()=>{try{TripEditing.saveStop(this,trip.id,di,si,{label:name.value,optional:ui.$('#sfOptional').checked,...(iconEdited||icon.value?{placeIcon:icon.value}:{}),time:ui.$('#sfTime').value,area:ui.$('#sfArea').value,subarea:ui.$('#sfSubarea').value,placeQuery:ui.$('#sfPlace').value,directionsUrl:ui.$('#sfDirections').value,note:ui.$('#sfNote').value,...(pinEdited?{mapCoordinates:ui.$('#sfCoordinates').value}:{}),...(zoneEdited?{timeZone:ui.$('#sfZone').value}:{}),...(travel&&(travelEdited||(si==null&&travel.value.trim()))?{incomingTravelMinutes:travel.value}:{})});ui.close();if(tripEditorView(this,trip.id))refreshTripEditor(this,trip.id);else if(onDone)onDone();toast(editing?'Stop saved':'Stop added');}catch(error){ui.fail(error.message);}});};
  const del=ui.$('#sfDelete');if(del)del.onclick=()=>{if(!confirm('Delete “'+(stop.label||'this stop')+'”?'))return;return AppData.writeModal(ui,()=>{try{this.deleteStop(trip.id,di,si);ui.close();if(tripEditorView(this,trip.id))refreshTripEditor(this,trip.id);else if(onDone)onDone();toast('Stop deleted');}catch(error){ui.fail(error.message);}});};
  return ui;
 };
@@ -224,7 +245,7 @@ function mountTripEditing(){
  const add=tools.querySelector('#addItineraryStop');if(!this.trip.days.length)add.innerHTML=cIcon('plus')+'<span>Add day</span>';add.onclick=()=>this.trip.days.length?app.openStopForm(app.store.get(id),this.idx,null):app.openDayForm(app.store.get(id),null);
  tools.querySelector('#groupItineraryStops')?.addEventListener('click',()=>app.openGroupStops(app.store.get(id),this.idx));
  tools.querySelector('#editItineraryDay').onclick=()=>{const ui=app.sheet('<h2>Day</h2><div class="menu-list">'+(this.trip.days.length?'<button id="editorDayEdit">Edit day</button>':'')+'<button id="editorDayAdd">Add day</button></div>');ui.$('#editorDayEdit')?.addEventListener('click',()=>app.openDayForm(app.store.get(id),this.idx));ui.$('#editorDayAdd').onclick=()=>app.openDayForm(app.store.get(id),null);};
- this.el.querySelectorAll('.companion-stop[data-stop]').forEach(row=>{const si=+row.dataset.stop,s=this.trip.days[this.idx].timeline[si];row.dataset.stopKey=s._visitId?'visit:'+s._visitId:'index:'+si;const title=row.querySelector('.stop-title');if(title){title.onclick=()=>app.openStopForm(app.store.get(id),this.idx,si);title.setAttribute('aria-label','Edit '+(s.label||'stop'));}
+ this.el.querySelectorAll('.companion-stop[data-stop]').forEach(row=>{const si=+row.dataset.stop,s=this.trip.days[this.idx].timeline[si];row.dataset.stopKey=s._visitId?'visit:'+s._visitId:'index:'+si;const title=row.querySelector('.stop-title');if(title){title.onclick=()=>app.openStopForm(app.store.get(id),this.idx,si);title.setAttribute('aria-label','Edit '+stopDisplayLabel(s));}
   const buttons=h('<div class="stop-editor-actions"><button data-editor-action="up" aria-label="Move '+esc(s.label||'stop')+' up"'+(si===0?' disabled':'')+'>'+tripEditorIcon('up')+'</button><button data-editor-action="down" aria-label="Move '+esc(s.label||'stop')+' down"'+(si===this.trip.days[this.idx].timeline.length-1?' disabled':'')+'>'+tripEditorIcon('down')+'</button><button data-editor-action="move">'+tripEditorIcon('move')+'<span>Move</span></button></div>');row.append(buttons);
   buttons.querySelectorAll('[data-editor-action]').forEach(button=>button.onclick=()=>{const action=button.dataset.editorAction;if(action==='move'){app.openMoveStop(app.store.get(id),this.idx,si);return;}return AppData.write(()=>{try{TripEditing.move(app,id,this.idx,si,this.idx,action==='up'?si-1:si+2);refreshTripEditor(app,id,'visit:'+s._visitId);}catch(error){toast(error.message);}});});
  });

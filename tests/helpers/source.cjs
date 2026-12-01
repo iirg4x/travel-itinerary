@@ -36,6 +36,7 @@ App.prototype.refreshDayRoute=updateDerivedDayRoute;
 `;
   }
   if(name==='companion.js')body=moduleBody('trip-presenters.js')+'\n'+body;
+  if(name==='trip-editor.js'||name==='companion.js')body=moduleBody('place-icons.js').replace(/^const /gm,'var ')+'\n'+body;
   if(name==='tab-navigation.js')body=moduleBody('navigation-policy.js')+'\n'+moduleBody('navigation-motion.js')+'\n'+body;
   if(name==='tickets.js')body+='\nconst validateBackupEnvelope=value=>AppData.validateBackup(value);';
   if(name==='overlay-scroll.js')body+='\nOverlayScroll.installEvents();';
