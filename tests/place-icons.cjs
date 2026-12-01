@@ -5,6 +5,11 @@ assert.deepEqual(sample.days[2].timeline.map(placeIconFor),['bus','station','par
 assert.equal(placeIconFor({label:'Park',placeIcon:'landmark'}),'landmark');
 assert.equal(placeIconFor({label:'Unclassified thing',placeQuery:'Example Restaurant',placeIcon:'constructor'}),'food');
 assert.equal(placeIconFor({label:'Unclassified thing'}),'pin');
+assert.equal(placeChoices.length,37,'all 36 supplied symbols plus the fallback pin');
+for(const [label,id] of [['Lake Geneva','lake'],['Mountain trail','mountain'],['Town waterfall','waterfall'],['Shuttle terminal','bus'],['Airport terminal','airport'],['Café','cafe'],['City supermarket','groceries'],['Hotel return','hotel'],['Car park','parking'],['Castle','castle'],['Shrine','temple'],['Hot spring','hot-spring'],['Mosque','mosque'],['Fuel stop','fuel']]){
+ assert.equal(placeIconFor({label}),id);
+ assert.match(placeIconSVG(id),/fill-rule="evenodd"/);
+}
 assert.equal(validPlaceIcon('__proto__'),false);
 assert.equal(new Set(placeChoices.map(x=>placeIconSVG(x.id))).size,placeChoices.length);
 assert.equal(placeIconSVG('<script>'),placeIconSVG('pin'));
