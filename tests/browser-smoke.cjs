@@ -846,6 +846,8 @@ async function run(engine, base) {
     await spendDates.locator('[data-day="2"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
     assert.equal(await page.locator('.spend-description').textContent(),'Total Spent');
+    assert.equal(await page.locator('.spend-category-glyph [data-spend-glyph="activities"]').count(),1);
+    assert.ok(await page.locator('.spend-row-icon [data-spend-glyph="activities"]').count()>0);
     const spendPose=await sliderPose();
     assert.ok(spendPose.width<tripSliderPose.width,'Spending leaves room for the summary actions');
     assert.equal(spendPose.height,tripSliderPose.height);
@@ -1128,6 +1130,10 @@ async function run(engine, base) {
     const dialog = page.getByRole('dialog', { name: 'Add expense' });
     await dialog.waitFor();
     await floatAdd.waitFor({state:'hidden'});
+    await dialog.locator('#exCatIcon [data-spend-glyph="other"]').waitFor();
+    await dialog.locator('#exCat').selectOption('parking');
+    await dialog.locator('#exCatIcon [data-spend-glyph="parking"]').waitFor();
+    page.once('dialog',confirm=>confirm.accept());
     assert.equal(await page.getByRole('navigation', { name: 'Main navigation' }).count(), 0);
     await dialog.getByRole('button', { name: 'Cancel' }).tap();
     await dialog.waitFor({ state: 'detached' });

@@ -35,6 +35,7 @@ App.prototype.restoreBackup=function(raw){
 App.prototype.refreshDayRoute=updateDerivedDayRoute;
 `;
   }
+  if(name==='spending.js')body=moduleBody('spending-icons.js')+'\n'+body;
   if(name==='companion.js')body=moduleBody('trip-presenters.js')+'\n'+body;
   if(name==='trip-editor.js'||name==='companion.js')body=moduleBody('place-icons.js').replace(/^const /gm,'var ')+'\n'+body;
   if(name==='tab-navigation.js')body=moduleBody('navigation-policy.js')+'\n'+moduleBody('navigation-motion.js')+'\n'+body;

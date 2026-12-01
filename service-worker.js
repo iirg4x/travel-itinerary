@@ -3,7 +3,7 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v149-af1a42c7339b1f14f47065fc';
+const SHELL_CACHE = 'swiss-shell-v150-38ad5d2dabbbd9cb1d5ed613';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
   "./index.html": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
@@ -11,10 +11,10 @@ const SHELL_INTEGRITY = Object.freeze({
   "./AI_JSON_GUIDE.md": "48a22e8c0a61adc21b3bdd2280196650dd62204f7b75bf27399d5f50c2e3b805",
   "./assets/legacy.css": "ecfd5d74aae8c1f2f41b0c5ab79c575906d43d82f4da37d293b6d8549b73f4fd",
   "./assets/companion.css": "80c679994f0137cae13b511bc79dde74f606e8003e0939b00044a45fa76aa324",
-  "./assets/spending.css": "e7fa5917cf0f5c3af58b03bb3db0f914e04cf679cf743cd99eb9a863c7a6139e",
-  "./assets/expense-editor.css": "4b9c3d0e8b7b6f04c737897610774f54020b845f32b8f25006ee456f21c60ead",
+  "./assets/spending.css": "e58aabd0e75ed34cf62647882122129b842b3277135a74793d3a87e317330d17",
+  "./assets/expense-editor.css": "77de1c599d700c6ba600f33c1a837cf22f3119cb2789cf151e1c91c52e6309d5",
   "./assets/currency-converter.css": "d5c877369389ff26a5dde7c8152056fc5f690b49f86c713eb5cb71bd0d800bc9",
-  "./assets/app-scale.css": "b9889265bca51fe2b49f085618cd7784d2b34c6aad570cef65bee143494474e2",
+  "./assets/app-scale.css": "7ed2707372d1d89ecded0d0b19fc84ff5d49c405ffdb6dbd54d635686451a489",
   "./assets/itinerary.css": "dc428045a3f51159a1198fb15f862393b22562888399178399799f0b459e18a2",
   "./assets/map.css": "2e6faa900de67cc52dd6572403c33ab1a028484f72f76f26b23716b540ba3193",
   "./assets/trip-editor.css": "8bf5d5da09c76933deeb12788ce729c76d68c6c98da51d530ea3e8754142d424",
@@ -58,8 +58,9 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/map-basemap.js": "b9d634c8c6d6235d2c0d3f600302165b6b2785e8a3c9bbd979ba361543ac93da",
   "./assets/atlas/overview.json": "bfa1b266f91b0be1b84cfc451865a1ca841c1b4e516f6c5a62adb339127ba47d",
   "./assets/spending-model.js": "9f21955c3d851d4f431079dad39a3577f23e2a0f72428f96e40b03d40b1ffb7b",
-  "./assets/spending.js": "5aee016b66f4493dadebe4035c1a8a43d1a246aa332fb0401863404a76e52638",
-  "./assets/expense-editor.js": "8521b355c589f23a4df17e93f757cf8182c127d549e913b5074fdec84b8b1fe9",
+  "./assets/spending-icons.js": "687d4d0504cbee025111b2fd8420773287a0f7032f28d63620a7a788c7d20283",
+  "./assets/spending.js": "a87a766d5787d087cd8b4bd7bb749f9a334aa7fe35ec6cdd54896f66aee237ed",
+  "./assets/expense-editor.js": "11f3b67760be57cf5e0fbd25904ea840b32386446baf08ea350b31ecf9333fd9",
   "./assets/currency-converter.js": "547cce477f2f4bff53dd3c513596db9f28ac07726d0dc24500d0587a0cfffc06",
   "./assets/trip-editor.js": "d753ad628659277710b024d5c8b768e17b0aab445dbeb7fe956dd6cba986553e",
   "./assets/day-sharing.js": "4b57ca2b7a3a221ff2191e4b019f1c574dbe5c1d2fc78ede38087c380c9c77db",
@@ -106,7 +107,7 @@ const SHELL_ASSETS = [
   './assets/map-card-swipe.js',
   './assets/map-locations.js','./assets/swiss-places.js','./assets/swiss-places-data.js',
   './assets/map-atlas.js','./assets/map-basemap.js','./assets/atlas/overview.json',
-  './assets/spending-model.js', './assets/spending.js', './assets/expense-editor.js', './assets/currency-converter.js', './assets/trip-editor.js', './assets/day-sharing.js', './assets/tickets.js', './assets/ticket-transfer.js', './assets/trip-library.js', './assets/tab-navigation.js', './assets/boot.js', './assets/register.js',
+  './assets/spending-model.js', './assets/spending-icons.js', './assets/spending.js', './assets/expense-editor.js', './assets/currency-converter.js', './assets/trip-editor.js', './assets/day-sharing.js', './assets/tickets.js', './assets/ticket-transfer.js', './assets/trip-library.js', './assets/tab-navigation.js', './assets/boot.js', './assets/register.js',
   './assets/trip-utilities.js',
   './assets/trip-covers/switzerland.webp','./assets/trip-covers/austria.webp','./assets/trip-covers/japan.webp','./assets/trip-covers/default.webp',
   './assets/examples/japan-example.json',
