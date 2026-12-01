@@ -114,8 +114,8 @@ function lockDayRailDrag(root,strip,stopScroll){
   const tiles=[...strip.children],original=strip.querySelector('.day-choice.selected');
   const all=root.querySelector('.spend-toolbar [data-all-days]');
   const allWasSelected=all?.getAttribute('aria-pressed')==='true';
-  const drag={id:e.pointerId,x:e.clientX,y:e.clientY,scroll:strip.scrollLeft,axis:null};
-  let preview=original;
+  const drag={id:e.pointerId,x:e.clientX,y:e.clientY,axis:null};
+  let preview=original,frameId=null,latestDx=0,geometry;
   dayDrag=drag;
   const paint=next=>{
    if(next===preview)return;
@@ -128,25 +128,35 @@ function lockDayRailDrag(root,strip,stopScroll){
    preview=next;
    animateTripDayFaces(root,faces);
   };
+  // Touch can report more often than the display paints. Apply the newest
+  // position on every available browser frame, not on a timer or fixed FPS.
+  const follow=()=>{
+   frameId=null;
+   strip.scrollLeft=geometry.scroll-latestDx;
+   const index=geometry.step>0?Math.round((geometry.center+strip.scrollLeft)/geometry.step):0;
+   paint(tiles[Math.max(0,Math.min(tiles.length-1,index))]);
+  };
   const move=event=>{
    if(event.pointerId!==drag.id)return;
    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
    if(!drag.axis&&Math.max(Math.abs(dx),Math.abs(dy))>=8){
     drag.axis=Math.abs(dx)>Math.abs(dy)*1.25?'x':'y';
     if(drag.axis==='x'){
-     stopScroll();drag.scroll=strip.scrollLeft;
+     stopScroll();
+     if(tiles.length){
+      // Measure the unscaled slots once, before writing any scroll offsets.
+      const frame=strip.getBoundingClientRect(),first=tiles[0].getBoundingClientRect();
+      const scroll=strip.scrollLeft;
+      geometry={scroll,center:frame.left+(strip.clientWidth-first.width)/2-first.left-scroll,
+       step:tiles[1]?tiles[1].getBoundingClientRect().left-first.left:0};
+     }
      if(event.isTrusted)try{scope.setPointerCapture(event.pointerId);}catch{}
     }
    }
-   if(drag.axis!=='x'||!tiles.length)return;
+   if(!geometry)return;
    if(event.cancelable)event.preventDefault();
-   strip.scrollLeft=drag.scroll-dx;
-   // Slots have equal widths; face scale never affects hit geometry.
-   const first=tiles[0].getBoundingClientRect(),second=tiles[1]?.getBoundingClientRect();
-   const middle=strip.getBoundingClientRect().left+strip.clientWidth/2;
-   const step=second?second.left-first.left:0;
-   const index=step>0?Math.round((middle-first.left-first.width/2)/step):0;
-   paint(tiles[Math.max(0,Math.min(tiles.length-1,index))]);
+   latestDx=dx;
+   if(frameId===null)frameId=requestAnimationFrame(follow);
   };
   const suppress=event=>{
    if(drag.axis&&event.detail){event.preventDefault();event.stopImmediatePropagation();}
@@ -160,7 +170,11 @@ function lockDayRailDrag(root,strip,stopScroll){
    window.removeEventListener('blur',blur);
    // Suppress the browser's synthetic click, not the single explicit commit.
    setTimeout(()=>scope.removeEventListener('click',suppress,true),0);
-   if(disposed||drag.axis!=='x')return;
+   if(frameId!==null){cancelAnimationFrame(frameId);frameId=null;}
+   if(disposed||!geometry)return;
+   // Release can land before the next display frame. Commit the actual final
+   // position even then; on cancellation, discard the queued movement.
+   if(event?.type==='pointerup'){latestDx=event.clientX-drag.x;follow();}
    if(event?.type==='pointerup'&&preview&&preview!==original){
     releaseRoot=root;
     try{preview.click();}finally{releaseRoot=null;}

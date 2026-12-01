@@ -831,7 +831,7 @@ async function run(engine, base) {
     await spendDates.locator('[data-day="2"]').evaluate(tile=>tile.click());
     await selectedDayIsCentered();
     // Preview the dial without changing any page state before pointerup.
-    const dragDial=async(dx,dy,nextDx,nextDy,finishType="pointerup")=>page.evaluate(({dx,dy,nextDx,nextDy,finishType})=>{
+    const dragDial=async(dx,dy,nextDx,nextDy,finishType="pointerup",quickRelease=false)=>page.evaluate(async ({dx,dy,nextDx,nextDy,finishType,quickRelease})=>{
       const current=()=>document.querySelector('#outlet .day-slider');
       const body=()=>document.querySelector('#outlet .spend-day-content,#outlet .companion-timeline,#outlet .map-stage');
       const originalBody=body();
@@ -844,15 +844,20 @@ async function run(engine, base) {
         pointerId:43,pointerType:'touch',isPrimary:true,button:0,bubbles:true,cancelable:true,clientX:x+mx,clientY:y+my
       }));
       const start=read();event('pointerdown',0,0,tile);
-      event('pointermove',dx,dy);const first=read();
-      event('pointermove',nextDx,nextDy);const second=read();
-      event(finishType,nextDx,nextDy);return {start,first,second,end:read()};
-    },{dx,dy,nextDx,nextDy,finishType});
+      const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+      event('pointermove',dx,dy);const pending=read();
+      await nextFrame();const first=read();
+      event('pointermove',nextDx,nextDy);
+      if(!quickRelease)await nextFrame();
+      const second=read();
+      event(finishType,nextDx,nextDy);return {start,pending,first,second,end:read()};
+    },{dx,dy,nextDx,nextDy,finishType,quickRelease});
     const vertical=await dragDial(-6,48,-85,54);
     assert.deepEqual(vertical.first,vertical.start,'vertical intent does not move or select the date rail');
     assert.deepEqual(vertical.second,vertical.start,'a vertical drag never switches axes');
     const horizontal=await dragDial(-40,2,-102,28);
-    assert.equal(horizontal.first.day,'3','the first centered date is selected while the finger is down');
+    assert.deepEqual(horizontal.pending,horizontal.start,'input waits for the browser frame instead of painting per event');
+    assert.equal(horizontal.first.day,'3','the first centered date is selected on the next frame while the finger is down');
     assert.equal(horizontal.second.day,'4','selection follows the finger across more than one date');
     for(const state of [horizontal.first,horizontal.second]){
       assert.equal(state.sameBody,true,'Spending contents stay mounted while dragging');
@@ -888,9 +893,10 @@ async function run(engine, base) {
     assert.equal(mapCancel.end.path,mapCancel.start.path);
     assert.equal(mapCancel.end.sameBody,true);
     await selectedDayIsCentered();
-    const mapDrag=await dragDial(-40,2,-102,20);
+    const mapDrag=await dragDial(-40,2,-102,20,'pointerup',true);
     assert.equal(mapDrag.first.day,'3');
-    assert.equal(mapDrag.second.day,'4');
+    assert.equal(mapDrag.second.day,'3','the last move is still queued when release arrives');
+    assert.equal(mapDrag.end.day,'4','release applies the last position even between display frames');
     assert.equal(mapDrag.second.path,mapDrag.start.path);
     assert.equal(mapDrag.second.sameBody,true,'Map keeps displaying the original route during the drag');
     assert.equal(mapDrag.end.sameBody,false);
