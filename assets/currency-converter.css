@@ -1,9 +1,9 @@
 /* Two quiet surfaces, with all keypad actions down by the thumb. */
-.converter-view {max-width:520px;--converter-bar-space:calc(var(--tabbar-footprint,var(--tabbar-h)) + var(--tabbar-bottom));padding-bottom:var(--converter-bar-space);}
+.converter-view {display:flex;flex-direction:column;max-width:520px;--converter-bar-space:calc(var(--tabbar-footprint,var(--tabbar-h)) + var(--tabbar-bottom));padding-bottom:var(--converter-bar-space);}
 .converter-view .currency-converter {
  display:flex;flex-direction:column;min-width:0;
- min-height:calc(100dvh - var(--screen-top) - var(--converter-bar-space));
- padding-top:clamp(0px,calc((100dvh - 568px) * .21),64px);
+ flex:1 0 auto;
+ padding-top:clamp(4px,calc((100dvh - 568px) * .08),24px);
 }
 .converter-view .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 .converter-cards {display:grid;gap:10px;}
@@ -55,7 +55,11 @@ html[data-keyboard-open="true"] .converter-keypad {display:none;}
 html[data-keyboard-open="true"] .converter-view .currency-converter {min-height:0;padding-top:0;}
 html[data-keyboard-open="true"] .converter-controls {padding:0;}
 @media(max-height:600px) {
- .converter-card {min-height:76px;padding:8px 14px;}
- .converter-card-input {min-height:94px;padding-top:35px;}
+ .converter-view .currency-converter {padding-top:0;}
+ .converter-view :is(.converter-amount,.converter-result) {font-size:clamp(1.125rem,calc((100cqi / var(--value-length,5)) * 1.54),2rem);}
+ .converter-cards {gap:6px;}
+ .converter-card {min-height:56px;padding:4px 14px;}
+ .converter-card-input {min-height:76px;padding-top:29px;}
+ .converter-controls {padding-block:3px;}
  .converter-clear {inset:0 4px auto auto;}
 }

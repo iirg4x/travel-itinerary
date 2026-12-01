@@ -407,14 +407,25 @@ async function run(engine, base) {
     await swipeTripDay(-117,6);
     await page.waitForURL('**/#/trip/bellora/day/3');
     await selectedDayIsCentered();
-    for (const [key, route] of [['map', 'map/3'], ['spend', 'spend'], ['convert', 'currency'], ['trip', 'day/3']]) {
+    const sharedHeaderGeometry=()=>page.locator('#outlet .trip-main-header').evaluate(header=>{
+      const box=selector=>{const {x,y,width,height}=header.querySelector(selector).getBoundingClientRect();return [x,y+scrollY,width,height].map(value=>Math.round(value*2)/2);};
+      return {title:box('#tripSwitch'),menu:box('#tripMenuTrigger'),dates:box('.trip-date-range'),rail:box('.day-selector'),selected:box('.day-choice.selected'),text:header.querySelector('.trip-date-range').textContent};
+    });
+    const tripHeader=await sharedHeaderGeometry();
+    for (const [key, route, view] of [['map','map/3','map-route'], ['spend','spend','spending-view'], ['convert','currency','converter-view'], ['trip','day/3','trip-view']]) {
       await page.locator('#tabbar [data-tab="' + key + '"]').tap();
       await page.waitForURL('**/#/trip/bellora/' + route);
-      await page.waitForFunction(tab => document.querySelector('#tabbar [aria-current="page"]')?.dataset.tab === tab, key);
-      if(key==='map'||key==='trip')await selectedDayIsCentered();
-      assert.equal(await page.locator('#outlet .trip-header').count(),key==='trip'?1:0);
+      await page.locator('#outlet > .'+view+' .trip-main-header').waitFor();
+      await page.waitForFunction(()=>!document.querySelector('.tab-motion-stage'));
+      await selectedDayIsCentered();
+      assert.equal(await page.locator('#outlet .trip-header').count(),1);
       assert.equal(await page.locator('#outlet .essentials-header').count(),0);
-
+      assert.deepEqual(await sharedHeaderGeometry(),tripHeader,key+' matches the Trip header');
+      await page.locator('#outlet #tripMenuTrigger').tap();
+      const tripMenu=page.getByRole('dialog');
+      await tripMenu.getByText('Trip & data',{exact:true}).waitFor();
+      await page.keyboard.press('Escape');
+      await tripMenu.waitFor({state:'detached'});
     }
     await page.locator('#tabbar [data-tab="convert"]').tap();
     await page.waitForURL('**/#/trip/bellora/currency');
@@ -465,6 +476,15 @@ async function run(engine, base) {
     assert.equal(await from.innerText(),'CHF');
     assert.equal(await to.innerText(),'AED');
     assert.equal(await page.locator('#tabbar [data-tab="convert"]').getAttribute('aria-current'),'page');
+    const calculatorUrl=page.url(),beforeDayChange=await result.inputValue();
+    await page.locator('.converter-view [data-day="3"]').tap();
+    await page.locator('.converter-view [data-day="3"][aria-current="date"]').waitFor();
+    assert.equal(await page.evaluate(()=>__app.lastDay('bellora')),3);
+    assert.equal(await amount.inputValue(),'100');
+    assert.equal(await result.inputValue(),beforeDayChange);
+    assert.equal(page.url(),calculatorUrl);
+    await page.locator('.converter-view [data-day="2"]').tap();
+    await selectedDayIsCentered();
     await page.waitForFunction(()=>{
       const card=document.querySelector('.converter-card-output').getBoundingClientRect();
       const pad=document.querySelector('.converter-keypad').getBoundingClientRect();
@@ -800,7 +820,7 @@ async function run(engine, base) {
     await selectedDayIsCentered();
     assert.equal(await page.locator('.spend-description').textContent(),'Total Spent');
     const spendPose=await sliderPose();
-    assert.ok(spendPose.width<tripSliderPose.width,'Spending leaves room for the summary actions');
+    assert.equal(spendPose.width,tripSliderPose.width,'Spending uses the full-width shared header');
     assert.equal(spendPose.height,tripSliderPose.height);
     assert.ok(Math.abs(spendPose.tileWidth-tripSliderPose.tileWidth)<1,'all three tabs use matching date tile sizes');
     assert.deepEqual(spendPose.faces,tripSliderPose.faces,'all three tabs use flat tiles with the same scales');
@@ -822,12 +842,12 @@ async function run(engine, base) {
     const singleDayPositions=await spendingLabelPositions();
     const spendingGeometry=await page.locator('.spending-view').evaluate(view=>{
       const bounds=selector=>view.querySelector(selector).getBoundingClientRect();
-      const rail=bounds('.spend-toolbar .day-selector'),all=bounds('.spend-toolbar [data-all-days]'),add=bounds('#addExpBtn'),pdf=bounds('#spendPDF');
+      const rail=bounds('.trip-main-header .day-selector'),all=bounds('.spend-toolbar [data-all-days]'),add=bounds('#addExpBtn'),pdf=bounds('#spendPDF');
       const caption=bounds('.spend-trip-range'),ring=bounds('.spend-ring-frame'),total=bounds('#spendTotal');
       const currency=bounds('#spendTotalCurrency [data-choice-value]'),description=bounds('.spend-description');
       const mid=box=>box.top+box.height/2;
-      return {toolbar:all.right<=rail.left&&rail.right<=add.left&&add.right<=pdf.left&&Math.abs(mid(rail)-mid(add))<2&&Math.abs(mid(rail)-mid(all))<2,
-        below:caption.top>rail.bottom&&ring.top>caption.bottom,centered:Math.abs(mid(ring)-mid(total))<2,
+      return {toolbar:all.right<=caption.left&&caption.right<=add.left&&add.right<=pdf.left&&Math.abs(mid(all)-mid(add))<2,
+        below:all.top>=rail.bottom&&ring.top>all.bottom,centered:Math.abs(mid(ring)-mid(total))<2,
         largeRing:ring.width>240,balanced:Math.abs((total.top-currency.bottom)-(description.top-total.bottom))<1.2,
         outlineFree:getComputedStyle(view.querySelector('#addExpBtn')).backgroundColor==='rgba(0, 0, 0, 0)'};
     });
@@ -881,7 +901,7 @@ async function run(engine, base) {
     for(const label of ['currency','total','caption'])assert.ok(Math.abs(fullTripPositions[label]-singleDayPositions[label])<1,
       label+' must stay in place when switching between a day and All Days');
     await selectedDayIsCentered();
-    assert.equal(await spendDates.locator('[aria-current="date"]').count(),0);
+    assert.equal(await spendDates.locator('[data-day="0"][aria-current="date"]').count(),1,'All Days preserves the shared day in the header');
     assert.equal(await page.evaluate(()=>__app.lastDay('bellora')),0,'All Days does not change the remembered trip day');
     await stepSpending(-117,6);
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
@@ -896,7 +916,7 @@ async function run(engine, base) {
     await stepSpending(-117,6);
     await spendDates.locator('[data-day="6"][aria-current="date"]').waitFor();
     await selectedDayIsCentered();
-    await page.waitForFunction(()=>document.querySelector('.spend-toolbar .day-selector').dataset.railRight==='false');
+    await page.waitForFunction(()=>document.querySelector('.trip-main-header .day-selector').dataset.railRight==='false');
     await spendDates.locator('[data-day="2"]').evaluate(tile=>tile.click());
     await selectedDayIsCentered();
     // Preview the dial without changing any page state before pointerup.

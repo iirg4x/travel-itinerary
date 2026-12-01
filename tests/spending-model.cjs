@@ -22,6 +22,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(
   fixtureSource('legacy.js') + '\n' +
+  fixtureSource('dates.js') + '\n' +
   fixtureSource('spending-model.js') + '\n' +
   fixtureSource('trip-presenters.js') + '\n' +
   fixtureSource('spending.js'),

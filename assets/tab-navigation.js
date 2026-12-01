@@ -4,6 +4,7 @@ import { MapView } from './map-view.js';
 import { AppMotion } from './motion.js';
 import { TabMotion } from './navigation-motion.js';
 import { direction, family, keys, windowDirection } from './navigation-policy.js';
+import { centerTripDay } from './trip-presenters.js';
 import { CompanionSpendingView } from './spending.js';
 
 /* Four local destinations. Gestures belong to the bar, never map/content. */
@@ -22,6 +23,7 @@ const TabNavigation=(()=>{
   if(item.key==='convert'&&view.trip)view.paintValues();
   if(item.key==='map'&&navigator.onLine===false){const status=view.el.querySelector('#mapStatus');if(status&&view.groups?.length)status.textContent='Offline'+(view.legs.length?' · Stop order · not roads':'');}
   document.body.append(wrapper);
+  centerTripDay(view.el);
   const layer=AppMotion.capture(wrapper);layer.firstElementChild.style.visibility='visible';wrapper.remove();return layer;
  }
  function activate(app,key,{gesture}={}){
