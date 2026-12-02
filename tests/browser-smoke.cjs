@@ -622,8 +622,26 @@ async function run(engine, base) {
     assert.equal(confirmation.backgroundLocked,true);
     assert.equal(confirmation.drawerPaint,false);
     if(screenshotRoot)await page.screenshot({path:path.join(screenshotRoot,engine+'-delete-confirmation.png')});
+    const checkDeleteFade=async duration=>{
+      // Observe the live animation at its midpoint, not merely the requested
+      // keyframes. The card must remain painted, locked and partially visible.
+      await page.waitForFunction(()=>document.querySelector('.sheet--confirm.closing')?.getAnimations().length);
+      const snapshot=await deleteTrip.evaluate((sheet,duration)=>{
+        const backdrop=document.querySelector('.sheet-backdrop--confirm');
+        for(const el of [sheet,backdrop]){
+          const fade=el.getAnimations()[0];
+          fade.pause();fade.currentTime=duration/2;
+        }
+        const state=[Number(getComputedStyle(sheet).opacity),Number(getComputedStyle(backdrop).opacity),
+          sheet.isConnected,document.querySelector('#outlet').inert,sheet.getAnimations()[0].effect.getTiming().duration];
+        for(const el of [sheet,backdrop])el.getAnimations()[0].play();
+        return state;
+      },duration);
+      assert.deepEqual(snapshot,[.5,.5,true,true,duration]);
+      await deleteTrip.waitFor({state:'detached'});
+    };
     await deleteTrip.getByRole('button',{name:'Keep trip',exact:true}).tap();
-    await deleteTrip.waitFor({state:'detached'});
+    await checkDeleteFade(160);
     assert.ok(await page.evaluate(()=>!!__app.store.get('bellora')),'Keep trip does not remove the trip');
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.evaluate(()=>{
@@ -639,12 +657,13 @@ async function run(engine, base) {
     assert.equal(await page.locator('.sheet-backdrop--confirm').count(),0,'blur does not leak to the regular drawer');
     await tripOptions.getByRole('button',{name:'Delete trip',exact:true}).tap();
     await deleteTrip.waitFor();
+    await page.waitForFunction(()=>document.querySelector('.sheet--confirm')?.getAnimations().length===0);
     await page.keyboard.press('Escape');
-    await deleteTrip.waitFor({state:'detached'});
+    await checkDeleteFade(280);
     const [enter,exit]=await page.evaluate(()=>{window.restoreAnimate();return window.deleteMotion;});
     assert.deepEqual(enter,[{transform:'scale(.96)',opacity:0},{transform:'scale(1)',opacity:1}]);
-    assert.deepEqual(exit.at(-1),{transform:'scale(.96)',opacity:0});
-    assert.doesNotMatch(exit[0].transform,/translate/i);
+    assert.equal(exit.at(-1).opacity,0);
+    assert.equal(exit[0].transform,exit.at(-1).transform,'exit fades at a fixed size and position');
     assert.ok(await page.evaluate(()=>!!__app.store.get('bellora')),'Escape does not remove the trip');
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.locator('#tripSwitch').tap();

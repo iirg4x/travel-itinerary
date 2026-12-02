@@ -69,13 +69,14 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
   };
   const popupRest={transform:'scale(1)',opacity:1};
   const popupAway={transform:'scale(.96)',opacity:0};
+  const popupFade=frame=>({transform:frame.transform,opacity:0});
   const paintedFrame=()=>{
     const style=getComputedStyle(sheet);
     return confirmation?{transform:style.transform,opacity:style.opacity}:{transform:style.transform};
   };
   const cancelMotion=()=>{motionToken++;animations.forEach(animation=>animation.cancel());animations=[];};
-  const animate=(sheetFrames,duration=AppMotion.duration,easing=AppMotion.easing)=>{
-    if(AppMotion.reduced() || duration<=0 || typeof sheet.animate!=='function')return null;
+  const animate=(sheetFrames,duration=AppMotion.duration,easing=AppMotion.easing,{opacityOnly=false}={})=>{
+    if((!opacityOnly&&AppMotion.reduced()) || duration<=0 || typeof sheet.animate!=='function')return null;
     const timing={duration,easing,fill:'both'};
     // The backdrop stays still throughout a sheet slide.
     animations = [sheet.animate(sheetFrames, timing)];
@@ -88,12 +89,12 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
     if(opacity!=='')back.style.opacity=opacity;
     animation?.cancel();
   };
-  const tint=(to,duration)=>{
+  const tint=(to,duration,{opacityOnly=false,easing=AppMotion.easing}={})=>{
     if(!ownsBackdrop)return null;
     freezeBackdrop();
     const from=Number(back.style.opacity||0);
-    if(AppMotion.reduced() || typeof back.animate!=='function' || Math.abs(to-from)<.001){back.style.opacity=String(to);return null;}
-    const animation=back.animate([{opacity:from},{opacity:to}],{duration,easing:AppMotion.easing,fill:'both'});
+    if((!opacityOnly&&AppMotion.reduced()) || typeof back.animate!=='function' || Math.abs(to-from)<.001){back.style.opacity=String(to);return null;}
+    const animation=back.animate([{opacity:from},{opacity:to}],{duration,easing,fill:'both'});
     backdropAnimation=animation;
     return animation.finished.catch(()=>{}).then(()=>{
       if(backdropAnimation!==animation)return;
@@ -118,9 +119,11 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
     const mayRestoreFocus = focused === document.body || focused === document.documentElement || sheet.contains(focused);
     phase = 'closed';
     if(app._closingSheet===ui)app._closingSheet=null;
+    // Detach an already faded confirmation before releasing its final keyframe.
+    if(confirmation)sheet.remove();
     cancelMotion();
     removeListeners();
-    freezeBackdrop();if(ownsBackdrop)back.remove();sheet.remove();
+    freezeBackdrop();if(ownsBackdrop)back.remove();if(!confirmation)sheet.remove();
     syncThemeColor();
     if(typeof OverlayScroll!=='undefined')OverlayScroll.release(sheet);
     const predecessors=retained;retained=[];
@@ -180,7 +183,7 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
     if(phase==='closed')return;
     const frame=paintedFrame();
     cancelMotion();Object.assign(sheet.style,frame);
-    if(confirmation){animate([frame,popupAway],duration);return;}
+    if(confirmation){animate([frame,popupFade(frame)],duration,'linear',{opacityOnly:true});return;}
     const {transform}=frame;
     const y=transform==='none'?0:new DOMMatrixReadOnly(transform).m42;
     // Its upper edge ends at or below the incoming edge, so removing it once
@@ -215,10 +218,12 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
     sheet.inert = true;removeListeners();
     const token=motionToken;
     const departures=retained.map(item=>item.close({restoreFocus:false,keepScrollLock:true}));
-    const duration=confirmation?160:remaining?Math.max(95,240*remaining):0;
-    const exitFrame=confirmation?popupAway:{transform:'translateY('+end+'px)'};
-    const motion=waiting?null:animate([fromSheet,exitFrame],duration,confirmation?AppMotion.easing:'cubic-bezier(.35,0,.68,.8)');
-    const backdropExit=waiting?null:tint(0,duration);
+    const duration=confirmation?(AppMotion.reduced()?160:280):remaining?Math.max(95,240*remaining):0;
+    // Dismissal is opacity only. Even in reduced motion, a short dissolve
+    // preserves visual continuity without moving or scaling the popup.
+    const exitFrame=confirmation?popupFade(fromSheet):{transform:'translateY('+end+'px)'};
+    const motion=waiting?null:animate([fromSheet,exitFrame],duration,confirmation?'linear':'cubic-bezier(.35,0,.68,.8)',{opacityOnly:confirmation});
+    const backdropExit=waiting?null:tint(0,duration,confirmation?{opacityOnly:true,easing:'linear'}:undefined);
     if(motion || backdropExit || departures.length)Promise.all([...departures,motion,backdropExit]).then(()=>{if(phase==='closing' && token===motionToken)finish(options);});
     else finish(options);
     return closed;

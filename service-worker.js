@@ -3,7 +3,7 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v157-d3b5fbd814e9fcabda147878';
+const SHELL_CACHE = 'swiss-shell-v158-85e728aa488720321dac3eac';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
   "./index.html": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
@@ -29,7 +29,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/exchange-rates.js": "94acb035c3044bc7162b91e253bb989cb495c0957360340c02b86a4d24890cdb",
   "./assets/map-view.js": "422073428a1af2f688469b7b107f57a372e7367384aa7cdb7adc17838b7ce45c",
   "./assets/router.js": "d5ae7bcdc58384f7342463b0d55cb559381bee0c0ed7ef37d6a3f81bb1da6da9",
-  "./assets/sheet-dialog.js": "e1fe1befa0972f4c55cd47c747367a5b68237335278c28bc8c2f1d1a06261e35",
+  "./assets/sheet-dialog.js": "a394be8b16977356e8320f21424e0a8dfc78982a8ce831b46bcb7635a452e712",
   "./assets/sheet-drag.js": "b1bc87421fa081fe4d5dcfdbabcd7469f53ece6d77bf3ba38652571cd161c1d3",
   "./assets/spending-report.js": "0fb855872bfd965e281f5dc5dbc66a2d239e01676a4b2ade747d48b29bde281b",
   "./assets/storage.js": "938cb7e155c1322ea23cb67188201dd0cc3a9884f5de4339694a3bddb4a922bb",
