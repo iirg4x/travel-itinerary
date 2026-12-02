@@ -1077,9 +1077,11 @@ async function run(engine, base) {
         const event=(name,mx,my,target=window)=>{
           if(useTouch){
             const type={pointerdown:'touchstart',pointermove:'touchmove',pointerup:'touchend',pointercancel:'touchcancel'}[name];
-            const point=new Touch({identifier:43,target:tile,clientX:x+mx,clientY:y+my});
+            // Safari exposes Touch but does not make its constructor callable.
+            const point={identifier:43,target:tile,clientX:x+mx,clientY:y+my};
             const touches=type==='touchstart'||type==='touchmove'?[point]:[];
-            const nativeAllowed=tile.dispatchEvent(new TouchEvent(type,{touches,targetTouches:touches,changedTouches:[point],bubbles:true,cancelable:true}));
+            const touchEvent=Object.assign(new Event(type,{bubbles:true,cancelable:true}),{touches,targetTouches:touches,changedTouches:[point]});
+            const nativeAllowed=tile.dispatchEvent(touchEvent);
             // WebKit may cancel the PointerEvent stream mid-drag; that must
             // not cancel preview/commit in the separate TouchEvent stream.
             if(type==='touchmove')tile.dispatchEvent(new PointerEvent('pointercancel',{pointerId:43,pointerType:'touch',bubbles:true}));
