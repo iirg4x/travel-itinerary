@@ -3,7 +3,7 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v153-be199a54fcabbc87f6e08ba2';
+const SHELL_CACHE = 'swiss-shell-v154-307fb9dbc04e13529114fce8';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
   "./index.html": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
@@ -17,7 +17,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/app-scale.css": "7ed2707372d1d89ecded0d0b19fc84ff5d49c405ffdb6dbd54d635686451a489",
   "./assets/itinerary.css": "dc428045a3f51159a1198fb15f862393b22562888399178399799f0b459e18a2",
   "./assets/map.css": "2e6faa900de67cc52dd6572403c33ab1a028484f72f76f26b23716b540ba3193",
-  "./assets/trip-editor.css": "8bf5d5da09c76933deeb12788ce729c76d68c6c98da51d530ea3e8754142d424",
+  "./assets/trip-editor.css": "0f8d45e5fe85cd1c4b4ae6e87c0c1b094e0d9d7d29257b3174181cb4fdace29f",
   "./assets/tab-navigation.css": "e85f301c1035e4fe9f488d8f00f31207cad2ea7a988dae34affe2a2a0f21fa14",
   "./assets/trip-utilities.css": "44360c3cc1856f4663697b57a9be3f6894d696966fe5deb0ea509a408ea93cd9",
   "./assets/trip-library.css": "bf97b43e387a41b75937a8a08161c3985d182b6e3b23fc32cd04b2f1326d4681",
@@ -34,7 +34,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/spending-report.js": "0fb855872bfd965e281f5dc5dbc66a2d239e01676a4b2ade747d48b29bde281b",
   "./assets/storage.js": "938cb7e155c1322ea23cb67188201dd0cc3a9884f5de4339694a3bddb4a922bb",
   "./assets/theme.js": "6ab36950f28bb313f01fb920b4ccc676d3742dd672f4113187d8236099ecae93",
-  "./assets/trip-dialogs.js": "b01884ab94af8f5caf0fff0f38722348b5384ad028ca9859022c050fa603627e",
+  "./assets/trip-dialogs.js": "7b9accf70ffca7651768839b259673207732c25863b4a66af3302856d97e97cc",
   "./assets/trip-secondary-views.js": "f40b3da7d67ab4392d26def876e23eb86ab68ab3dd36a149096c0b46cdf6fe7e",
   "./assets/trip-store.js": "2a1f8c1eb2fc4922dbe8fc5c604ce65d61618280bc0923b44da617e1e2f7d0bd",
   "./assets/ui-primitives.js": "8e0cc7e2bee1d8ad7fb0e0ed5c8296029770e49925c8311218ab5b416ca8b978",

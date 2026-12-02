@@ -1,63 +1,98 @@
 import { openTripPreparation } from './trip-utilities.js';
 import { AppData } from './storage-repository.js';
+import { openSpendingChoiceDrawer, spendingCurrencyChoices } from './spending.js';
+import { cIcon } from './trip-presenters.js';
 import { esc, svg, toast } from './ui-primitives.js';
 
+const tripFormDay = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
+const tripFormMoney = new Intl.NumberFormat('en-US',{maximumFractionDigits:20});
+function tripFormDate(value){
+  const date=new Date(value+'T12:00:00');
+  return Number.isFinite(date.getTime())?tripFormDay.format(date):'Choose date';
+}
+
 function app_openTripForm(trip, onDone, onCancel){
-    const editing=!!trip;
-    const d = trip ? this.store.trips[trip.id] : { name:'', startDate:'', endDate:'', travelers:2, baseCurrency:'CHF', homeCurrency:'AED', budget:0 };
-    const ui=this.sheet(`
-      <h3>${editing?'Edit trip':'New itinerary'}</h3>
-      <div class="form-row"><label>Name</label><input id="tfName" value="${esc(d.name)}" placeholder="e.g. Japan Spring 2026" autocomplete="off"></div>
-      <div class="form-grid">
-        <div class="form-row"><label>Start date</label><input id="tfStart" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" value="${esc(this.isoToDDMM(d.startDate))}" autocomplete="off"></div>
-        <div class="form-row"><label>End date</label><input id="tfEnd" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" value="${esc(this.isoToDDMM(d.endDate))}" autocomplete="off"></div>
-      </div>
-      <div class="form-grid">
-        <div class="form-row"><label>Travellers</label><input id="tfTrav" type="number" min="1" value="${esc(d.travelers||1)}"></div>
-        <div class="form-row"><label>Budget (${esc(d.homeCurrency||'AED')})</label><input id="tfBudget" type="number" min="0" value="${esc(d.budget||0)}"></div>
-      </div>
-      <div class="form-grid">
-        <div class="form-row"><label>Spending currency</label><select id="tfBase">${this.currencyOptions(d.baseCurrency||'CHF')}</select></div>
-        <div class="form-row"><label>Home currency</label><select id="tfHome">${this.currencyOptions(d.homeCurrency||'AED')}</select></div>
-      </div>
-      ${editing?'':'<div class="hint">A blank day will be created for each date in the range — you can edit them afterwards.</div>'}
-      <div class="sheet-actions"><button class="btn ghost block" id="tfCancel">Cancel</button><button class="btn block" id="tfSave">${editing?'Save changes':'Create trip'}</button></div>`);
-    ui.$('#tfCancel').addEventListener('click', ()=>{ ui.close(); if(onCancel) onCancel(); });
-    // Auto-insert slashes so the field reads dd/mm/yyyy as you type.
-    const maskDate=(el)=>el.addEventListener('input', ()=>{
-      const v=el.value.replace(/[^\d]/g,'').slice(0,8);
-      el.value = v.length>=5 ? v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4)
-               : v.length>=3 ? v.slice(0,2)+'/'+v.slice(2) : v;
-    });
-    maskDate(ui.$('#tfStart')); maskDate(ui.$('#tfEnd'));
-    ui.$('#tfSave').addEventListener('click', ()=>AppData.write(()=>{
+  const editing=!!trip;
+  const d=trip?this.store.trips[trip.id]:{name:'',startDate:'',endDate:'',baseCurrency:'CHF',homeCurrency:'AED',budget:0};
+  const originalHome=d.homeCurrency||'AED',originalBudget=Number(d.budget)||0;
+  let home=originalHome,base=d.baseCurrency||'CHF';
+  const dateTile=(id,label,value)=>`<label class="trip-detail-tile trip-detail-date"><span class="trip-detail-label">${label}</span><span class="trip-detail-value" aria-hidden="true" data-date-print>${esc(tripFormDate(value))}</span>${svg('calendar')}<input id="${id}" type="date" value="${esc(value)}" aria-label="${label}" required></label>`;
+  const currencyTile=(id,label,value)=>`<button type="button" class="trip-detail-tile trip-detail-currency" id="${id}" aria-haspopup="dialog" aria-label="${label}: ${esc(value)}"><span class="trip-detail-label">${label}</span><span class="trip-detail-value" data-currency-print>${esc(value)}</span>${cIcon('down')}</button>`;
+  const ui=this.sheet(`<form class="trip-detail-form" novalidate>
+    <header class="trip-detail-header"><h3>${editing?'Edit trip':'New itinerary'}</h3><button type="button" id="tfCancel">Cancel</button></header>
+    <div class="trip-detail-grid">
+      <label class="trip-detail-tile"><span class="trip-detail-label">Name</span><input id="tfName" class="trip-detail-value" value="${esc(d.name)}" placeholder="Trip name" autocomplete="off" required></label>
+      <label class="trip-detail-tile"><span class="trip-detail-label">Budget</span><span class="trip-detail-budget"><span id="tfBudgetCode" aria-hidden="true">${esc(home)}</span><input id="tfBudget" class="trip-detail-value" type="text" inputmode="decimal" aria-label="Budget in ${esc(home)}" value="${esc(tripFormMoney.format(originalBudget))}" autocomplete="off"></span></label>
+      ${dateTile('tfStart','Start date',d.startDate)}
+      ${dateTile('tfEnd','End date',d.endDate)}
+      ${currencyTile('tfBase','Spending currency',base)}
+      ${currencyTile('tfHome','Home currency',home)}
+    </div>
+    <label class="trip-budget-confirm" hidden><input id="tfBudgetConfirm" type="checkbox"><span id="tfBudgetConfirmText"></span></label>
+    <p class="trip-detail-error" role="alert" hidden></p>
+    <button type="submit" class="btn block" id="tfSave">${editing?'Save changes':'Create trip'}</button>
+  </form>`);
+  ui.sheet.classList.add('trip-detail-sheet');
+  const budget=ui.$('#tfBudget'),approval=ui.$('#tfBudgetConfirm'),error=ui.$('.trip-detail-error');
+  const readBudget=()=>{
+    const raw=budget.value.trim().replace(/,/g,'');
+    return !raw?0:/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)?Number(raw):NaN;
+  };
+  const requiresApproval=()=>editing&&home!==originalHome&&originalBudget>0&&readBudget()===originalBudget;
+  function showBudgetUnit(){
+    ui.$('#tfBudgetCode').textContent=home;
+    budget.setAttribute('aria-label','Budget in '+home);
+    ui.$('.trip-budget-confirm').hidden=!requiresApproval();
+    ui.$('#tfBudgetConfirmText').textContent='Keep '+tripFormMoney.format(originalBudget)+' as '+home+' without converting it.';
+  }
+  budget.onblur=()=>{const n=readBudget();if(Number.isFinite(n))budget.value=tripFormMoney.format(n);};
+  budget.oninput=()=>{approval.checked=false;showBudgetUnit();};
+  for(const id of ['tfStart','tfEnd']){
+    const date=ui.$('#'+id);
+    date.onchange=()=>{date.parentElement.querySelector('[data-date-print]').textContent=tripFormDate(date.value);};
+  }
+  function bindCurrency(id,label,get,set){
+    const trigger=ui.$('#'+id);
+    trigger.onclick=()=>openSpendingChoiceDrawer(this,trigger,label,spendingCurrencyChoices(get(),base,home),get(),(value,changed)=>{
+      if(!changed||!ui.isCurrent())return;
+      set(value);ui.sheet.dataset.dirty='true';
+      trigger.setAttribute('aria-label',label+': '+value);
+      trigger.querySelector('[data-currency-print]').textContent=value;
+    },{parent:ui});
+  }
+  bindCurrency.call(this,'tfBase','Spending currency',()=>base,value=>{base=value;});
+  bindCurrency.call(this,'tfHome','Home currency',()=>home,value=>{home=value;approval.checked=false;showBudgetUnit();});
+  showBudgetUnit();
+  ui.$('#tfCancel').onclick=()=>{ui.close();if(onCancel)onCancel();};
+  const fail=message=>{error.textContent=message;error.hidden=false;};
+  ui.$('.trip-detail-form').onsubmit=event=>{
+    event.preventDefault();
+    return AppData.write(()=>{
+      if(!ui.isCurrent())return;
+      error.hidden=true;
       const meta={
-        name:ui.$('#tfName').value.trim(),
-        startDate:this.ddmmToISO(ui.$('#tfStart').value),
-        endDate:this.ddmmToISO(ui.$('#tfEnd').value),
-        travelers:ui.$('#tfTrav').value,
-        budget:ui.$('#tfBudget').value,
-        baseCurrency:ui.$('#tfBase').value,
-        homeCurrency:ui.$('#tfHome').value
+        name:ui.$('#tfName').value.trim(),startDate:ui.$('#tfStart').value,endDate:ui.$('#tfEnd').value,
+        budget:readBudget(),baseCurrency:base,homeCurrency:home
       };
-      if(!meta.name){ toast('Give your trip a name'); return; }
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(meta.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(meta.endDate)){ toast('Enter dates as dd/mm/yyyy'); return; }
-      if(meta.endDate < meta.startDate){ toast('End date is before start'); return; }
+      if(!meta.name)return fail('Give your trip a name.');
+      if(!meta.startDate||!meta.endDate)return fail('Choose a start and end date.');
+      if(meta.endDate<meta.startDate)return fail('End date is before start date.');
+      if(!Number.isFinite(meta.budget))return fail('Enter a valid budget.');
+      if(requiresApproval()&&!approval.checked)return fail('Enter a new budget or confirm the amount in '+home+'.');
       try{
         if(editing){
-          const next=Object.assign({}, d, this.store.normalizeTrip(Object.assign({}, d, meta, { id:trip.id, days:d.days })));
-          next.id = trip.id; // keep the same id so expenses/checklist/routes stay linked (normalizeTrip can re-slug)
-          this.store.update(trip.id, next);
-          ui.close(); toast('Trip updated'); onDone && onDone(trip.id);
-        } else {
-          const t=this.store.blankTrip(meta);
-          const id=this.store.add(t); t.id=id; this.store.setActive(id);
-          ui.close(); toast('Trip created'); onDone && onDone(t.id);
+          const next=Object.assign({},d,this.store.normalizeTrip({...d,...meta,id:trip.id,days:d.days}),{id:trip.id});
+          this.store.update(trip.id,next);
+          ui.close();toast('Trip updated');onDone?.(trip.id);
+        }else{
+          const next=this.store.blankTrip({...meta,travelers:2});
+          const id=this.store.add(next);next.id=id;this.store.setActive(id);
+          ui.close();toast('Trip created');onDone?.(id);
         }
-      }catch(e){ toast(e.message||'Could not save'); }
-    }));
-    if (ui.focus) ui.focus('#tfName');
-  }
+      }catch(e){fail(e.message||'Could not save the trip.');}
+    });
+  };
+}
 
   /* ── Per-trip action menu (edit / export / activate / delete) ── */
 function app_openTripMenu(trip){
