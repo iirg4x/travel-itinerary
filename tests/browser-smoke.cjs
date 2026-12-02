@@ -463,6 +463,23 @@ async function run(engine, base) {
       await page.keyboard.press('Escape');
       await tripMenu.waitFor({state:'detached'});
     }
+    const legacyTagline=await page.evaluate(()=>JSON.parse(localStorage.getItem('trips_v1')).bellora.tagline);
+    assert.ok(legacyTagline);
+    await page.locator('#outlet #tripMenuTrigger').tap();
+    await page.getByRole('button',{name:'Edit details',exact:true}).tap();
+    const tripForm=page.getByRole('dialog',{name:'Edit trip'});
+    await tripForm.waitFor();
+    assert.equal(await tripForm.locator('#tfTag').count(),0);
+    assert.equal(await tripForm.getByText('Tagline',{exact:true}).count(),0);
+    await tripForm.getByRole('button',{name:'Save changes'}).tap();
+    await tripForm.waitFor({state:'detached'});
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('trips_v1')).bellora.tagline),legacyTagline);
+    await page.evaluate(()=>__app.router.go('/trip/bellora/summary',{instant:true}));
+    const summaryPills=page.locator('#outlet .hero-pills .chip');
+    await summaryPills.first().waitFor();
+    assert.equal(await summaryPills.count(),2);
+    assert.ok(!(await summaryPills.allTextContents()).includes(legacyTagline));
+    await page.evaluate(()=>__app.router.go('/trip/bellora/day/3',{instant:true}));
     await page.locator('#tabbar [data-tab="convert"]').tap();
     await page.waitForURL('**/#/trip/bellora/currency');
     const amount=page.getByRole('textbox',{name:'From amount'});

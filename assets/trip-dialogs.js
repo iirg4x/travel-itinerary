@@ -4,11 +4,10 @@ import { esc, svg, toast } from './ui-primitives.js';
 
 function app_openTripForm(trip, onDone, onCancel){
     const editing=!!trip;
-    const d = trip ? this.store.trips[trip.id] : { name:'', tagline:'', startDate:'', endDate:'', travelers:2, baseCurrency:'CHF', homeCurrency:'AED', budget:0 };
+    const d = trip ? this.store.trips[trip.id] : { name:'', startDate:'', endDate:'', travelers:2, baseCurrency:'CHF', homeCurrency:'AED', budget:0 };
     const ui=this.sheet(`
       <h3>${editing?'Edit trip':'New itinerary'}</h3>
       <div class="form-row"><label>Name</label><input id="tfName" value="${esc(d.name)}" placeholder="e.g. Japan Spring 2026" autocomplete="off"></div>
-      <div class="form-row"><label>Tagline</label><input id="tfTag" value="${esc(d.tagline||'')}" placeholder="e.g. Cherry blossoms + temples" autocomplete="off"></div>
       <div class="form-grid">
         <div class="form-row"><label>Start date</label><input id="tfStart" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" value="${esc(this.isoToDDMM(d.startDate))}" autocomplete="off"></div>
         <div class="form-row"><label>End date</label><input id="tfEnd" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" value="${esc(this.isoToDDMM(d.endDate))}" autocomplete="off"></div>
@@ -34,7 +33,6 @@ function app_openTripForm(trip, onDone, onCancel){
     ui.$('#tfSave').addEventListener('click', ()=>AppData.write(()=>{
       const meta={
         name:ui.$('#tfName').value.trim(),
-        tagline:ui.$('#tfTag').value.trim(),
         startDate:this.ddmmToISO(ui.$('#tfStart').value),
         endDate:this.ddmmToISO(ui.$('#tfEnd').value),
         travelers:ui.$('#tfTrav').value,

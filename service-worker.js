@@ -3,12 +3,12 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v152-1fdf5c4333f39052bdb1031b';
+const SHELL_CACHE = 'swiss-shell-v153-be199a54fcabbc87f6e08ba2';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
   "./index.html": "767f1d5f0b41d45b9c265a827f0ccb073a8b155ccc9885c6bb9076c6fd46baa4",
   "./manifest.json": "0df549072ebc145942564d8156d6ddf641f5abb934a9567becc0a04eb8f59c8e",
-  "./AI_JSON_GUIDE.md": "48a22e8c0a61adc21b3bdd2280196650dd62204f7b75bf27399d5f50c2e3b805",
+  "./AI_JSON_GUIDE.md": "a936a211841a99cb24d717c4d572d06dd8120d4bd18c6f0933f887cb66cc3556",
   "./assets/legacy.css": "ecfd5d74aae8c1f2f41b0c5ab79c575906d43d82f4da37d293b6d8549b73f4fd",
   "./assets/companion.css": "80c679994f0137cae13b511bc79dde74f606e8003e0939b00044a45fa76aa324",
   "./assets/spending.css": "5ecc24e973759ae93f3be1f1eb64cce306c6ada2306c54a7e5b6c14dda664048",
@@ -34,8 +34,8 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/spending-report.js": "0fb855872bfd965e281f5dc5dbc66a2d239e01676a4b2ade747d48b29bde281b",
   "./assets/storage.js": "938cb7e155c1322ea23cb67188201dd0cc3a9884f5de4339694a3bddb4a922bb",
   "./assets/theme.js": "6ab36950f28bb313f01fb920b4ccc676d3742dd672f4113187d8236099ecae93",
-  "./assets/trip-dialogs.js": "bba736fff053d659d5fc2ab38b33c9df001642205fed483403adf3911d5afa41",
-  "./assets/trip-secondary-views.js": "239f2988fec4223645beef7489775f8090d75b392cdb90c43d574c1a07d6e152",
+  "./assets/trip-dialogs.js": "b01884ab94af8f5caf0fff0f38722348b5384ad028ca9859022c050fa603627e",
+  "./assets/trip-secondary-views.js": "f40b3da7d67ab4392d26def876e23eb86ab68ab3dd36a149096c0b46cdf6fe7e",
   "./assets/trip-store.js": "2a1f8c1eb2fc4922dbe8fc5c604ce65d61618280bc0923b44da617e1e2f7d0bd",
   "./assets/ui-primitives.js": "8e0cc7e2bee1d8ad7fb0e0ed5c8296029770e49925c8311218ab5b416ca8b978",
   "./assets/backup-schema.js": "bfda591c1b8b89cef49e2f6b0e02c9c715bdc52a0e9366766ee23aac224522d1",

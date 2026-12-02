@@ -12,7 +12,7 @@ class OverviewView extends View {
     else if(ph.state==='during') badge = `<div class="count-badge live"><div class="cb-num">${ph.n+1}</div><div class="cb-lbl">of ${t.dayCount}</div></div>`;
     else badge = `<div class="count-badge"><div class="cb-num">✓</div><div class="cb-lbl">complete</div></div>`;
     const pills = (t.tags || ['🏔 Alps + Lakes']);
-    const heroPills = [`<span class="chip">${svg('calendar')} ${t.dayCount} days</span>`,`<span class="chip">${svg('users')} ${t.travelers||1} travellers</span>`,`<span class="chip">${esc(t.tagline||'Trip')}</span>`].join('');
+    const heroPills = [`<span class="chip">${svg('calendar')} ${t.dayCount} days</span>`,`<span class="chip">${svg('users')} ${t.travelers||1} travellers</span>`].join('');
 
     // budget
     const exp = this.app.expensesFor(t.id);
