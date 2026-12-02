@@ -1064,8 +1064,8 @@ async function run(engine, base) {
     await spendDates.locator('[data-day="2"]').evaluate(tile=>tile.click());
     await selectedDayIsCentered();
     // Preview the dial without changing any page state before pointerup.
-    const dragDial=async(dx,dy,nextDx,nextDy,finishType="pointerup",quickRelease=false)=>{
-      const prepared=await page.evaluate(({dx,dy})=>{
+    const dragDial=async(dx,dy,nextDx,nextDy,finishType="pointerup",quickRelease=false,useTouch=false)=>{
+      const prepared=await page.evaluate(({dx,dy,useTouch})=>{
         const current=()=>document.querySelector('#outlet .day-slider');
         const body=()=>document.querySelector('#outlet .spend-day-content,#outlet .companion-timeline,#outlet .map-stage');
         const originalBody=body();
@@ -1074,14 +1074,26 @@ async function run(engine, base) {
           sameBody:body()===originalBody,committed:__app.lastDay('bellora')});
         const tile=current().querySelector('[aria-current="date"]'),box=tile.getBoundingClientRect();
         const x=box.left+box.width/2,y=box.top+box.height/2;
-        const event=(name,mx,my,target=window)=>target.dispatchEvent(new PointerEvent(name,{
-          pointerId:43,pointerType:'touch',isPrimary:true,button:0,bubbles:true,cancelable:true,clientX:x+mx,clientY:y+my
-        }));
+        const event=(name,mx,my,target=window)=>{
+          if(useTouch){
+            const type={pointerdown:'touchstart',pointermove:'touchmove',pointerup:'touchend',pointercancel:'touchcancel'}[name];
+            const point=new Touch({identifier:43,target:tile,clientX:x+mx,clientY:y+my});
+            const touches=type==='touchstart'||type==='touchmove'?[point]:[];
+            const nativeAllowed=tile.dispatchEvent(new TouchEvent(type,{touches,targetTouches:touches,changedTouches:[point],bubbles:true,cancelable:true}));
+            // WebKit may cancel the PointerEvent stream mid-drag; that must
+            // not cancel preview/commit in the separate TouchEvent stream.
+            if(type==='touchmove')tile.dispatchEvent(new PointerEvent('pointercancel',{pointerId:43,pointerType:'touch',bubbles:true}));
+            return nativeAllowed;
+          }
+          return target.dispatchEvent(new PointerEvent(name,{
+            pointerId:43,pointerType:'touch',isPrimary:true,button:0,bubbles:true,cancelable:true,clientX:x+mx,clientY:y+my
+          }));
+        };
         const state=window.__smokeDrag={event,read,frame:0};
-        const start=read();event('pointerdown',0,0,tile);event('pointermove',dx,dy);
+        const start=read();event('pointerdown',0,0,tile);const nativeAllowed=event('pointermove',dx,dy);
         requestAnimationFrame(()=>{state.frame=1;});
-        return {start,pending:read()};
-      },{dx,dy});
+        return {start,pending:read(),nativeAllowed};
+      },{dx,dy,useTouch});
       await page.waitForFunction(()=>window.__smokeDrag?.frame===1);
       const next=await page.evaluate(({nextDx,nextDy,finishType,quickRelease})=>{
         const state=window.__smokeDrag,{event,read}=state;
@@ -1102,10 +1114,12 @@ async function run(engine, base) {
       },{nextDx,nextDy,finishType});
       return {...prepared,...next,...ending};
     };
-    const vertical=await dragDial(-6,48,-85,54);
+    const vertical=await dragDial(-6,48,-85,54,'pointerup',false,true);
+    assert.equal(vertical.nativeAllowed,true,'vertical touch remains available to page scrolling');
     assert.deepEqual(vertical.first,vertical.start,'vertical intent does not move or select the date rail');
     assert.deepEqual(vertical.second,vertical.start,'a vertical drag never switches axes');
-    const horizontal=await dragDial(-40,2,-102,28);
+    const horizontal=await dragDial(-40,2,-102,28,'pointerup',false,true);
+    assert.equal(horizontal.nativeAllowed,false,'horizontal touch prevents native scrolling');
     assert.deepEqual(horizontal.pending,horizontal.start,'input waits for the browser frame instead of painting per event');
     assert.equal(horizontal.first.day,'3','the first centered date is selected on the next frame while the finger is down');
     assert.equal(horizontal.second.day,'4','selection follows the finger across more than one date');
@@ -1122,7 +1136,7 @@ async function run(engine, base) {
     await page.locator('#tabbar [data-tab="trip"]').tap();
     await page.waitForURL('**/#/trip/bellora/day/5');
     await selectedDayIsCentered();
-    const tripDrag=await dragDial(40,2,102,20);
+    const tripDrag=await dragDial(40,2,102,20,'pointerup',false,true);
     assert.equal(tripDrag.first.day,'3');
     assert.equal(tripDrag.second.day,'2');
     for(const state of [tripDrag.first,tripDrag.second]){
@@ -1137,13 +1151,13 @@ async function run(engine, base) {
     await page.locator('#tabbar [data-tab="map"]').tap();
     await page.waitForURL('**/#/trip/bellora/map/3');
     await selectedDayIsCentered();
-    const mapCancel=await dragDial(-40,2,-102,20,'pointercancel');
+    const mapCancel=await dragDial(-40,2,-102,20,'pointercancel',false,true);
     assert.equal(mapCancel.second.day,'4');
     assert.equal(mapCancel.end.day,'2','cancelling restores the selected date');
     assert.equal(mapCancel.end.path,mapCancel.start.path);
     assert.equal(mapCancel.end.sameBody,true);
     await selectedDayIsCentered();
-    const mapDrag=await dragDial(-40,2,-102,20,'pointerup',true);
+    const mapDrag=await dragDial(-40,2,-102,20,'pointerup',true,true);
     assert.equal(mapDrag.first.day,'3');
     assert.equal(mapDrag.second.day,'3','the last move is still queued when release arrives');
     assert.equal(mapDrag.end.day,'4','release applies the last position even between display frames');

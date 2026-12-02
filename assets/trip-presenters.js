@@ -115,13 +115,13 @@ function dayRailNavigation(root){
 function lockDayRailDrag(root,strip,stopScroll){
  const scope=strip.closest('#outlet');
  if(!scope)return ()=>{};
- let abortDrag;
- const down=e=>{
-  if(dayDrag||!e.isPrimary||e.button!==0)return;
+ let abortDrag,touchDrag;
+ const start=(id,x,y,touch)=>{
+  if(dayDrag)return;
   const tiles=[...strip.children],original=strip.querySelector('.day-choice.selected');
   const all=root.querySelector('.spend-toolbar [data-all-days]');
   const allWasSelected=all?.getAttribute('aria-pressed')==='true';
-  const drag={id:e.pointerId,x:e.clientX,y:e.clientY,axis:null};
+  const drag={id,x,y,axis:null};
   let preview=original,frameId=null,latestDx=0,geometry;
   dayDrag=drag;
   const paint=next=>{
@@ -143,10 +143,9 @@ function lockDayRailDrag(root,strip,stopScroll){
    const index=geometry.step>0?Math.round((geometry.center+strip.scrollLeft)/geometry.step):0;
    paint(tiles[Math.max(0,Math.min(tiles.length-1,index))]);
   };
-  const move=event=>{
-   if(event.pointerId!==drag.id)return;
-   const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
-   if(!drag.axis&&Math.max(Math.abs(dx),Math.abs(dy))>=8){
+  const moveTo=(event,x,y)=>{
+   const dx=x-drag.x,dy=y-drag.y;
+   if(!drag.axis&&Math.max(Math.abs(dx),Math.abs(dy))>=(touch?5:8)){
     drag.axis=Math.abs(dx)>Math.abs(dy)*1.25?'x':'y';
     if(drag.axis==='x'){
      stopScroll();
@@ -157,7 +156,7 @@ function lockDayRailDrag(root,strip,stopScroll){
       geometry={scroll,center:frame.left+(strip.clientWidth-first.width)/2-first.left-scroll,
        step:tiles[1]?tiles[1].getBoundingClientRect().left-first.left:0};
      }
-     if(event.isTrusted)try{scope.setPointerCapture(event.pointerId);}catch{}
+     if(!touch&&event.isTrusted)try{scope.setPointerCapture(drag.id);}catch{}
     }
    }
    if(!geometry)return;
@@ -168,21 +167,17 @@ function lockDayRailDrag(root,strip,stopScroll){
   const suppress=event=>{
    if(drag.axis&&event.detail){event.preventDefault();event.stopImmediatePropagation();}
   };
-  const finish=(event,disposed=false)=>{
-   if(event&&event.pointerId!==drag.id)return;
-   dayDrag=null;abortDrag=null;
-   window.removeEventListener('pointermove',move);
-   window.removeEventListener('pointerup',finish);
-   window.removeEventListener('pointercancel',finish);
-   window.removeEventListener('blur',blur);
-   // Suppress the browser's synthetic click, not the single explicit commit.
+  const finish=({released=false,finalX,disposed=false}={})=>{
+   dayDrag=null;abortDrag=null;touchDrag=null;
+   listeners.abort();
+   // This also catches mouse-compatibility clicks after a synthetic swipe.
    setTimeout(()=>scope.removeEventListener('click',suppress,true),0);
    if(frameId!==null){cancelAnimationFrame(frameId);frameId=null;}
    if(disposed||!geometry)return;
    // Release can land before the next display frame. Commit the actual final
    // position even then; on cancellation, discard the queued movement.
-   if(event?.type==='pointerup'){latestDx=event.clientX-drag.x;follow();}
-   if(event?.type==='pointerup'&&preview&&preview!==original){
+   if(released){latestDx=finalX-drag.x;follow();}
+   if(released&&preview&&preview!==original){
     releaseRoot=root;
     try{preview.click();}finally{releaseRoot=null;}
    }else{
@@ -190,16 +185,61 @@ function lockDayRailDrag(root,strip,stopScroll){
     centerTripDay(root,{smooth:!window.matchMedia('(prefers-reduced-motion: reduce)').matches});
    }
   };
-  const blur=()=>finish();
-  abortDrag=()=>finish(null,true);
+  const listeners=new AbortController(),options={signal:listeners.signal};
+  abortDrag=()=>finish({disposed:true});
   scope.addEventListener('click',suppress,true);
-  window.addEventListener('pointermove',move,{passive:false});
-  window.addEventListener('pointerup',finish);
-  window.addEventListener('pointercancel',finish);
-  window.addEventListener('blur',blur);
+  window.addEventListener('blur',()=>finish(),options);
+  if(touch){
+   touchDrag={id,moveTo,finish,ownsHorizontal:()=>!!geometry};
+  }else{
+   window.addEventListener('pointermove',event=>{
+    if(event.pointerId===drag.id)moveTo(event,event.clientX,event.clientY);
+   },{...options,passive:false});
+   window.addEventListener('pointerup',event=>{
+    if(event.pointerId===drag.id)finish({released:true,finalX:event.clientX});
+   },options);
+   window.addEventListener('pointercancel',event=>{if(event.pointerId===drag.id)finish();},options);
+  }
  };
- strip.addEventListener('pointerdown',down);
- return ()=>{abortDrag?.();strip.removeEventListener('pointerdown',down);};
+ const pointerDown=event=>{
+  if(!event.isPrimary||event.button!==0||
+     (event.isTrusted&&event.pointerType==='touch'&&typeof TouchEvent==='function'))return;
+  start(event.pointerId,event.clientX,event.clientY,false);
+ };
+ const touchStart=event=>{
+  if(event.touches.length!==1)return;
+  const point=event.changedTouches[0];
+  if(point)start(point.identifier,point.clientX,point.clientY,true);
+ };
+ // Register before the first touch, so WebKit knows this region can
+ // cancel a native horizontal pan even if it cancels pointer events.
+ const point=event=>Array.from(event.changedTouches).find(t=>t.identifier===touchDrag?.id);
+ const touchMove=event=>{
+  if(!touchDrag)return;
+  if(event.touches.length!==1){touchDrag.finish();return;}
+  const p=point(event);
+  if(p)touchDrag.moveTo(event,p.clientX,p.clientY);
+ };
+ const touchEnd=event=>{
+  const p=point(event);
+  if(!p)return;
+  if(touchDrag.ownsHorizontal()&&event.cancelable)event.preventDefault();
+  touchDrag.finish({released:true,finalX:p.clientX});
+ };
+ const touchCancel=event=>{if(point(event))touchDrag.finish();};
+ strip.addEventListener('pointerdown',pointerDown);
+ strip.addEventListener('touchstart',touchStart,{passive:true});
+ strip.addEventListener('touchmove',touchMove,{passive:false});
+ strip.addEventListener('touchend',touchEnd,{passive:false});
+ strip.addEventListener('touchcancel',touchCancel,{passive:true});
+ return ()=>{
+  abortDrag?.();
+  strip.removeEventListener('pointerdown',pointerDown);
+  strip.removeEventListener('touchstart',touchStart);
+  strip.removeEventListener('touchmove',touchMove);
+  strip.removeEventListener('touchend',touchEnd);
+  strip.removeEventListener('touchcancel',touchCancel);
+ };
 }
 
 function mountTripDayAnchor(root,options){
