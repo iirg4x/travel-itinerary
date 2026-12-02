@@ -120,7 +120,6 @@ The following is a fictional one-day trip. `jsonc` comments explain optional val
 {
   "id": "bellora-day", // Optional for a new trip; preserve an existing ID when editing.
   "name": "A day in Bellora",
-  "tagline": "Gardens, old town and harbour",
   "startDate": "2027-05-16",
   "endDate": "2027-05-16",
   "travelers": 2,
@@ -209,7 +208,7 @@ The following is a fictional one-day trip. `jsonc` comments explain optional val
 | `name` | string | Required trip name. |
 | `startDate` / `endDate` | `YYYY-MM-DD` | Required valid dates; end must not precede start. |
 | `travelers` | integer | Number of travellers. |
-| `tagline` | string | Short description, without unverified claims. |
+| `tagline` | string | Legacy metadata; accepted for compatibility but not shown in the app. Omit for new trips. |
 | `baseCurrency` / `homeCurrency` | ISO 4217 code | Local itinerary amounts and the traveller's display currency. |
 | `budget` | number | Optional cap in `homeCurrency`; omit if unused. |
 | `tags` | string[] | Short trip themes. |
