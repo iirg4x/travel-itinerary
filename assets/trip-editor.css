@@ -53,3 +53,33 @@ html[data-input-modality=keyboard] .trip-edit-field:has(:focus),html[data-input-
 #sfIconPreview .place-glyph {width:20px;height:20px;}
 .stop-icon-field select {width:auto;max-width:100%;}
 .trip-edit-field #sfOptional {display:block;justify-self:end;width:20px;height:20px;min-height:0;margin-inline-end:2px;appearance:auto;accent-color:var(--accent);cursor:pointer;}
+
+/* Edit trip: six equal, borderless tiles in the trip details drawer. */
+.trip-detail-sheet {--sheet-pad-top:0px;--sheet-pad-inline:clamp(14px,4.4vw,20px);--sheet-pad-bottom:30px;}
+.trip-detail-header {display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 13px;padding-inline:4px;}
+.trip-detail-header h3 {margin:0;color:var(--text);font-size:1.125rem;font-weight:var(--weight-strong);}
+.trip-detail-header button {min-height:44px;padding:0;color:var(--accent);font-size:var(--text-body);font-weight:var(--weight-medium);}
+.trip-detail-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:10px;}
+.trip-detail-tile {
+ position:relative;display:grid;align-content:center;gap:4px;min-width:0;min-height:65px;
+ border:0;border-radius:12px;padding:8px clamp(10px,3.2vw,14px);background:var(--card-soft);color:var(--text);text-align:left;font:inherit;
+}
+.trip-detail-label {font-size:.8125rem;line-height:1.25;color:var(--text-muted);}
+.trip-detail-value,.trip-detail-budget {min-width:0;font-size:clamp(1rem,4.35vw,1.125rem);font-weight:500;line-height:1.28;color:var(--text);}
+.trip-detail-tile input:not([type="date"]) {width:100%;min-width:0;min-height:0;height:auto;margin:0;padding:0;border:0;outline:0;background:transparent;color:var(--text);font-family:inherit;border-radius:0;box-shadow:none;}
+.trip-detail-budget {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px;font-variant-numeric:tabular-nums;}
+.trip-detail-date input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+.trip-detail-tile svg {position:absolute;inset-inline-end:clamp(10px,3.2vw,14px);width:17px;height:17px;color:var(--accent);pointer-events:none;}
+.trip-detail-date svg {top:11px;}
+.trip-detail-currency svg {bottom:13px;}
+.trip-detail-currency .trip-detail-value {padding-inline-end:20px;}
+.trip-detail-tile:focus-visible,.trip-detail-tile:has(input:focus-visible) {outline:2px solid var(--accent);outline-offset:2px;}
+.trip-detail-form #tfSave {min-height:50px;border-radius:14px;margin-top:clamp(22px,5.9vh,52px);}
+.trip-detail-error,.trip-budget-confirm {margin-top:12px;color:var(--text-muted);font-size:var(--text-small);line-height:1.35;}
+.trip-detail-error {color:var(--red);}
+.trip-budget-confirm:not([hidden]) {display:flex;align-items:center;gap:8px;}
+.trip-budget-confirm input {accent-color:var(--accent);}
+@media(max-height:620px){
+ .trip-detail-sheet {--sheet-pad-bottom:14px;}
+ .trip-detail-form #tfSave {margin-top:20px;}
+}
