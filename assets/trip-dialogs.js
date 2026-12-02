@@ -1,4 +1,3 @@
-import { openTripPreparation } from './trip-utilities.js';
 import { AppData } from './storage-repository.js';
 import { openSpendingChoiceDrawer, spendingCurrencyChoices } from './spending.js';
 import { cIcon } from './trip-presenters.js';
@@ -94,33 +93,23 @@ function app_openTripForm(trip, onDone, onCancel){
   };
 }
 
-  /* ── Per-trip action menu (edit / export / activate / delete) ── */
+/* Trip options keeps only the three trip-level actions. */
 function app_openTripMenu(trip){
-    const ui=this.sheet(`
-      <h3>Trip &amp; data</h3>
-      <div class="menu-list">
-        <button data-a="prepare"><span class="mi">${svg('calendar')}</span>Trip preparation</button>
-        <button data-a="edit"><span class="mi">${svg('pencil')}</span>Edit details</button>
-        <button data-a="json"><span class="mi">${svg('code')}</span>Edit JSON</button>
-        <button data-a="export"><span class="mi">${svg('upload')}</span>Export JSON</button>
-        <button data-a="active"><span class="mi">${svg('star')}</span>Set as active trip</button>
-        <button data-a="delete" class="danger"><span class="mi">${svg('trash')}</span>Delete trip</button>
-      </div>
-      <div class="sheet-actions"><button class="btn ghost block" id="tmCancel">Cancel</button></div>`);
-    ui.$('#tmCancel').addEventListener('click', ui.close);
-    ui.sheet.querySelector('.menu-list').addEventListener('click', e=>{
-      const b=e.target.closest('[data-a]'); if(!b) return;
-      const a=b.dataset.a;
-      if(a==='prepare'){ openTripPreparation(this,trip); }
-      else if(a==='edit'){ ui.close(); this.openTripForm(trip, ()=>this.router.resolve(), ()=>this.openTripMenu(trip)); }
-      else if(a==='json'){ ui.close(); this.openJsonEditor(trip, ()=>this.router.resolve(), ()=>this.openTripMenu(trip)); }
-      else if(a==='export'){ ui.close(); this.exportTrip(trip); }
-      else if(a==='active'){ this.store.setActive(trip.id); ui.close(); toast(trip.name+' is now active'); this.router.resolve(); }
-      else if(a==='delete'){
-        this.openDeleteTrip(trip);
-      }
-    });
-  }
+  const ui=this.sheet(`
+    <header class="trip-options-header"><h3>Trip options</h3><button type="button" id="tmCancel">Cancel</button></header>
+    <div class="trip-options-actions">
+      <button type="button" id="tmEdit">${svg('pencil')}<span>Edit details</span></button>
+      <button type="button" id="tmJson">${svg('code')}<span>Trip JSON</span></button>
+      <button type="button" id="tmDelete" class="trip-options-delete">${svg('trash')}<span>Delete trip</span></button>
+    </div>`);
+  ui.sheet.classList.add('trip-options-sheet');
+  const returnToOptions=()=>this.openTripMenu(trip);
+  const refresh=()=>this.router.resolve();
+  ui.$('#tmCancel').onclick=ui.close;
+  ui.$('#tmEdit').onclick=()=>this.openTripForm(trip,refresh,returnToOptions);
+  ui.$('#tmJson').onclick=()=>this.openJsonEditor(trip,refresh,returnToOptions);
+  ui.$('#tmDelete').onclick=()=>this.openDeleteTrip(trip);
+}
 
   /* ── Edit the trip's raw JSON directly ── */
 function app_openJsonEditor(trip, onDone, onCancel){
@@ -128,10 +117,14 @@ function app_openJsonEditor(trip, onDone, onCancel){
     const ui=this.sheet(`
       <h3>Edit JSON</h3>
       <div class="hint">Edit this itinerary's raw data. The <code>id</code> is kept fixed so your expenses and checklist stay attached. Invalid JSON won't be saved.</div>
-      <button class="btn ghost block" id="jeCopy" style="margin-bottom:12px">${svg('copy')} Copy JSON</button>
+      <div class="sheet-actions trip-json-actions">
+        <button type="button" class="btn ghost block" id="jeCopy">${svg('copy')} Copy JSON</button>
+        <button type="button" class="btn ghost block" id="jeExport">${svg('upload')} Export JSON</button>
+      </div>
       <textarea id="jeText" spellcheck="false" autocapitalize="off" autocomplete="off" style="font-family:var(--font-ui);line-height:1.5;min-height:46vh;white-space:pre"></textarea>
       <div class="sheet-actions"><button class="btn ghost block" id="jeCancel">Cancel</button><button class="btn block" id="jeSave">Save changes</button></div>`);
     ui.$('#jeText').value = JSON.stringify(data, null, 2);
+    ui.$('#jeExport').onclick=()=>this.exportTrip(trip);
     ui.$('#jeCopy').addEventListener('click', ()=> this.copyText(ui.$('#jeText').value).then(()=>toast('JSON copied')).catch(()=>toast('Copy failed')) );
     ui.$('#jeCancel').addEventListener('click', ()=>{ ui.close(); if(onCancel) onCancel(); });
     ui.$('#jeSave').addEventListener('click', ()=>AppData.writeModal(ui,()=>{
@@ -142,7 +135,7 @@ function app_openJsonEditor(trip, onDone, onCancel){
       try { this.store.update(trip.id, normalized); } catch(e){ toast(e.message || 'Could not save'); return; }
       ui.close(); toast('Itinerary updated'); onDone && onDone(trip.id);
     }));
-    if (ui.focus) ui.focus('#jeText');
+    if (ui.focus) ui.focus('#jeExport');
   }
 
   /* ── Edit a single day's raw JSON directly ── */

@@ -83,3 +83,15 @@ html[data-input-modality=keyboard] .trip-edit-field:has(:focus),html[data-input-
  .trip-detail-sheet {--sheet-pad-bottom:14px;}
  .trip-detail-form #tfSave {margin-top:20px;}
 }
+
+/* Trip options mirrors the compact Edit trip drawer. */
+.trip-options-sheet {--sheet-pad-top:0px;--sheet-pad-inline:clamp(14px,4.4vw,20px);--sheet-pad-bottom:32px;}
+.trip-options-header {display:flex;justify-content:space-between;align-items:center;gap:12px;padding-inline:4px;margin-bottom:8px;}
+.trip-options-header h3 {margin:0;color:var(--text);font-size:1.125rem;font-weight:var(--weight-strong);}
+.trip-options-header button {min-height:44px;padding:0;color:var(--accent);font-size:var(--text-body);font-weight:var(--weight-medium);}
+.trip-options-actions {display:grid;gap:8px;}
+.trip-options-actions button {display:flex;align-items:center;gap:16px;min-height:44px;padding:8px 16px;border:0;border-radius:12px;background:var(--card-soft);color:var(--text);text-align:start;font-size:var(--text-body);}
+.trip-options-actions .ic {width:21px;height:21px;flex:none;color:var(--accent);}
+.trip-options-actions .trip-options-delete {justify-content:center;gap:10px;background:none;color:var(--red);font-weight:var(--weight-medium);}
+.trip-options-actions .trip-options-delete .ic {color:inherit;}
+.trip-json-actions {margin:8px 0 12px;}
