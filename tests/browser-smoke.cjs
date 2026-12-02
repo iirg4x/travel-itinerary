@@ -603,9 +603,35 @@ async function run(engine, base) {
     await tripJson.getByRole('button',{name:'Cancel',exact:true}).tap();
     await tripOptions.getByRole('button',{name:'Delete trip',exact:true}).tap();
     const deleteTrip=page.getByRole('dialog',{name:/^Delete /});
-    await deleteTrip.getByRole('button',{name:'Cancel',exact:true}).tap();
+    await deleteTrip.waitFor();
+    assert.deepEqual(await deleteTrip.getByRole('button').allTextContents(),['Delete trip','Keep trip']);
+    await page.waitForFunction(()=>document.activeElement?.id==='deleteTripCancel');
+    const confirmation=await deleteTrip.evaluate(dialog=>{
+      const box=dialog.getBoundingClientRect();
+      const backdrop=document.querySelector('.sheet-backdrop--confirm');
+      return {width:box.width,viewportWidth:innerWidth,center:box.top+box.height/2,
+        viewportHeight:innerHeight,blur:getComputedStyle(backdrop).backdropFilter,
+        backdrops:document.querySelectorAll('.sheet-backdrop').length,
+        backgroundLocked:document.querySelector('#outlet').inert,
+        drawerPaint:dialog.hasAttribute('data-edge-painted')};
+    });
+    assert.ok(Math.abs(confirmation.center/confirmation.viewportHeight-.52)<.04,'the dialog floats near the center of the viewport');
+    assert.ok(confirmation.width<=confirmation.viewportWidth*.81);
+    assert.equal(confirmation.blur,'blur(4px)');
+    assert.equal(confirmation.backdrops,1);
+    assert.equal(confirmation.backgroundLocked,true);
+    assert.equal(confirmation.drawerPaint,false);
+    if(screenshotRoot)await page.screenshot({path:path.join(screenshotRoot,engine+'-delete-confirmation.png')});
+    await deleteTrip.getByRole('button',{name:'Keep trip',exact:true}).tap();
     await deleteTrip.waitFor({state:'detached'});
-    assert.ok(await page.evaluate(()=>!!__app.store.get('bellora')),'opening and cancelling delete does not remove the trip');
+    assert.ok(await page.evaluate(()=>!!__app.store.get('bellora')),'Keep trip does not remove the trip');
+    await page.getByRole('button',{name:'Trip options'}).tap();
+    assert.equal(await page.locator('.sheet-backdrop--confirm').count(),0,'blur does not leak to the regular drawer');
+    await tripOptions.getByRole('button',{name:'Delete trip',exact:true}).tap();
+    await deleteTrip.waitFor();
+    await page.keyboard.press('Escape');
+    await deleteTrip.waitFor({state:'detached'});
+    assert.ok(await page.evaluate(()=>!!__app.store.get('bellora')),'Escape does not remove the trip');
     await page.locator('#tripSwitch').tap();
     const theme=await page.locator('html').getAttribute('data-theme');
     const opener=page.getByRole('button',{name:'App settings'});
@@ -1227,6 +1253,15 @@ async function run(engine, base) {
       } catch (error) { return error.message.includes('changed in another window'); }
     });
     assert.equal(conflict,true,'stale edits are rejected instead of overwriting a trip');
+    const disposable='release-smoke-delete-me';
+    await addTrip(second,disposable);
+    await second.evaluate(id=>__app.router.go('/trip/'+id+'/overview',{instant:true}),disposable);
+    await second.getByRole('button',{name:'Trip options'}).tap();
+    await second.getByRole('dialog',{name:'Trip options'}).getByRole('button',{name:'Delete trip'}).tap();
+    await second.getByRole('dialog',{name:'Delete '+disposable+'?'}).getByRole('button',{name:'Delete trip'}).tap();
+    await second.getByRole('heading',{name:'Your Trips',exact:true}).waitFor();
+    const remaining=await second.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('trips_v1'))));
+    assert.ok(!remaining.includes(disposable)&&remaining.includes('bellora'),'confirmation deletes only the disposable trip');
     await second.close();
     if (!webKit) {
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null);

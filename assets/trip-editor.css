@@ -95,3 +95,28 @@ html[data-input-modality=keyboard] .trip-edit-field:has(:focus),html[data-input-
 .trip-options-actions .trip-options-delete {justify-content:center;gap:10px;background:none;color:var(--red);font-weight:var(--weight-medium);}
 .trip-options-actions .trip-options-delete .ic {color:inherit;}
 .trip-json-actions {margin:8px 0 12px;}
+
+/* A destructive confirmation floats over the page, not inside a drawer. */
+html .sheet.sheet--confirm {
+ inset:4dvh 0 0;margin:auto;
+ width:min(80%,360px);height:fit-content;max-height:calc(100dvh - 36px);
+ border:0;border-radius:25px;
+ box-shadow:0 12px 36px rgba(0,0,0,.36);
+}
+html .sheet.sheet--confirm::after,.sheet--confirm>.sheet-handle {display:none;}
+.sheet--confirm .sheet-scroll {max-height:none;padding:18px 16px;scroll-padding:12px;}
+.sheet-backdrop.sheet-backdrop--confirm {
+ background:rgba(0,0,0,.42);
+ -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+}
+.delete-confirm-sheet h3 {margin:0 0 6px;font-size:1.25rem;font-weight:var(--weight-strong);}
+.delete-confirm-sheet p {margin:0;color:var(--text-muted);font-size:.875rem;line-height:1.4;}
+.delete-confirm-actions {display:grid;gap:8px;margin-top:15px;}
+.delete-confirm-actions button {
+ display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:6px 10px;
+ border:0;border-radius:12px;background:var(--card-soft);color:var(--accent);
+ font-size:.9375rem;font-weight:var(--weight-strong);
+}
+.delete-confirm-actions .delete-confirm-danger {background:color-mix(in srgb,var(--red) 15%,var(--card));color:var(--red);}
+.delete-confirm-actions .ic {width:20px;height:20px;flex:none;}
+.delete-confirm-sheet #deleteTripStatus:not(:empty) {margin-top:8px;color:var(--red);}

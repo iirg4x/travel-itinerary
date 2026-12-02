@@ -6,7 +6,8 @@ import { h, uid } from './ui-primitives.js';
 
 /* One sheet owns focus and motion at a time, including during replacement. */
 function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
-  const floating=variant==='sync';
+  const confirmation=variant==='confirm';
+  const floating=variant==='sync'||confirmation;
   const app=this, invokedFocus=document.activeElement;
   // Let a visible page transition finish; forcing it to its end caused a cut
   // whenever a fast second tap opened a sheet. Callers can still bind immediately.
@@ -35,7 +36,8 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
   const back = parent?.back || inheritedBackdrop || h('<div class="sheet-backdrop"></div>');
   if(!parent&&!inheritedBackdrop)back.style.opacity='0';
   const sheet = h('<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="sheet-handle" aria-hidden="true"><div class="sheet-grip"></div></div><div class="sheet-scroll"><div class="sheet-content">' + innerHTML + '</div></div></div>');
-  if(floating)sheet.classList.add('sheet--sync');
+  if(confirmation)sheet.classList.add('sheet--confirm');
+  else if(floating)sheet.classList.add('sheet--sync');
   const heading = sheet.querySelector('h1,h2,h3');
   if (heading) { heading.id = heading.id || 'sheet-title-' + uid(); sheet.setAttribute('aria-labelledby', heading.id); }
   else sheet.setAttribute('aria-label', 'Trip details');
@@ -261,7 +263,9 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
   const open=()=>{
     if(phase!=='opening' || app._activeSheet!==ui)return;
     waiting=false;sheet.inert=false;sheet.style.removeProperty('visibility');
-    sheet.dataset.edgePainted='true';syncThemeColor();
+    if(!confirmation)sheet.dataset.edgePainted='true';
+    if(!parent)back.classList.toggle('sheet-backdrop--confirm',confirmation);
+    syncThemeColor();
     overflowObserver?.observe(pane);overflowObserver?.observe(content);syncOverflow();
     if(!back.isConnected)sheet.before(back);
     focus(queuedFocus||sheet);
