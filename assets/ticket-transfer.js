@@ -90,14 +90,22 @@ function app_openRestore() {
 };
 
 function app_openDeleteTrip(trip) {
-  const ui=this.sheet(`<h3>Delete ${esc(trip.name)}?</h3>
-    <p class="hint">This removes the itinerary, spending, progress and preferences on this device.</p>
-    <p class="hint" id="deleteTripStatus" role="status"></p>
-    <div class="menu-list"><button class="danger" id="deleteTripGo">Delete trip</button><button id="deleteTripCancel">Cancel</button></div>`);
+  const name=esc(trip.name);
+  const syncNote=AppData.hasSyncLink()?' This may also remove it from your synced devices.':'';
+  const ui=this.sheet(`<h3>Delete ${name}?</h3>
+    <p id="deleteTripDescription">This will remove ${name} from your trips.${syncNote}</p>
+    <div class="delete-confirm-actions">
+      <button type="button" class="delete-confirm-danger" id="deleteTripGo">${svg('trash')}<span>Delete trip</span></button>
+      <button type="button" id="deleteTripCancel">Keep trip</button>
+    </div>
+    <p id="deleteTripStatus" role="status"></p>`,{variant:'confirm'});
+  ui.sheet.classList.add('delete-confirm-sheet');
+  ui.sheet.setAttribute('aria-describedby','deleteTripDescription');
   let busy=false;
   const run=async()=>{
-    if(busy)return;
+    if(busy||!ui.isCurrent())return;
     busy=true;ui.sheet.dataset.dismissLocked='true';
+    ui.$('#deleteTripStatus').textContent='';
     const buttons=[...ui.sheet.querySelectorAll('button')];buttons.forEach(button=>button.disabled=true);
     try{
       await TripTickets.deleteTrip(this,trip.id,{keepTickets:true});
@@ -105,7 +113,10 @@ function app_openDeleteTrip(trip) {
       this._converterDefaultTo?.delete(trip.id);this._spendingStates?.delete(trip.id);
       delete ui.sheet.dataset.dismissLocked;ui.close();this.router.go('/trips');toast('Trip deleted');
     }catch(error){ui.$('#deleteTripStatus').textContent=backupMessage(error,'Could not delete this trip.');}
-    finally{busy=false;delete ui.sheet.dataset.dismissLocked;buttons.forEach(button=>button.disabled=false);}
+    finally{
+      busy=false;delete ui.sheet.dataset.dismissLocked;
+      if(ui.isCurrent()){buttons.forEach(button=>button.disabled=false);ui.focus('#deleteTripCancel');}
+    }
   };
   ui.$('#deleteTripGo').onclick=run;
   ui.$('#deleteTripCancel').onclick=()=>ui.close();ui.focus?.('#deleteTripCancel');return ui;
