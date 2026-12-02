@@ -67,6 +67,12 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
     target.focus({ preventScroll: true });
     return true;
   };
+  const popupRest={transform:'scale(1)',opacity:1};
+  const popupAway={transform:'scale(.96)',opacity:0};
+  const paintedFrame=()=>{
+    const style=getComputedStyle(sheet);
+    return confirmation?{transform:style.transform,opacity:style.opacity}:{transform:style.transform};
+  };
   const cancelMotion=()=>{motionToken++;animations.forEach(animation=>animation.cancel());animations=[];};
   const animate=(sheetFrames,duration=AppMotion.duration,easing=AppMotion.easing)=>{
     if(AppMotion.reduced() || duration<=0 || typeof sheet.animate!=='function')return null;
@@ -164,17 +170,19 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
     if(waiting){finish({restoreFocus:false,keepScrollLock:true});return predecessors;}
     // A caller may have started close() earlier in this same click handler.
     // Freeze its actual painted position instead of finishing/cancelling to zero.
-    const transform=getComputedStyle(sheet).transform;
-    cancelMotion();sheet.style.transform=transform;
+    const frame=paintedFrame();
+    cancelMotion();Object.assign(sheet.style,frame);
     phase='retained';if(app._closingSheet===ui)app._closingSheet=null;sheet.inert=true;delete sheet.dataset.dirty;
     sheet.classList.remove('closing');removeListeners();freezeBackdrop();if(!keepBackdrop)back.remove();
     return [...predecessors,ui];
   };
   const coverWith=(height,duration,incomingFloating)=>{
     if(phase==='closed')return;
-    const transform=getComputedStyle(sheet).transform;
+    const frame=paintedFrame();
+    cancelMotion();Object.assign(sheet.style,frame);
+    if(confirmation){animate([frame,popupAway],duration);return;}
+    const {transform}=frame;
     const y=transform==='none'?0:new DOMMatrixReadOnly(transform).m42;
-    cancelMotion();sheet.style.transform=transform;
     // Its upper edge ends at or below the incoming edge, so removing it once
     // covered cannot expose a leftover strip of the outgoing form.
     const target=Math.max(y,incomingFloating||floating?slideDistance(y):sheet.offsetHeight-height,0);
@@ -198,17 +206,18 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
     if(options.forNavigation)navigationExit=true;
     if(options.immediate){finish(options);return closed;}
     if(phase==='closing')return closed;
-    const fromSheet={transform:getComputedStyle(sheet).transform};
-    const y=fromSheet.transform==='none'?0:new DOMMatrixReadOnly(fromSheet.transform).m42;
-    const end=slideDistance(y);
+    const fromSheet=paintedFrame();
+    const y=confirmation||fromSheet.transform==='none'?0:new DOMMatrixReadOnly(fromSheet.transform).m42;
+    const end=confirmation?0:slideDistance(y);
     const remaining=Math.max(0,1-y/Math.max(1,end));
     phase = 'closing';app._closingSheet=ui;cancelMotion();delete sheet.dataset.dirty;
     sheet.classList.add('closing');if(ownsBackdrop)back.classList.add('closing');
     sheet.inert = true;removeListeners();
     const token=motionToken;
     const departures=retained.map(item=>item.close({restoreFocus:false,keepScrollLock:true}));
-    const duration=remaining?Math.max(95,240*remaining):0;
-    const motion=waiting?null:animate([fromSheet,{transform:'translateY('+end+'px)'}],duration,'cubic-bezier(.35,0,.68,.8)');
+    const duration=confirmation?160:remaining?Math.max(95,240*remaining):0;
+    const exitFrame=confirmation?popupAway:{transform:'translateY('+end+'px)'};
+    const motion=waiting?null:animate([fromSheet,exitFrame],duration,confirmation?AppMotion.easing:'cubic-bezier(.35,0,.68,.8)');
     const backdropExit=waiting?null:tint(0,duration);
     if(motion || backdropExit || departures.length)Promise.all([...departures,motion,backdropExit]).then(()=>{if(phase==='closing' && token===motionToken)finish(options);});
     else finish(options);
@@ -270,7 +279,8 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
     if(!back.isConnected)sheet.before(back);
     focus(queuedFocus||sheet);
     retained.forEach(item=>item.coverWith(sheet.offsetHeight,AppMotion.duration,floating));
-    const motion=animate([{transform:'translateY('+slideDistance()+'px)'},{transform:'translateY(0)'}]);
+    const motion=animate(confirmation?[popupAway,popupRest]:
+      [{transform:'translateY('+slideDistance()+'px)'},{transform:'translateY(0)'}]);
     const backdropEntry=tint(1,AppMotion.duration);
     const arrived=()=>{
       if(phase!=='opening')return;

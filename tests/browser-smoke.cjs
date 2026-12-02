@@ -625,13 +625,28 @@ async function run(engine, base) {
     await deleteTrip.getByRole('button',{name:'Keep trip',exact:true}).tap();
     await deleteTrip.waitFor({state:'detached'});
     assert.ok(await page.evaluate(()=>!!__app.store.get('bellora')),'Keep trip does not remove the trip');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.evaluate(()=>{
+      const animate=Element.prototype.animate;
+      window.deleteMotion=[];
+      Element.prototype.animate=function(frames,options){
+        if(this.classList.contains('sheet--confirm'))window.deleteMotion.push(frames);
+        return animate.call(this,frames,options);
+      };
+      window.restoreAnimate=()=>{Element.prototype.animate=animate;};
+    });
     await page.getByRole('button',{name:'Trip options'}).tap();
     assert.equal(await page.locator('.sheet-backdrop--confirm').count(),0,'blur does not leak to the regular drawer');
     await tripOptions.getByRole('button',{name:'Delete trip',exact:true}).tap();
     await deleteTrip.waitFor();
     await page.keyboard.press('Escape');
     await deleteTrip.waitFor({state:'detached'});
+    const [enter,exit]=await page.evaluate(()=>{window.restoreAnimate();return window.deleteMotion;});
+    assert.deepEqual(enter,[{transform:'scale(.96)',opacity:0},{transform:'scale(1)',opacity:1}]);
+    assert.deepEqual(exit.at(-1),{transform:'scale(.96)',opacity:0});
+    assert.doesNotMatch(exit[0].transform,/translate/i);
     assert.ok(await page.evaluate(()=>!!__app.store.get('bellora')),'Escape does not remove the trip');
+    await page.emulateMedia({reducedMotion:'reduce'});
     await page.locator('#tripSwitch').tap();
     const theme=await page.locator('html').getAttribute('data-theme');
     const opener=page.getByRole('button',{name:'App settings'});
