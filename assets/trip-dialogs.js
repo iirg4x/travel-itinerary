@@ -1,10 +1,12 @@
 import { AppData } from './storage-repository.js';
+import { tripDatePlan } from './dates.js';
+import { SpendingModel } from './spending-model.js';
 import { openSpendingChoiceDrawer, spendingCurrencyChoices } from './spending.js';
 import { cIcon } from './trip-presenters.js';
 import { esc, svg, toast } from './ui-primitives.js';
 
 const tripFormDay = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
-const tripFormMoney = new Intl.NumberFormat('en-US',{maximumFractionDigits:20});
+const tripFormMoney = new Intl.NumberFormat('en-US',{useGrouping:false,maximumFractionDigits:20});
 function tripFormDate(value){
   const date=new Date(value+'T12:00:00');
   return Number.isFinite(date.getTime())?tripFormDay.format(date):'Choose date';
@@ -28,14 +30,19 @@ function app_openTripForm(trip, onDone, onCancel){
       ${currencyTile('tfHome','Home currency',home)}
     </div>
     <label class="trip-budget-confirm" hidden><input id="tfBudgetConfirm" type="checkbox"><span id="tfBudgetConfirmText"></span></label>
+    <div id="tfPlan" hidden>
+      <label class="trip-budget-confirm"><input id="tfKeepDates" type="checkbox">Keep my existing day dates and count</label>
+      <p class="hint" id="tfDatePreview" role="status"></p>
+      <label class="trip-budget-confirm" hidden><input id="tfTrim" type="checkbox"><span id="tfTrimText"></span></label>
+    </div>
     <p class="trip-detail-error" role="alert" hidden></p>
     <button type="submit" class="btn block" id="tfSave">${editing?'Save changes':'Create trip'}</button>
   </form>`);
   ui.sheet.classList.add('trip-detail-sheet');
   const budget=ui.$('#tfBudget'),approval=ui.$('#tfBudgetConfirm'),error=ui.$('.trip-detail-error');
   const readBudget=()=>{
-    const raw=budget.value.trim().replace(/,/g,'');
-    return !raw?0:/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)?Number(raw):NaN;
+    const raw=budget.value.trim();
+    return !raw?0:SpendingModel.parseAmount(raw);
   };
   const requiresApproval=()=>editing&&home!==originalHome&&originalBudget>0&&readBudget()===originalBudget;
   function showBudgetUnit(){
@@ -46,9 +53,26 @@ function app_openTripForm(trip, onDone, onCancel){
   }
   budget.onblur=()=>{const n=readBudget();if(Number.isFinite(n))budget.value=tripFormMoney.format(n);};
   budget.oninput=()=>{approval.checked=false;showBudgetUnit();};
+  const keepDates=ui.$('#tfKeepDates'),trim=ui.$('#tfTrim');
+  const datePlan=()=>{
+    const start=ui.$('#tfStart').value,end=ui.$('#tfEnd').value;
+    if(!editing||start===d.startDate&&end===d.endDate)return null;
+    return tripDatePlan(d,start,end,keepDates.checked);
+  };
+  function previewPlan(){
+    const plan=datePlan();
+    trim.checked=false;
+    ui.$('#tfPlan').hidden=!plan;
+    if(!plan)return;
+    ui.$('#tfDatePreview').textContent=(keepDates.checked?'Only the trip heading will change.':
+      'Schedule '+plan.count+' consecutive day'+(plan.count===1?'':'s')+' from '+tripFormDate(ui.$('#tfStart').value)+', keeping stops in order.')+' Existing expense dates stay unchanged.';
+    trim.parentElement.hidden=!plan.removed.length;
+    ui.$('#tfTrimText').textContent='Remove the last '+plan.removed.length+' day(s), including '+plan.stops+' stop(s) and their checklists.';
+  }
+  keepDates.onchange=previewPlan;
   for(const id of ['tfStart','tfEnd']){
     const date=ui.$('#'+id);
-    date.onchange=()=>{date.parentElement.querySelector('[data-date-print]').textContent=tripFormDate(date.value);};
+    date.onchange=()=>{date.parentElement.querySelector('[data-date-print]').textContent=tripFormDate(date.value);previewPlan();};
   }
   function bindCurrency(id,label,get,set){
     const trigger=ui.$('#'+id);
@@ -76,12 +100,17 @@ function app_openTripForm(trip, onDone, onCancel){
       if(!meta.name)return fail('Give your trip a name.');
       if(!meta.startDate||!meta.endDate)return fail('Choose a start and end date.');
       if(meta.endDate<meta.startDate)return fail('End date is before start date.');
-      if(!Number.isFinite(meta.budget))return fail('Enter a valid budget.');
+      if(!Number.isFinite(meta.budget))return fail('Enter a budget without grouping, for example 1234.50.');
       if(requiresApproval()&&!approval.checked)return fail('Enter a new budget or confirm the amount in '+home+'.');
       try{
         if(editing){
-          const next=Object.assign({},d,this.store.normalizeTrip({...d,...meta,id:trip.id,days:d.days}),{id:trip.id});
-          this.store.update(trip.id,next);
+          const plan=datePlan();
+          if(plan?.removed.length&&!trim.checked)return fail('Confirm removal of the extra days or keep the existing dates.');
+          const days=plan?plan.days():d.days;
+          const next={...d,...this.store.normalizeTrip({...d,...meta,id:trip.id,days}),id:trip.id};
+          const removals=(plan?.removed||[]).map((_,i)=>'chk_'+trip.id+'_'+(days.length+i));
+          this.store.update(trip.id,next,{},removals);
+          if(plan)this._spendingStates?.delete(trip.id);
           ui.close();toast('Trip updated');onDone?.(trip.id);
         }else{
           const next=this.store.blankTrip({...meta,travelers:2});

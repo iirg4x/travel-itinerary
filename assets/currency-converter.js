@@ -1,5 +1,6 @@
 import { AppMotion } from './motion.js';
 import { View } from './router.js';
+import { SpendingModel } from './spending-model.js';
 import { openSpendingChoiceDrawer, spendingChoiceTrigger, spendingConversion, spendingCurrencyChoices, spendingMoney } from './spending.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
@@ -13,8 +14,8 @@ const ConverterModel = Object.freeze({
   amount(raw) {
     const text = String(raw == null ? '' : raw).trim();
     if (!text) return {empty:true, valid:true, value:null};
-    const valid = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text) && Number.isFinite(Number(text.replace(',', '.')));
-    return {empty:false, valid, value:valid ? Number(text.replace(',', '.')) : null};
+    const value=SpendingModel.parseAmount(text);
+    return {empty:false,valid:value!==null,value};
   },
   key(raw, key) {
     let value=String(raw == null ? '' : raw);

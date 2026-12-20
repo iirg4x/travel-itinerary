@@ -8,9 +8,12 @@ const configuration={
   appId:'1:455579398626:web:de7c04b4bcfe6aeba649bb'
 };
 
-async function openSyncBackend(){
+async function openSyncBackend(attempt=0){
+  // Failed ES module imports can be cached for the document lifetime. Give a
+  // retry a fresh module identity without changing the URL sent to the CDN.
+  const retry=attempt?'#reconnect-'+attempt:'';
   const [core,identity,cloud]=await Promise.all([
-    import(sdk+'firebase-app.js'),import(sdk+'firebase-auth.js'),import(sdk+'firebase-firestore.js')
+    import(sdk+'firebase-app.js'+retry),import(sdk+'firebase-auth.js'+retry),import(sdk+'firebase-firestore.js'+retry)
   ]);
   const firebase=core.initializeApp(configuration,'itinerary-sync');
   // The itinerary has its own persistent local data. Do not create a second

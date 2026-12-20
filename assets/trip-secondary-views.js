@@ -1,6 +1,7 @@
 import { View } from './router.js';
 import { Storage } from './storage.js';
-import { $, esc, fmtMoney, gmaps, svg, toast } from './ui-primitives.js';
+import { $, esc, gmaps, svg, toast } from './ui-primitives.js';
+import { spendingMoney, spendingSummary } from './spending.js';
 
 class OverviewView extends View {
   constructor(app,p){ super(app,p); this.trip = app.store.get(p.id); this.title = this.trip ? this.trip.name : 'Trip'; this.tab='overview'; this.showBack=true; this.back='/trips'; }
@@ -16,14 +17,14 @@ class OverviewView extends View {
 
     // budget
     const exp = this.app.expensesFor(t.id);
-    const spent = this.app.spentHome(t, exp);
+    const summary=spendingSummary(this.app,t,exp),spent=summary.total;
     const budget = t.budget || 0;
     const pct = budget ? Math.min(100, Math.round(spent/budget*100)) : 0;
     const budgetCard = budget ? `
       <div class="card pad" style="margin-top:14px">
-        <div class="row between"><div class="eyebrow">Budget</div><div class="muted" style="font-size:12px">${pct}% used</div></div>
-        <div class="row between" style="margin:6px 0 9px"><strong style="font-size:20px;font-family:var(--font-ui);color:var(--navy-text)">${fmtMoney(spent,t.homeCurrency)}</strong><span class="muted" style="font-size:13px">of ${fmtMoney(budget,t.homeCurrency)}</span></div>
-        <div class="meter"><i style="width:${pct}%"></i></div>
+        <div class="row between"><div class="eyebrow">Budget</div><div class="muted" style="font-size:12px">${summary.unavailable?'Known total · missing rates':pct+'% used'}</div></div>
+        <div class="row between" style="margin:6px 0 9px"><strong style="font-size:20px;font-family:var(--font-ui);color:var(--navy-text)">${esc(spendingMoney(exp.length&&!summary.convertedCount?null:spent,t.homeCurrency))}</strong><span class="muted" style="font-size:13px">of ${esc(spendingMoney(budget,t.homeCurrency))}</span></div>
+        ${summary.unavailable?'':'<div class="meter"><i style="width:'+pct+'%"></i></div>'}
       </div>` : '';
 
     // up next

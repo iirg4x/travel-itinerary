@@ -12,7 +12,7 @@ const trip={id:'sync-qa',name:'Synthetic sync trip',startDate:'2027-06-01',endDa
 let data={marker:'',records:{}};
 const sdk={
   app:'export const initializeApp=()=>({});',
-  auth:`let user,listen;
+  auth:`let user=localStorage.getItem('fixture-login')?{email:'sync@example.invalid',uid:'fixture-user',emailVerified:true}:null,listen;
     export const browserLocalPersistence={};export const initializeAuth=()=>({});
     export const onAuthStateChanged=(auth,callback)=>{listen=callback;callback(user);return ()=>{};};
     export const signInWithEmailAndPassword=()=>{user={email:'sync@example.invalid',uid:'fixture-user',emailVerified:true};listen(user);};
@@ -49,17 +49,32 @@ async function run(engine,base){
   const wk=engine==='webkit',browser=await (wk?webkit:chromium).launch({
     executablePath:process.env[wk?'SMOKE_WEBKIT_EXECUTABLE':'SMOKE_CHROMIUM_EXECUTABLE']
   });
-  async function phone(seed){
+  async function phone(seed,reconnect=false){
+    let unavailable=reconnect;
     const context=await browser.newContext({...devices[wk?'iPhone 13':'Pixel 7'],serviceWorkers:'block',reducedMotion:'reduce',colorScheme:'dark'});
     await context.route('**/*',route=>{
       const url=route.request().url();
       if(url.startsWith(base))return route.continue();
       const fixture=/^https:\/\/www\.gstatic\.com\/firebasejs\/13\.4\.0\/firebase-(app|auth|firestore)\.js$/.exec(url);
+      if(fixture&&unavailable)return route.abort('internetdisconnected');
       if(fixture)return route.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:sdk[fixture[1]]});
       return route.abort();
     });
     if(seed)await context.addInitScript(trip=>{localStorage.setItem('trips_v1',JSON.stringify({[trip.id]:trip}));},trip);
+    if(reconnect)await context.addInitScript(()=>{
+      localStorage.setItem('itinerary_sync_enabled_v1','fixture-user');
+      localStorage.setItem('fixture-login','yes');
+    });
     const page=await context.newPage();await page.goto(base);
+    if(reconnect){
+      await page.waitForFunction(()=>__app.sync.status==='unavailable',null,{timeout:8000});
+      await page.evaluate(()=>__app.saveExpenses('sync-qa',[{id:'saved-offline',cur:'AED',amt:8}]));
+      unavailable=false;
+      await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+      await page.waitForFunction(()=>__app.sync.status==='synced',null,{timeout:8000});
+      assert.equal(JSON.parse(data.records['expense|sync-qa|saved-offline'].payload).amt,8);
+      return context.close();
+    }
     await page.getByRole('button',{name:'App settings'}).tap();
     await page.getByRole('button',{name:'Sync across phones',exact:true}).tap();
     const sheet=page.getByRole('dialog',{name:'Sync your trips'});
@@ -100,6 +115,8 @@ async function run(engine,base){
     await phone.sheet.waitFor({state:'detached'});
   }
   try{
+    await phone(true,true);
+    data={marker:'',records:{}};
     const first=await phone(true);
     assert.equal(Object.keys(data.records).length,0,'sign-in does not upload by itself');
     await enable(first);

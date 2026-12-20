@@ -28,6 +28,18 @@ const SpendingModel = (() => {
     const number = Number(text);
     return Number.isFinite(number) ? number : null;
   }
+  // The keyboard can supply either decimal separator. Require explicit
+  // grouping when a single comma could equally mean thousands or decimals.
+  function parseAmount(input){
+    let text=String(input??'').trim().replace(/[\u00a0\u202f]/g,' ');
+    if(!text)return null;
+    if(/^[1-9]\d{0,2},\d{3}$/.test(text))return null;
+    if(/^(?:\d{1,3}(,\d{3}){2,}|\d{1,3}(,\d{3})+\.\d+)$/.test(text))text=text.replace(/,/g,'');
+    else if(/^\d{1,3}(\.\d{3})+,\d+$/.test(text))text=text.replace(/\./g,'');
+    else if(/^\d{1,3}( \d{3})+([.,]\d+)?$/.test(text))text=text.replace(/ /g,'');
+    if(!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text))return null;
+    return numeric(text.replace(',','.'));
+  }
   /* Decimal half-away-from-zero, before summation. This agrees with displayed
      currency rows and avoids binary floating-point accumulation/1.005 errors. */
   function toMinor(value, code) {
@@ -196,7 +208,7 @@ const SpendingModel = (() => {
     });
     return [...groups].map(([date, records]) => ({ date, records }));
   }
-  const model = Object.freeze({ periods, defaultPeriod, adjacentPeriod, inPeriod, summarize, convertedAmount, fractionDigits, category, filter, chronological, groupByDay });
+  const model = Object.freeze({ periods, defaultPeriod, adjacentPeriod, inPeriod, summarize, convertedAmount, fractionDigits, parseAmount, category, filter, chronological, groupByDay });
   return model;
 })();
 

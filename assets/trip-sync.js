@@ -19,7 +19,11 @@ const messages={
 class TripSync {
   constructor(app){
     this.app=app;this.status='signedout';this.events=new EventTarget();this.generation=0;
-    const wake=()=>this.schedule(200);
+    const wake=()=>{
+      if(!this.backend&&localStorage.getItem(preference)&&navigator.onLine!==false){
+        this.connect().catch(()=>{});
+      }else this.schedule(200);
+    };
     window.addEventListener('online',wake);
     window.addEventListener('focus',wake);
     window.addEventListener('storage',e=>{
@@ -27,18 +31,40 @@ class TripSync {
       else if(e.key===null||this.isTripKey(e.key))wake();
     });
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();});
-    window.addEventListener('itinerary-records-changed',wake);
+    window.addEventListener('itinerary-records-changed',()=>{
+      if(localStorage.getItem(preference))this.pending=true;
+      this.schedule(200);
+    });
     if(localStorage.getItem(preference))this.connect().catch(()=>{});
   }
   isTripKey(key){return key==='trips_v1'||/^(expenses_|visited_)/.test(key);}
-  describe(){return messages[this.status]||messages.unavailable;}
-  set(status){this.status=status;this.events.dispatchEvent(new Event('change'));}
+  describe(){
+    const status=messages[this.status]||messages.unavailable;
+    const pending=this.pending&&this.status!=='synced'?' Changes are waiting to sync.':'';
+    return status+pending;
+  }
+  set(status){
+    this.status=status;
+    if(status==='synced'){
+      this.pending=false;
+      this.lastSuccess=Date.now();
+      try{localStorage.setItem('itinerary_sync_last_v1',JSON.stringify({uid:this.user.uid,at:this.lastSuccess}));}catch{}
+    }
+    this.events.dispatchEvent(new Event('change'));
+  }
   async connect(){
     if(!this.ready){
       this.set('starting');
-      this.ready=openSyncBackend().then(backend=>{
+      if(navigator.onLine===false){
+        this.set('waiting');
+        throw Error('Offline. Reconnect to sync.');
+      }
+      this.ready=openSyncBackend(this.connectionFailures||0).then(backend=>{
         this.backend=backend;backend.onUser(user=>this.setUser(user));return backend;
-      }).catch(error=>{this.ready=null;this.set('unavailable');throw error;});
+      }).catch(error=>{
+        this.connectionFailures=(this.connectionFailures||0)+1;
+        this.ready=null;this.set(navigator.onLine===false?'waiting':'unavailable');throw error;
+      });
     }
     return this.ready;
   }
@@ -46,6 +72,12 @@ class TripSync {
     this.generation++;this.unsubscribe?.();this.unsubscribe=null;
     this.conflict=null;this.choice=null;
     this.user=user;this.active=!!user?.emailVerified&&localStorage.getItem(preference)===user.uid;
+    this.lastSuccess=null;
+    try{
+      const last=JSON.parse(localStorage.getItem('itinerary_sync_last_v1'));
+      if(last&&last.uid===user?.uid&&Number.isFinite(last.at))this.lastSuccess=last.at;
+    }catch{}
+    if(!this.active)this.pending=false;
     if(!this.active){this.set(!user?'signedout':user.emailVerified?'ready':'unverified');return;}
     const generation=this.generation;
     this.client=this.backend.forUser(user.uid);

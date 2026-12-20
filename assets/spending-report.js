@@ -1,37 +1,47 @@
 import { AppMotion } from './motion.js';
 import { OverlayScroll } from './overlay-scroll.js';
-import { CATS, esc, fmtMoney, h, svg, toast } from './ui-primitives.js';
+import { esc, h, svg, toast } from './ui-primitives.js';
+import { SpendingModel } from './spending-model.js';
+import { spendingMoney, spendingSummary, spendingRateLabel } from './spending.js';
+
+function spendingDocument(app,trip,exp){
+  const hc=trip.homeCurrency, budget=Number(trip.budget)||0;
+  const summary=spendingSummary(app,trip,exp,hc);
+  const money=(value,code=hc)=>esc(spendingMoney(value,code));
+  const total=summary.convertedCount?money(summary.total):'—';
+  const rateLabel=spendingRateLabel(app,trip,exp,hc);
+  const catRows=Object.values(summary.categories).sort((a,b)=>b.total-a.total).map(category=>{
+    const missing=Object.entries(category.unknownOriginalTotals).map(([code,value])=>money(value,code)).join(' + ');
+    return `<tr><td>${esc(category.label)}${missing?' · '+missing+' without a rate':''}</td><td class="r">${category.convertedCount?money(category.total):'—'}</td></tr>`;
+  }).join('');
+  const rows=exp.map(e=>{
+    const home=SpendingModel.convertedAmount(e,hc,(amount,from,to)=>app.fx.convert(amount,from,to));
+    const orig=e.cur===hc?'':money(e.amt,e.cur);
+    return `<tr><td>${esc(app.fmtDateShort(e.date)||'Undated')}</td><td>${esc(SpendingModel.category(e.cat).label)}</td><td>${esc(e.note||'')}</td><td class="r">${orig}</td><td class="r">${money(home)}</td></tr>`;
+  }).join('');
+  const n=summary.unavailable;
+  const balance=n?' · '+n+(n===1?' expense excluded':' expenses excluded')+' because conversion is unavailable.':
+    budget?' · '+money(Math.max(0,budget-summary.total))+' of '+money(budget)+' remaining':'';
+  return `<div class="pdf-doc">
+    <h1>${esc(trip.name)}</h1>
+    <p class="sub">${esc(app.fmtRange(trip))} · Spending report</p>
+    <div class="tot">${total}</div>
+    <div class="meta">${n?'Known total':'Total spent'}${balance} · ${exp.length} item${exp.length===1?'':'s'} · generated ${esc(app.ddmmyyyy(new Date()))}</div>
+    ${rateLabel?'<p class="meta">'+esc(rateLabel)+'</p>':''}
+    <h2>By category</h2>
+    <table><tbody>${catRows}</tbody></table>
+    <h2>All expenses</h2>
+    <table>
+      <thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="r">Paid</th><th class="r">${esc(hc)}</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td colspan="4">${n?'Known total':'Total'}</td><td class="r">${total}</td></tr></tfoot>
+    </table></div>`;
+}
 
 function app_exportSpendPDF(trip,trigger=document.activeElement){
     const exp=this.expensesFor(trip.id).slice().sort(this._expCmp);
     if(!exp.length){ toast('No expenses to export'); return; }
-    const hc=trip.homeCurrency;
-    const spent=this.spentHome(trip,exp), budget=trip.budget||0;
-    const sums={}; exp.forEach(e=>{ const v=this.fx.convert(e.amt,e.cur,hc)||0; sums[e.cat]=(sums[e.cat]||0)+v; });
-    const catRows=Object.keys(sums).sort((a,b)=>sums[b]-sums[a]).map(c=>{
-      const l=(CATS[c]||CATS.other);
-      return `<tr><td>${esc(l.label)}</td><td class="r">${esc(fmtMoney(sums[c],hc))}</td></tr>`;
-    }).join('');
-    const rows=exp.map(e=>{
-      const l=(CATS[e.cat]||CATS.other);
-      const home=this.fx.convert(e.amt,e.cur,hc);
-      const orig=e.cur===hc?'':esc(fmtMoney(e.amt,e.cur));
-      return `<tr><td>${esc(this.fmtDateShort(e.date))}</td><td>${esc(l.label)}</td><td>${esc(e.note||'')}</td><td class="r">${orig}</td><td class="r">${esc(fmtMoney(home,hc))}</td></tr>`;
-    }).join('');
-    const today=this.ddmmyyyy(new Date());
-    const report=`<div class="pdf-doc">
-      <h1>${esc(trip.name)}</h1>
-      <p class="sub">${esc(this.fmtRange(trip))} · Spending report</p>
-      <div class="tot">${esc(fmtMoney(spent,hc))}</div>
-      <div class="meta">Total spent${budget?` · ${esc(fmtMoney(Math.max(0,budget-spent),hc))} of ${esc(fmtMoney(budget,hc))} remaining`:''} · ${exp.length} item${exp.length===1?'':'s'} · generated ${esc(today)}</div>
-      <h2>By category</h2>
-      <table><tbody>${catRows}</tbody></table>
-      <h2>All expenses</h2>
-      <table>
-        <thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="r">Paid</th><th class="r">${esc(hc)}</th></tr></thead>
-        <tbody>${rows}</tbody>
-        <tfoot><tr><td colspan="4">Total</td><td class="r">${esc(fmtMoney(spent,hc))}</td></tr></tfoot>
-      </table></div>`;
+    const report=spendingDocument(this,trip,exp);
     // Render the report inside the app as a full-screen overlay with a Back button,
     // so the user is never stranded (a popup window has no in-app way back, especially
     // in a standalone PWA). The toolbar's Save button triggers the browser print dialog.
@@ -104,4 +114,4 @@ function app_exportSpendPDF(trip,trigger=document.activeElement){
   }
   /* Sort expenses newest first by date, then by entry time. */
 
-export { app_exportSpendPDF };
+export { app_exportSpendPDF, spendingDocument };

@@ -1,7 +1,8 @@
 import { esc } from './ui-primitives.js';
+import { AppData } from './storage-repository.js';
 
 function openTripSync(sync,show){
-  const ui=show('<p class="sync-intro">Access your trips on all your devices.</p><p id="syncStatus" class="hint" role="status"></p><div id="syncActions"></div>');
+  const ui=show('<p class="sync-intro">Access your trips on all your devices.</p><p id="syncStatus" class="hint" role="status"></p><p id="syncLast" class="hint" hidden></p><div id="syncActions"></div>');
   ui.sheet.dataset.autosave='true';
   const eye='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="2.5"/><path class="sync-eye-slash" d="M3 3l18 18"/></svg>';
   const actions=ui.$('#syncActions'),status=ui.$('#syncStatus');
@@ -11,11 +12,15 @@ function openTripSync(sync,show){
   const render=()=>{
     if(!ui.isCurrent())return;
     report(sync.status==='signedout'?'':sync.describe());
+    const last=ui.$('#syncLast');
+    last.hidden=!sync.active||!sync.lastSuccess;
+    last.textContent=last.hidden?'':'Last sync '+new Date(sync.lastSuccess).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
     const layout=sync.user?.emailVerified?(sync.active?(sync.status==='conflict'&&sync.conflict?'conflict':'enabled'):'ready'):sync.user?'unverified':sync.backend?'signedout':'loading';
     if(lastLayout===layout)return;
     lastLayout=layout;
     if(layout==='loading'){
       actions.innerHTML=button('syncConnect','Retry connection');
+      if(sync.connectionFailures>1)actions.innerHTML+=button('syncReload','Reload and reconnect');
       return;
     }
     if(layout==='signedout'){
@@ -44,6 +49,11 @@ function openTripSync(sync,show){
   };
   async function run(operation){
     if(busy)return;
+    if(operation==='reload'){
+      if(AppData.pendingWrites)return report('Wait for changes to finish saving, then try again.');
+      if(confirm('Reload the app to reconnect? Saved trips stay on this device.'))location.reload();
+      return;
+    }
     const form=actions.querySelector('form');
     const email=form?.elements.email.value.trim().toLowerCase(),password=form?.elements.password.value;
     if(form&&!form.elements.email.reportValidity())return;
@@ -70,6 +80,7 @@ function openTripSync(sync,show){
       }
     }catch(error){
       const code=error?.code;
+      if(operation==='connect'){lastLayout=null;render();return;}
       report(code==='auth/weak-password'?'Choose a stronger password.':
         code==='auth/email-already-in-use'?'That account already exists. Sign in or reset its password.':
         code==='auth/invalid-credential'?'That email or password didn’t match.':
@@ -80,7 +91,7 @@ function openTripSync(sync,show){
       busy=false;
     }
   }
-  const operations={syncConnect:'connect',syncRegister:'register',syncReset:'reset',syncVerify:'verify',
+  const operations={syncConnect:'connect',syncReload:'reload',syncRegister:'register',syncReset:'reset',syncVerify:'verify',
     syncResend:'resend',syncEnable:'enable',syncNow:'now',syncKeepLocal:'keepLocal',syncKeepCloud:'keepCloud',syncSignout:'signout'};
   actions.onclick=event=>{const op=operations[event.target.closest('button')?.id];if(op)run(op);};
   sync.events.addEventListener('change',render);

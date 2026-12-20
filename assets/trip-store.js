@@ -1,9 +1,17 @@
 import { isoLocal } from './dates.js';
+import { coordinatePair } from './map-locations.js';
 import { AppData } from './storage-repository.js';
 import { Storage } from './storage.js';
 
 class Trip {
-  constructor(data){ Object.assign(this, data); this.days = this.days || []; }
+  constructor(data){
+    // Keep the stored JSON intact for export, including extension fields. A
+    // derived property or method must never be overwritten by those fields.
+    for(const key of Object.keys(data)){
+      if(!(key in Trip.prototype))this[key]=data[key];
+    }
+    this.days = this.days || [];
+  }
   get dayCount(){ return this.days.length; }
   get start(){ return new Date(this.startDate + 'T00:00:00'); }
   get end(){ return new Date(this.endDate + 'T00:00:00'); }
@@ -33,8 +41,16 @@ class TripStore {
     if(dirty) this.save();
   }
   save(){ Storage.setJSON('trips_v1', this.trips); this._savedTripBaseline=JSON.stringify(this.trips); }
-  list(){ return Object.keys(this.trips).map(id => new Trip(this.trips[id])); }
-  get(id){ return this.trips[id] ? new Trip(this.trips[id]) : null; }
+  list(){ return Object.keys(this.trips).map(id=>this.get(id)).filter(Boolean); }
+  get(id){
+    const raw=Object.hasOwn(this.trips,id)&&this.trips[id];
+    if(!raw||typeof raw.name!=='string'||!Array.isArray(raw.days)||
+       typeof raw.startDate!=='string'||typeof raw.endDate!=='string'||
+       raw.days.some(day=>!day||typeof day!=='object'||(day.timeline!=null&&
+         (!Array.isArray(day.timeline)||day.timeline.some(stop=>!stop||typeof stop!=='object')))))return null;
+    const trip=new Trip(raw);
+    return Number.isFinite(+trip.start)&&Number.isFinite(+trip.end)?trip:null;
+  }
   activeId(){ const a = this._sessionActive || Storage.get('active_trip'); if(a && this.trips[a]) return a; const f = Object.keys(this.trips)[0]; return f || null; }
   setActive(id){ this._sessionActive=id; try{ Storage.set('active_trip', id); return true; }catch(e){ return false; } }
   baseSlug(name){
@@ -66,8 +82,8 @@ class TripStore {
         if(s&&s.placeQuery) o.placeQuery = String(s.placeQuery);
         if(s&&s.kind) o.kind = String(s.kind);
         if(s&&s.bookLink && s.bookLink.url) o.bookLink = { label:String(s.bookLink.label||'Book'), url:String(s.bookLink.url) };
-        const lat=Number(s&&s.lat), lon=Number(s&&s.lon);
-        if(isFinite(lat) && isFinite(lon) && lat>=-90 && lat<=90 && lon>=-180 && lon<=180 && (s.lat!==undefined && s.lon!==undefined)){ o.lat=lat; o.lon=lon; }
+        const point=coordinatePair(s?.lat,s?.lon);
+        if(point)[o.lat,o.lon]=point;
         const si = (s&&s.stopInfo && typeof s.stopInfo==='object') ? this.cleanStopInfo(s.stopInfo) : undefined;
         if(si) o.stopInfo = si;
         return o;
@@ -78,16 +94,15 @@ class TripStore {
         const pts = timeline.map(s=>s.placeQuery).filter(Boolean);
         if(pts.length>=2) routeMapUrl = 'https://www.google.com/maps/dir/' + pts.map(encodeURIComponent).join('/');
       }
-      const dLat=Number(d&&d.lat), dLon=Number(d&&d.lon);
-      const hasCentre = isFinite(dLat) && isFinite(dLon) && dLat>=-90 && dLat<=90 && dLon>=-180 && dLon<=180 && (d.lat!==undefined && d.lon!==undefined);
+      const centre=coordinatePair(d?.lat,d?.lon);
       const checklist = Array.isArray(d&&d.checklist) ? d.checklist.map(c=>String(c)).filter(c=>c.trim()) : undefined;
       const costs = Array.isArray(d&&d.costs) ? d.costs.map(x=>({ n:String(x&&x.n||'').trim(), c:Number(x&&x.c)||0 })).filter(x=>x.n) : undefined;
       return {
         title: String(d&&d.title||'Untitled day'),
         date: isDate(d&&d.date) ? d.date : undefined,
         town: (d&&typeof d.town==='string' && d.town.trim()) ? d.town.trim() : undefined,
-        lat: hasCentre ? dLat : undefined,
-        lon: hasCentre ? dLon : undefined,
+        lat: centre?.[0],
+        lon: centre?.[1],
         tags: Array.isArray(d&&d.tags) ? d.tags.map(String) : [],
         routeMapUrl,
         timeline,
@@ -181,6 +196,7 @@ function store_normalizeTrip(obj) {
     const result = { ...source, ...day };
     result.timeline = day.timeline.map((stop, stopIndex) => {
       const value = { ...source.timeline[stopIndex], ...stop };
+      if(stop.lat===undefined){delete value.lat;delete value.lon;}
       if (value._visitId != null && typeof value._visitId !== 'string') delete value._visitId;
       if (value.bookLink && !/^https?:\/\//i.test(value.bookLink.url || '')) delete value.bookLink;
       return value;
@@ -189,6 +205,9 @@ function store_normalizeTrip(obj) {
     return result;
   });
   merged.prep=AppData.prepIds(merged.prep||[]);
+  // Instantiate before any staged import (including a batch) can be committed.
+  const candidate=new Trip(merged);
+  if(!Number.isFinite(+candidate.start)||!Number.isFinite(+candidate.end))throw Error('Trip dates are invalid.');
   return merged;
 };
 
@@ -219,10 +238,10 @@ function store_add(obj) {
   const trip=provisionTrip(stage,obj); stage.trips[trip.id]=trip;
   AppData.publishTrips(this,snapshot,stage.trips); return trip.id;
 };
-function store_update(id, obj) {
+function store_update(id, obj, writes={}, removals=[]) {
   const snapshot=AppData.tripSnapshot();
   AppData.checkTrip(snapshot,id,this);
-  AppData.publishTrips(this,snapshot,{...snapshot.trips,[id]:{...obj,id}});
+  AppData.publishTrips(this,snapshot,{...snapshot.trips,[id]:{...obj,id}},writes,removals);
 };
 function store_remove(id,extra={}) {
   if (!Object.hasOwn(this.trips,id)) return;

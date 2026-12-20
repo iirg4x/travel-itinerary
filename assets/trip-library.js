@@ -36,7 +36,9 @@ class TripLibraryView extends View {
  build(){const el=super.build();el.classList.add('companion-view','trip-library-view');return el;}
  render(){
   const trips=this.app.store.list();
+  const unreadable=Object.keys(this.app.store.trips||{}).length-trips.length;
   return '<header class="trip-library-header"><h1>Your Trips</h1><button type="button" class="library-settings" id="librarySettings" aria-label="App settings" aria-haspopup="dialog">'+cIcon('settings')+'</button></header>'+
+   (unreadable>0?'<div class="library-recovery" role="status">Some saved trips could not be displayed. Your data is still on this device. <button type="button" id="recoverTrips">Download original trip data</button></div>':'')+
    (trips.length?'<ul class="trip-library-list">'+trips.map(t=>'<li><button type="button" class="library-trip" data-trip="'+esc(t.id)+'">'+
     '<img class="library-cover" src="./assets/trip-covers/'+TripLibraryModel.cover(t)+'.webp" alt="" draggable="false" width="480" height="320" decoding="async">'+
     '<span class="library-trip-copy"><strong>'+esc(t.name||'Untitled trip')+'</strong><span>'+esc(TripLibraryModel.metadata(t))+'</span></span>'+cIcon('chevron')+'</button></li>').join('')+'</ul>':
@@ -89,6 +91,8 @@ class TripLibraryView extends View {
   };
  }
  mount(){
+  const recover=this.el.querySelector('#recoverTrips');
+  if(recover)recover.onclick=()=>this.app.download('itinerary-recovery.json',localStorage.getItem('trips_v1'));
   this.el.querySelectorAll('button[data-trip]').forEach(button=>button.onclick=()=>this.open(button.dataset.trip));
   this.el.querySelector('#librarySettings').onclick=()=>openAppSettings(this.app);
   const bar=document.getElementById('tabbar');

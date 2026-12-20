@@ -36,7 +36,7 @@ function app_openExpenseSheet(trip, onDone, existing, options = {}) {
   ui.sheet.classList.add('expense-sheet');
   const amountEl=ui.$('#exAmt'),currencyTrigger=ui.$('#exCur'),categoryTrigger=ui.$('#exCat'),errorEl=ui.$('#exError');
   const estimate = () => {
-    const amount = Number(amountEl.value.trim().replace(',', '.'));
+    const amount = SpendingModel.parseAmount(amountEl.value);
     const value = spendingConversion(this, amount, currency, trip.homeCurrency);
     const state = this.fx.describePair?.(currency,trip.homeCurrency)?.source || this.fx.status || (this.fx.live ? 'live' : this.fx.fetchedAt ? 'saved' : 'fallback');
     const rateLabel = state === 'live' ? 'live rate' : state === 'saved' ? 'saved rate' : 'estimated rate';
@@ -65,9 +65,9 @@ function app_openExpenseSheet(trip, onDone, existing, options = {}) {
   ui.$('#expenseForm').addEventListener('submit', event => {
     event.preventDefault();return write(()=>{
     const raw = amountEl.value.trim();
-    const amount = Number(raw.replace(',', '.'));
-    if (!/^\d+(?:[.,]\d+)?$/.test(raw) || !Number.isFinite(amount) || amount <= 0) {
-      fail('Enter an amount greater than zero.'); amountEl.focus(); return;
+    const amount = SpendingModel.parseAmount(raw);
+    if (amount===null || amount <= 0) {
+      fail(amount===null&&raw.includes(',')?'Use a decimal point and no thousands separators, for example 1234.50.':'Enter an amount greater than zero.'); amountEl.focus(); return;
     }
     const nextDate = ui.$('#exDate').value;
     const parsedDate = new Date(nextDate + 'T12:00:00');
