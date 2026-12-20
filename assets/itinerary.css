@@ -46,7 +46,7 @@
 :is(.trip-view,.map-route,.spending-view) {
  --day-slider-toolbar:398px;
  --day-slider-preferred:183px;
- --day-slider-all:clamp(44px,13vw,56px);
+ --day-slider-all:max(2.7rem,clamp(44px,13vw,56px));
  --day-slider-action:44px;
  --day-slider-gap:5px;
  --day-slider-edge:clamp(14px,5vw,22px);
@@ -56,7 +56,7 @@
 /* Shared date tile size, with a compact centered rail in Spending. */
 :is(.trip-view,.map-route,.spending-view) .day-selector.day-slider {
  --trip-date-gap:4px;
- --day-tile-width:calc((100% - 4 * var(--trip-date-gap)) / 3.84);
+ --day-tile-width:max(1.75rem,calc((100% - 4 * var(--trip-date-gap)) / 3.84));
  --day-fade-left:0px;--day-fade-right:0px;
  width:min(100%,var(--day-slider-preferred));margin-inline:auto;align-items:center;padding:4px 0;overflow-y:hidden;overflow-anchor:none;touch-action:pan-y pinch-zoom;
  mask-image:linear-gradient(to right,transparent,#000 var(--day-fade-left),#000 calc(100% - var(--day-fade-right)),transparent);
@@ -65,7 +65,7 @@
  min-width:0;min-height:54px;padding:0;border:0;background:transparent;text-align:center;
 }
 :is(.trip-view,.map-route) .day-selector.day-slider {
- --day-tile-width:calc((var(--day-compact-width) - 4 * var(--trip-date-gap)) / 3.84);
+ --day-tile-width:max(1.75rem,calc((var(--day-compact-width) - 4 * var(--trip-date-gap)) / 3.84));
  width:auto;
  margin-inline:calc(-1 * var(--day-view-start)) calc(-1 * var(--day-view-end));
 }

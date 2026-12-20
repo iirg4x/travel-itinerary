@@ -183,8 +183,11 @@ function app_openJsonEditor(trip, onDone, onCancel){
     ui.$('#jeCancel').addEventListener('click', ()=>{if(ui.requestClose())onCancel?.();});
     ui.$('#jeSave').addEventListener('click', ()=>AppData.writeModal(ui,()=>{
       let obj; try{ obj=this._parseImport(ui.$('#jeText').value); }catch(e){ fail(e.message||'Check the JSON syntax.'); return; }
-      if(Array.isArray(obj)) obj=obj[0];
-      let normalized; try{ normalized=this.store.normalizeTrip(obj); }catch(e){ fail(e.message||'Could not save'); return; }
+      if(Array.isArray(obj)){
+        if(obj.length!==1)return fail('Enter one trip here. To add several trips, use Import in the trip library.');
+        obj=obj[0];
+      }
+      let normalized; try{ normalized=this.store.normalizeTrip(obj,{repairStopIds:false}); }catch(e){ fail(e.message||'Could not save'); return; }
       normalized.id = trip.id; // keep editing the same trip so expenses/checklist stay linked
       try { replaceTripPlan(this.store,trip.id,normalized); } catch(e){ fail(e.message || 'Could not save'); return; }
       ui.close(); toast('Itinerary updated'); onDone && onDone(trip.id);

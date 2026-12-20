@@ -31,7 +31,8 @@ html[data-theme="dark"] .spending-view {
 .spend-total{width:100%;font-size:clamp(var(--type-control),calc(120cqw / var(--amount-characters)),var(--spend-amount-size));font-weight:var(--weight-strong);line-height:var(--spend-amount-line);letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .spend-description{align-self:start;font-size:1rem;color:var(--text-muted);line-height:1.4;}
 .spending-view .spend-ring-caption{font-size:var(--type-caption);color:var(--text-muted);margin:4px 0;}
-.spend-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 2px;}
+.spend-section-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 2px;}
+#spendSeeAll{margin-inline-start:auto;white-space:nowrap;}
 .spend-section-heading h2{font-size:1.25rem;font-weight:var(--weight-strong);line-height:1.3;letter-spacing:-.25px;margin:0;}
 .spend-section-heading>span{font-size:var(--type-caption);color:var(--text-muted);}
 .spend-category-list{list-style:none;margin:6px 0 0;padding:0 9px;background:var(--card);border-radius:16px;}
@@ -132,3 +133,16 @@ html[data-theme="dark"] .spending-view {
  padding-bottom:var(--tabbar-clearance);
 }
 .spend-day-sheet {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;}
+
+/* At large text sizes give the currency and digits their own line instead
+   of breaking a monetary value between digits in a narrow column. */
+.spend-grouped-list,.spend-category-list {container-type:inline-size;}
+@container (max-width:17rem) {
+  .spend-grouped-list .spend-row {display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 10px;}
+  .spend-row-amount {grid-column:1/-1;max-width:none;}
+  .spend-category-list .spend-category {grid-template-columns:var(--spend-category-icon-size) minmax(0,1fr) auto;gap:4px 10px;}
+  .spend-category-glyph {grid-area:1/1;}
+  .spend-category-name {grid-area:1/2;}
+  .spend-category-share {grid-area:1/3;}
+  .spend-category-amount {grid-area:2/1/3/-1;max-width:none;}
+}

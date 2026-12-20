@@ -119,7 +119,10 @@ class App {
   setLastDay(id, idx){ if(!this._sessionLastDays) this._sessionLastDays=new Map(); this._sessionLastDays.set(id,idx); try{ Storage.set('lastday_'+id, String(idx)); return true; }catch(e){ return false; } }
   clearLastDay(id){ if(!this._sessionLastDays) this._sessionLastDays=new Map(); this._sessionLastDays.set(id,null); try{ Storage.set('lastday_'+id, ''); return true; }catch(e){ return false; } }
   expensesFor(id){ const records=Storage.getJSON('expenses_'+id, []);return Array.isArray(records)?AppData.expenseIds(records.filter(item=>item&&typeof item==='object'&&!Array.isArray(item))):[]; }
-  saveExpenses(id,arr){ Storage.setJSON('expenses_'+id, arr); this.sync?.schedule(); }
+  saveExpenses(id,arr){
+    Storage.setJSON('expenses_'+id,arr);
+    globalThis.dispatchEvent?.(new Event('itinerary-records-changed'));
+  }
   loadLeaflet(){
     if(window.L&&this._leafletStylesReady)return Promise.resolve(window.L);
     if(this._leafletP)return this._leafletP;

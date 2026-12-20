@@ -140,7 +140,7 @@ const AppData = {
   // A first visit or opening Edit on two offline copies of the same plan
   // must allocate the same identities. Preserve existing IDs and avoid
   // reusing older tombstones. New, independently created stops still use uid().
-  identifyStops(trip,{fill=false,onlyDay,visits={}}={}){
+  identifyStops(trip,{fill=false,onlyDay,visits={},owners}={}){
     const used=new Set(),reserved=new Set(Object.keys(visits));
     for(const [i,day] of trip.days.entries())for(const s of day.timeline||[]){
       if(s._visitId)reserved.add(s._visitId);
@@ -151,7 +151,7 @@ const AppData = {
       if(onlyDay!=null&&di!==onlyDay)return;
       (day.timeline||[]).forEach((stop,si)=>{
         const previous=stop._visitId;
-        if(this.validStopId(previous)&&!used.has(previous)){
+        if(this.validStopId(previous)&&!used.has(previous)&&(!owners?.has(previous)||owners.get(previous)===stop)){
           used.add(previous);return;
         }
         if(!previous&&!fill)return;

@@ -65,15 +65,27 @@ async function run(engine,base){
     if(seed)await context.addInitScript(trip=>{localStorage.setItem('trips_v1',JSON.stringify({[trip.id]:trip}));},trip);
     if(reconnect)await context.addInitScript(()=>{
       localStorage.setItem('itinerary_sync_enabled_v1','fixture-user');
+      if(!localStorage.getItem('itinerary_sync_last_v1'))localStorage.setItem('itinerary_sync_last_v1',JSON.stringify({uid:'fixture-user',at:1700000000000}));
       localStorage.setItem('fixture-login','yes');
     });
     const page=await context.newPage();await page.goto(base);
     if(reconnect){
       await page.waitForFunction(()=>__app.sync.status==='unavailable',null,{timeout:8000});
       await page.evaluate(()=>__app.saveExpenses('sync-qa',[{id:'saved-offline',cur:'AED',amt:8}]));
+      await page.reload();
+      await page.waitForFunction(()=>__app.sync.status==='unavailable',null,{timeout:8000});
+      assert.equal(await page.evaluate(()=>__app.sync.lastSuccess),1700000000000);
+      assert.match(await page.evaluate(()=>__app.sync.describe()),/waiting to sync/);
+      await page.getByRole('button',{name:'App settings'}).tap();
+      await page.getByRole('button',{name:'Sync across phones',exact:true}).tap();
+      await page.locator('#syncLast').filter({hasText:'Last sync'}).waitFor();
+      await page.locator('#syncStatus').filter({hasText:'waiting to sync'}).waitFor();
+      await page.waitForFunction(()=>__app.sync.status==='unavailable',null,{timeout:8000});
       unavailable=false;
       await page.evaluate(()=>window.dispatchEvent(new Event('online')));
       await page.waitForFunction(()=>__app.sync.status==='synced',null,{timeout:8000});
+      assert.equal(await page.evaluate(()=>__app.sync.pending),false);
+      assert.equal(await page.evaluate(()=>__app.sync.lastSuccess>1700000000000),true);
       assert.equal(JSON.parse(data.records['expense|sync-qa|saved-offline'].payload).amt,8);
       return context.close();
     }

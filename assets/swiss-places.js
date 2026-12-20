@@ -1,13 +1,17 @@
 // The full catalog remains in the verified offline shell. Loading its data
 // and building the index are deferred until a matching itinerary needs it.
-let catalog,loading;
+let catalog,loading,failures=0;
 function loadSwissPlaces(){
   if(catalog)return;
-  if(!loading)loading=import('./swiss-places-data.js').then(data=>{catalog=data;}).catch(()=>{
-    // A first visit on a flaky connection still has coordinates and place
-    // links. No guesses or partially built names are persisted.
-    loading=null;
-  });
+  if(!loading){
+    // A browser can remember a failed module import for this document.
+    // Retry only on another visit, using the same verified offline asset.
+    const request=failures?import('./swiss-places-data.js?retry='+failures):import('./swiss-places-data.js');
+    loading=request.then(data=>{catalog=data;}).catch(()=>{
+      // Saved coordinates and place links still work without the catalog.
+      failures++;loading=null;
+    });
+  }
   return loading;
 }
 

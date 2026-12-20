@@ -54,7 +54,7 @@ function openTripSync(sync,show){
     if(!ui.isCurrent())return;
     report(sync.status==='signedout'?'':sync.describe());
     const last=ui.$('#syncLast');
-    last.hidden=!sync.active||!sync.lastSuccess;
+    last.hidden=!sync.lastSuccess;
     last.textContent=last.hidden?'':'Last sync '+new Date(sync.lastSuccess).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
     const layout=sync.user?.emailVerified?(sync.active?(sync.status==='conflict'&&sync.conflict?'conflict':'enabled'):'ready'):sync.user?'unverified':sync.backend?'signedout':'loading';
     if(lastLayout===layout)return;
@@ -86,7 +86,7 @@ function openTripSync(sync,show){
     }
     actions.innerHTML=(sync.reviewing?'':'<p class="hint">'+esc(sync.user.email||'')+'</p>')+
       (layout==='unverified'?button('syncVerify','I verified my email')+button('syncResend','Resend verification email'):
-        layout==='ready'?'<p class="hint">Sync shares trips, expenses and visits across your devices. Checklists, settings, backups and attachments stay on this device.</p><p class="hint">'+restoreHelp+'</p>'+button('syncEnable','Turn on sync'):
+        layout==='ready'?'<p class="hint">Sync shares trips, expenses and visits across your devices. Checklist progress, settings, backups and attachments stay on this device.</p><p class="hint">'+restoreHelp+'</p>'+button('syncEnable','Turn on sync'):
         layout==='conflict'?'<div id="conflictReview"><p>Choose one complete version of each trip. Its plan, expenses and visits will replace the other version on both devices.</p>'+
           sync.conflict.tripIds.map((id,i)=>conflictCard(sync.conflict,id,i)).join('')+
           '<p>Download both recovery files and check that you can open them. Each contains the synced records from one side.</p>'+

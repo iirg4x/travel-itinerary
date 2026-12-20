@@ -172,7 +172,7 @@ class TripStore {
 
 /* ─── View base class ─── */
 
-function store_normalizeTrip(obj) {
+function store_normalizeTrip(obj,{repairStopIds=true}={}) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('A trip must be a JSON object.');
   const validDate = value => {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -205,7 +205,9 @@ function store_normalizeTrip(obj) {
     return result;
   });
   merged.prep=AppData.prepIds(merged.prep||[]);
-  AppData.identifyStops(merged);
+  // JSON replacements defer this pass until the original plan and its
+  // saved visits are available to disambiguate a pasted stop.
+  if(repairStopIds)AppData.identifyStops(merged);
   // Instantiate before any staged import (including a batch) can be committed.
   const candidate=new Trip(merged);
   if(!Number.isFinite(+candidate.start)||!Number.isFinite(+candidate.end))throw Error('Trip dates are invalid.');

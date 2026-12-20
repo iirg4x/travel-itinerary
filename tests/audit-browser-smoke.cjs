@@ -52,6 +52,8 @@ async function run(engine,base){
   }
   try{
     const seed={trips_v1:JSON.stringify({spring:sample})},hash='#/trip/spring/day/1';
+    const swiss={trips_v1:JSON.stringify({spring:{...sample,name:'Switzerland',days:[{title:'Arrivals',
+      timeline:[{label:'Geneva Airport'},{label:'Chillon Castle'}]}]}})};
     await scenario('only a Swiss itinerary loads the offline place index',async({p,click,loc,saved})=>{
       const requests=()=>p.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.endsWith('/swiss-places-data.js')).length);
       await loc('#libraryImport').waitFor();assert.equal(await requests(),0);
@@ -62,8 +64,14 @@ async function run(engine,base){
       assert.equal(await loc('#outlet .itinerary-map-marker').count(),2);
       assert.equal(await requests(),1);
       assert.equal((await saved('trips_v1')).spring.days[0].timeline[0].lat,undefined);
-    },{seed:{trips_v1:JSON.stringify({spring:{...sample,name:'Switzerland',days:[{title:'Arrivals',
-      timeline:[{label:'Geneva Airport'},{label:'Chillon Castle'}]}]}})}});
+    },{seed:swiss});
+    await scenario('an interrupted place index download recovers on the next view',async({p,click,loc})=>{
+      let interrupted=false;
+      await p.route('**/swiss-places-data.js',r=>{interrupted=true;return r.abort();},{times:1});
+      await click('.library-trip');await loc('#dayTools').waitFor();assert.ok(interrupted);
+      await click('[data-tab="map"]');await loc('.online-map-canvas[data-coverage=atlas]').waitFor();
+      assert.equal(await loc('#outlet .itinerary-map-marker').count(),2);
+    },{seed:swiss});
     await scenario('preparation and summary are discoverable and retain the selected day',async({p,click,loc,importFile})=>{
       const japan=JSON.parse(fs.readFileSync(path.join(root,'assets/examples/japan-example.json'),'utf8'));
       await importFile(japan);await click('[data-day="2"]');await click('#tripMenuTrigger');
@@ -91,6 +99,8 @@ async function run(engine,base){
       const entry=p.getByRole('textbox',{name:'Trip JSON'});
       await entry.fill('{');await click('#jeSave');await loc('#jeError').waitFor();
       assert.equal(await entry.getAttribute('aria-invalid'),'true');
+      await entry.fill(JSON.stringify([sample,sample]));await click('#jeSave');
+      await loc('#jeError').filter({hasText:'one trip'}).waitFor();
       const draft=JSON.stringify({...sample,name:'Edited locally'},null,2);
       await entry.fill(draft);
       await p.evaluate(()=>{__app.copyText=async text=>window.copiedDraft=text;});
@@ -138,8 +148,19 @@ async function run(engine,base){
         });
         assert.equal(hit,true,'spending at '+width);
       }
+      await p.setViewportSize({width:320,height:568});
+      const enlarged=await p.evaluate(()=>{
+        document.documentElement.style.fontSize='200%';
+        const fits=s=>{
+          const el=document.querySelector(s),range=document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length===1&&el.scrollWidth<=el.clientWidth+1;
+        };
+        return fits('.spend-category-amount')&&fits('[data-converted-id]')&&fits('[data-all-days] strong');
+      });
+      assert.equal(enlarged,true,'enlarged values stay together');
       await click('#spendSeeAll');await loc('#spendSearch').waitFor();
-    },{seed:{...seed,expenses_spring:JSON.stringify([{id:'meal',cur:'AED',amt:100.50,cat:'food'}])},hash:'#/trip/spring/map/2',width:844,height:390});
+    },{seed:{...seed,expenses_spring:JSON.stringify([{id:'meal',cur:'AED',amt:1234567.89,cat:'food'}])},hash:'#/trip/spring/map/2',width:844,height:390});
     let rateCalls=0;
     await scenario('fresh rate reuse, saved status offline and reconnect without losing input',async({p,loc,click,context})=>{
       for(let i=0;i<3;i++){await click('[data-tab="spend"]');await click('[data-tab="convert"]');await loc('#converterRate').filter({hasText:'Live rate'}).waitFor();}
@@ -189,6 +210,14 @@ async function run(engine,base){
       await click('#editItinerary');await loc('#addItineraryStop').waitFor();await p.reload();
       await loc('[data-visit="0"][aria-pressed="true"]').waitFor();
       assert.equal(await loc('[data-visit="1"]').getAttribute('aria-pressed'),'false');
+      await click('#tripMenuTrigger');await click('#tmJson');
+      const draft=JSON.parse(await loc('#jeText').inputValue());
+      draft.days[0].timeline.unshift({...draft.days[0].timeline[0],label:'Copy above original'});
+      await loc('#jeText').fill(JSON.stringify(draft));await click('#jeSave');
+      await loc('#jeSave').waitFor({state:'detached'});
+      await loc('[data-visit="1"][aria-pressed="true"]').waitFor();
+      await p.reload();await loc('[data-visit="0"][aria-pressed="false"]').waitFor();
+      assert.equal((await saved('trips_v1')).spring.days[0].timeline[1]._visitId,'copied');
     });
     await scenario('undated notes and deliberately adding a date',async({loc,click,saved})=>{
       await click('[data-all-days]');await click('[data-expense-id="pending"]');

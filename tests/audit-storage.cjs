@@ -65,6 +65,26 @@ global.confirm=()=>true;
 replaceTripPlan(store,'spring',shortened);
 assert.equal(memory.get('chk_spring_0'),'[2,3]');
 assert.equal(memory.has('chk_spring_1'),false);
+// Pasting a copy above the original must not steal the original's progress,
+// even when an old visit already reserves the usual replacement ID.
+const prior=structuredClone(store.trips.spring.days[0]);
+prior.timeline=[{label:'Original station',_visitId:'station',placeQuery:'Central'}];
+app_replaceDayJSON.call({store},'spring',0,prior);
+memory.set('visited_spring',JSON.stringify({station:true,'plan-1-1':true}));
+const pasted=structuredClone(prior);
+pasted.timeline.unshift({...pasted.timeline[0],label:'Separate visit'});
+app_replaceDayJSON.call({store},'spring',0,pasted);
+const [copied,original]=store.trips.spring.days[0].timeline;
+assert.equal(original._visitId,'station');
+assert.ok(!['station','plan-1-1'].includes(copied._visitId));
+const ambiguous=structuredClone(store.trips.spring.days[0]);
+ambiguous.timeline.push({...original});
+global.confirm=()=>false;
+assert.throws(()=>app_replaceDayJSON.call({store},'spring',0,ambiguous),/draft/);
+assert.equal(store.trips.spring.days[0].timeline.length,2);
+global.confirm=()=>true;
+app_replaceDayJSON.call({store},'spring',0,ambiguous);
+assert.equal(new Set(allIds(store.trips.spring)).size,3);
 memory.set('trips_v1','{}');
 assert.throws(()=>AppData.currentTrip(store,'spring'),/changed in another window/);
 (async()=>{

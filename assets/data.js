@@ -222,6 +222,35 @@ function remapChecks(before,after,checked){
   return {saved:saved.sort((a,b)=>a-b),ambiguous};
 }
 
+// A pasted stop can precede its original. Prefer a unique match on the
+// original day, then a unique match anywhere in a reordered itinerary.
+function copiedStopOwners(original,next,pairs,onlyDay,visits){
+  const old=new Map(),occurrences=new Map(),owners=new Map();
+  original.days.forEach((day,i)=>(day.timeline||[]).forEach(stop=>{
+    if(stop._visitId)old.set(stop._visitId,{stop,day:pairs.get(i)});
+  }));
+  next.days.forEach((day,i)=>(day.timeline||[]).forEach(stop=>{
+    const id=stop._visitId;
+    if(!id)return;
+    if(!occurrences.has(id))occurrences.set(id,[]);
+    occurrences.get(id).push({stop,day:i});
+  }));
+  let ambiguous=false;
+  for(const [id,rows] of occurrences){
+    if(rows.length<2||onlyDay!=null&&rows.some(row=>row.day!==onlyDay))continue;
+    const previous=old.get(id);
+    const matching=previous?rows.filter(({stop})=>['label','time','placeQuery','lat','lon'].every(
+      field=>(stop[field]??'')===(previous.stop[field]??''))):[];
+    const sameDay=matching.filter(row=>row.day===previous.day);
+    const match=sameDay.length===1?sameDay[0]:matching.length===1?matching[0]:null;
+    if(match)owners.set(id,match.stop);
+    else if(Object.hasOwn(visits,id)&&visits[id])ambiguous=true;
+  }
+  if(ambiguous&&!confirm('Some visited stops share an ID. Keep the visit on the first occurrence of each and leave the other copies unchecked?'))
+    throw Error('Changes not saved. Your draft is still here.');
+  return owners;
+}
+
 function replaceTripPlan(store,id,next,onlyDay){
   const original=store.trips[id],writes={},removals=[];
   const pairs=onlyDay==null?matchDays(original.days,next.days):new Map([[onlyDay,onlyDay]]);
@@ -240,7 +269,9 @@ function replaceTripPlan(store,id,next,onlyDay){
     if(saved.length)writes[key(j)]=JSON.stringify(saved);
   });
   if(uncertain&&!confirm('Could not match '+uncertain+' checked item(s) to the edited days. Save and clear those checks?'))throw Error('Changes not saved. Your draft is still here.');
-  AppData.identifyStops(next,{onlyDay,visits:Storage.getJSON('visited_'+id,{})});
+  const visits=Storage.getJSON('visited_'+id,{});
+  const owners=copiedStopOwners(original,next,pairs,onlyDay,visits);
+  AppData.identifyStops(next,{onlyDay,visits,owners});
   store.update(id,next,writes,removals);
 }
 
@@ -250,7 +281,7 @@ function app_replaceDayJSON(tripId, index, obj) {
   const original = this.store.trips[tripId];
   if (!original || !original.days[index]) throw new Error('Day not found.');
   const next = { ...original, days: original.days.slice() };
-  next.days[index] = this.store.normalizeTrip({ ...original, days: [obj] }).days[0];
+  next.days[index] = this.store.normalizeTrip({ ...original, days: [obj] },{repairStopIds:false}).days[0];
   replaceTripPlan(this.store,tripId,next,index);
   return index;
 };
