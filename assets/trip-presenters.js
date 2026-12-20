@@ -71,7 +71,7 @@ function tripDaySelector(t,index,{spending=false,anchor,compact=true}={}){
   const date=t.dayDate(i),selected=i===index;
   return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'"'+(i===anchor?' data-day-anchor':'')+' aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'">'+face(date.toLocaleDateString('en',{weekday:'short'}),date.getDate())+'</button>';
  }).join('');
- return '<div class="day-selector'+(compact?' day-slider':'')+'" aria-label="'+(spending?'Choose spending day':'Choose day')+'">'+tiles+'</div>';
+ return '<div class="day-selector'+(compact?' day-slider':'')+'" role="group" aria-label="'+(spending?'Choose spending day':'Choose day')+'">'+tiles+'</div>';
 }
 const dayMotion={duration:360,easing:'cubic-bezier(.3,.08,.25,1)'};
 const dayColorMotion={...dayMotion,duration:160};

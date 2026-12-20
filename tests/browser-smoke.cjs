@@ -551,7 +551,11 @@ async function run(engine, base) {
     const originalViewport=page.viewportSize();
     await page.setViewportSize({width:320,height:568});
     const keypadFrame=await keypad.boundingBox(),converterBar=await page.locator('#tabbar').boundingBox();
-    assert.ok(keypadFrame.y+keypadFrame.height<converterBar.y,'phone keypad is visible above the original tab bar');
+    assert.ok(keypadFrame.y+keypadFrame.height<=converterBar.y-8,'phone keypad clears the tab bar and its backdrop');
+    assert.ok(await keypad.locator('button').evaluateAll(keys=>keys.length===12&&keys.every(key=>{
+      const r=key.getBoundingClientRect();
+      return r.height>=44&&document.elementFromPoint(r.left+r.width/2,r.bottom-2)?.closest('button')===key;
+    })),'all twelve keys keep a 44px target and receive taps through their bottom edge');
     assert.match(await page.locator('#converterRate').innerText(),/Saved rate|Built-in rate/);
     assert.equal(await page.locator('#converterRate').getAttribute('role'),'status');
     assert.equal(await page.getByRole('link',{name:'Rates by Exchange Rate API'}).getAttribute('href'),'https://www.exchangerate-api.com');

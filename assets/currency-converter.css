@@ -60,7 +60,16 @@ html[data-keyboard-open="true"] .converter-view .currency-converter {min-height:
 html[data-keyboard-open="true"] .converter-controls {padding:0;}
 @media(max-height:600px) {
  .converter-view .currency-converter {padding-top:0;}
- .converter-card {min-height:76px;padding:8px 14px;}
- .converter-card-input {min-height:94px;padding-top:35px;}
+ /* Reserve the full last row of keys above the navigation backdrop, even
+    with a wrapped trip title and a visible exchange-rate source. */
+ .converter-view .trip-header .trip-switch strong {
+   font-size:1.5rem;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+ }
+ .converter-cards {gap:6px;}
+ .converter-card {min-height:74px;padding:5px 14px;}
+ .converter-card-input {min-height:86px;padding-top:36px;}
+ .converter-view :is(.converter-amount,.converter-result) {
+   font-size:clamp(1.125rem,calc((100cqi / var(--value-length,5)) * 1.54),2.125rem);
+ }
  .converter-clear {inset:0 4px auto auto;}
 }

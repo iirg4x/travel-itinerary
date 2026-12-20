@@ -185,7 +185,8 @@ html[data-input-modality="pointer"] .sheet :is(input,textarea):focus{box-shadow:
 .saved-trip strong{display:block;font-size:var(--type-control);}
 .saved-trip small{display:block;font-size:var(--type-body);color:var(--text-muted);margin-top:5px;}
 .update-banner button{font-size:var(--type-control);min-height:44px;padding:6px 12px;color:var(--primary-ink);background:var(--accent);font-weight:var(--weight-medium);}
-.toast{font-size:var(--type-body);max-width:calc(100vw - 32px);text-align:center;}
+.toast{font-size:var(--type-body);max-width:calc(100vw - 32px);text-align:center;pointer-events:none;}
+body:has(.converter-view) .toast{top:calc(var(--app-safe-top) + 8px);bottom:auto;}
 @media(max-width:380px){
  .companion-view{padding-left:max(12px,var(--app-safe-left));padding-right:max(12px,var(--app-safe-right));}
  .essentials-btn{padding:8px 9px;gap:5px;}

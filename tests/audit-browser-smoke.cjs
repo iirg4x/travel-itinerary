@@ -119,6 +119,7 @@ async function run(engine,base){
       p.once('dialog',d=>d.dismiss());await click('#djCancel');assert.equal(await day.inputValue(),'{');
     },{seed,hash});
     await scenario('landscape map, rotation, native pinch and spending hit targets',async({p,loc,click})=>{
+      await p.getByRole('group',{name:'Choose day',exact:true}).waitFor();
       const dimensions=[[667,375],[844,390],[932,430],[390,844],[844,390]];
       for(const [width,height] of dimensions){
         await p.setViewportSize({width,height});
@@ -153,7 +154,10 @@ async function run(engine,base){
         document.documentElement.style.fontSize='200%';
         const fits=s=>{
           const el=document.querySelector(s),range=document.createRange();
-          range.selectNodeContents(el);
+          // A wide system font can wrap the currency code. The number must
+          // stay readable as a unit, even when the code has its own line.
+          const text=el.firstChild;
+          range.setStart(text,text.data.lastIndexOf(' ')+1);range.setEnd(text,text.length);
           return range.getClientRects().length===1&&el.scrollWidth<=el.clientWidth+1;
         };
         return fits('.spend-category-amount')&&fits('[data-converted-id]')&&fits('[data-all-days] strong');

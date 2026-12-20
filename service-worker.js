@@ -3,17 +3,17 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v159-996ba75652e9f1790d761d9d';
+const SHELL_CACHE = 'swiss-shell-v159-e0ec7be67b0aa1d1a28ed06a';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "a481a6910a73b1d2bc0a9343f2e54a816a7262555f6e7dadcd3c2b6e7345129c",
   "./index.html": "a481a6910a73b1d2bc0a9343f2e54a816a7262555f6e7dadcd3c2b6e7345129c",
   "./manifest.json": "0df549072ebc145942564d8156d6ddf641f5abb934a9567becc0a04eb8f59c8e",
   "./AI_JSON_GUIDE.md": "256a6a807105c0e3d2e5e07a944026f58cf21843018f4183d8d5dd09d550769a",
   "./assets/legacy.css": "7a3642b7601e113d173f590c65ae577e0983335e8919443065edfa883d862355",
-  "./assets/companion.css": "e63922cf6d1e1ce7dfb23dfa51ce68bcd6356cd01586bbef1c0bfbe30b0f3d00",
+  "./assets/companion.css": "578b0dd1a52f042d23d96dcdd23c6d19aae141d423f48495f983b52d8e0031bd",
   "./assets/spending.css": "25b28ac7804f3f21b52105e19d1514f60ba859f99ce4d3fd35785ebfec8ac1d3",
   "./assets/expense-editor.css": "d1e03a869220efb228628cb72ee4e307801a5535156aaaa77bafa1e7c313c524",
-  "./assets/currency-converter.css": "02a0445091981ad31ab863dc2b006d35f5c037eb00c3da9b662e9f2240ff979e",
+  "./assets/currency-converter.css": "f486d67d7e6fc51f29f9c68284b330a2dd5929cd721e846e76605b2ca8ba5554",
   "./assets/app-scale.css": "7ed2707372d1d89ecded0d0b19fc84ff5d49c405ffdb6dbd54d635686451a489",
   "./assets/itinerary.css": "f446452f85ab8d4a83c9b4171e5dc43bad626df069ca5c098cd556d518783a79",
   "./assets/map.css": "f7529ec414ef64fc955ff51e5e84d4375fea55e11a707b9034550d491410a65b",
@@ -40,7 +40,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/ui-primitives.js": "f2cfe287c65146920f475a7db8590764b1cfdf212ce0ad1d1dfb1c1b897904bd",
   "./assets/backup-schema.js": "bfda591c1b8b89cef49e2f6b0e02c9c715bdc52a0e9366766ee23aac224522d1",
   "./assets/storage-repository.js": "73a32f188d01fc2b9af59ffbcc4a92ccd68427ed19171cfa7d8a47bdbb187058",
-  "./assets/trip-presenters.js": "a734379c21a1e85019e3b333145600e7dd3042a2c5771b77c9831c4b62ea6518",
+  "./assets/trip-presenters.js": "25cb724d6f99eecefbf9eac86597097f847fe1dcaa678ab8207c8005ba3b5ec0",
   "./assets/timeline-progress.js": "dd44a7e2620c215666f2f17e129e582d9f4c5034d90dc7db4bc7d2ba290354b2",
   "./assets/trip-day-swipe.js": "791c2fe3e77c6afe3ba459c6fb08bfc51e32e654742ac3c47487090b12a7671a",
   "./assets/navigation-motion.js": "b58404b056beb59ad07483a567c0ed6d5aa69112ae87fd0d81292a74afc89870",
