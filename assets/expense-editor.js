@@ -14,7 +14,8 @@ function app_openExpenseSheet(trip, onDone, existing, options = {}) {
   const initialCurrency = editing ? existing.cur : trip.baseCurrency;
   const suggested=options.date,parsedSuggestion=new Date(String(suggested)+'T12:00:00');
   const validSuggestion=/^\d{4}-\d{2}-\d{2}$/.test(suggested||'')&&Number.isFinite(parsedSuggestion.getTime())&&isoLocal(parsedSuggestion)===suggested;
-  const date = editing && existing.date ? existing.date : !editing&&validSuggestion ? suggested : this.defaultExpenseDate(trip);
+  const undated=editing&&!existing.date;
+  const date = editing ? existing.date||'' : validSuggestion ? suggested : this.defaultExpenseDate(trip);
   const category = editing ? existing.cat || 'other' : 'other';
   const categories=Object.entries(CATS).map(([value,{label}])=>({value,label,categoryIcon:true}));
   if(!Object.hasOwn(CATS,category))categories.unshift({value:category,label:category,categoryIcon:true});
@@ -29,7 +30,7 @@ function app_openExpenseSheet(trip, onDone, existing, options = {}) {
     <div class="expense-amount-row"><label class="expense-amount-control"><span class="sr-only">Amount</span><span id="exAmtMeasure" class="expense-amount-measure" aria-hidden="true">${esc(amount || '0.00')}</span><input id="exAmt" name="amount" inputmode="decimal" type="text" placeholder="0.00" autocomplete="off" required value="${esc(amount)}" aria-describedby="exEstimate exError"></label>${spendingChoiceTrigger('exCur','Currency',initialCurrency,initialCurrency,true)}</div>
     <p class="expense-estimate" id="exEstimate" aria-live="polite"></p>
     <div class="expense-note-field"><label class="sr-only" for="exNote">Note (optional)</label><input id="exNote" name="note" type="text" placeholder="Add a note (optional)" autocomplete="off" value="${editing ? esc(existing.note || '') : ''}"></div>
-    <label class="expense-detail-row" for="exDate"><span>Date</span><span class="expense-detail-value" aria-hidden="true"><span id="exDateValue">${esc(spendingDateLabel(date))}</span>${cIcon('chevron')}</span><input id="exDate" name="date" type="date" value="${esc(date)}" required></label>
+    <label class="expense-detail-row" for="exDate"><span>Date</span><span class="expense-detail-value" aria-hidden="true"><span id="exDateValue">${esc(spendingDateLabel(date))}</span>${cIcon('chevron')}</span><input id="exDate" name="date" type="date" value="${esc(date)}" ${undated?'':'required'}></label>
     <button type="button" class="expense-detail-row" id="exCat" aria-haspopup="dialog" aria-label="Category: ${esc(spendingCategory(category))}"><span>Category</span><span class="expense-detail-value" aria-hidden="true"><span id="exCatIcon">${spendingIcon(category)}</span><span id="exCatValue">${esc(spendingCategory(category))}</span>${cIcon('chevron')}</span></button>
     ${editing ? '<button type="button" class="expense-delete" id="exDel">Delete expense</button>' : ''}
   </form>`);
@@ -61,7 +62,7 @@ function app_openExpenseSheet(trip, onDone, existing, options = {}) {
     else if (ui.sheet.dataset.dirty !== 'true' || confirm('Discard this unsaved expense?')) ui.close();
   });
   const fail = message => { errorEl.hidden = false; errorEl.textContent = message; };
-  const write=(work)=>typeof AppData==='undefined'?work():AppData.write(()=>ui.isCurrent?.()===false?undefined:work());
+  const write=work=>typeof AppData==='undefined'?work():AppData.writeModal(ui,work,fail);
   ui.$('#expenseForm').addEventListener('submit', event => {
     event.preventDefault();return write(()=>{
     const raw = amountEl.value.trim();
@@ -71,10 +72,11 @@ function app_openExpenseSheet(trip, onDone, existing, options = {}) {
     }
     const nextDate = ui.$('#exDate').value;
     const parsedDate = new Date(nextDate + 'T12:00:00');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDate) || Number.isNaN(parsedDate.getTime()) || isoLocal(parsedDate) !== nextDate) {
+    if (!(undated&&!nextDate)&&(!/^\d{4}-\d{2}-\d{2}$/.test(nextDate) || Number.isNaN(parsedDate.getTime()) || isoLocal(parsedDate) !== nextDate)) {
       fail('Choose a valid date.'); ui.$('#exDate').focus(); return;
     }
     const patch = { amt:amount, cur:currency, note:ui.$('#exNote').value.trim(), date:nextDate, cat:selectedCategory };
+    if(undated&&!nextDate)delete patch.date;
     if(typeof AppData!=='undefined'&&!AppData.tripSnapshot().trips[trip.id]){fail('This trip was deleted in another window.');return;}
     const stored = this.expensesFor(trip.id);
     const records = Array.isArray(stored) ? stored.slice() : [];

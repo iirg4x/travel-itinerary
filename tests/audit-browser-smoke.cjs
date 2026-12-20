@@ -51,6 +51,85 @@ async function run(engine,base){
     }finally{await context.close();}
   }
   try{
+    const seed={trips_v1:JSON.stringify({spring:sample})},hash='#/trip/spring/day/1';
+    await scenario('checklist windows merge changes and reject a moved day',async({p,context,click,saved,loc})=>{
+      const other=await context.newPage();await other.goto(p.url());
+      await click('#dayTools');await other.locator('#dayTools').click();
+      const current=(page,indices)=>page.waitForFunction(indices=>
+        JSON.stringify([...document.querySelectorAll('[data-check]:checked')].map(x=>Number(x.dataset.check)))===JSON.stringify(indices),indices);
+      await Promise.all([loc('[data-check="0"]').click(),other.locator('[data-check="1"]').click()]);
+      await Promise.all([current(p,[0,1]),current(other,[0,1])]);
+      assert.deepEqual(await saved('chk_spring_0'),[0,1]);
+      await loc('[data-check="0"]').uncheck();await current(other,[1]);
+      await click('#closeDayInfo');await click('#tripMenuTrigger');await click('#tmJson');
+      const next=JSON.parse(await loc('#jeText').inputValue());
+      next.days[0].checklist.reverse();next.days.reverse();
+      await loc('#jeText').fill(JSON.stringify(next));await click('#jeSave');
+      await other.waitForFunction(()=>document.querySelector('[data-check]')?.disabled);
+      assert.equal(await saved('chk_spring_0'),null);assert.deepEqual(await saved('chk_spring_2'),[0]);
+      await p.reload();await click('[data-day="2"]');await click('#dayTools');await current(p,[0]);
+    },{seed,hash});
+    await scenario('duplicate stop repair, durable visits and a single-key write',async({p,click,loc,saved,importFile})=>{
+      const trip=structuredClone(sample);
+      trip.days.forEach(day=>day.timeline.forEach(stop=>stop._visitId='copied'));
+      await importFile(trip);
+      const ids=(await saved('trips_v1')).spring.days.flatMap(day=>day.timeline.map(s=>s._visitId));
+      assert.equal(new Set(ids).size,6);
+      await p.evaluate(()=>{
+        const set=Storage.prototype.setItem;window.tripWrites=0;
+        Storage.prototype.setItem=function(key,...args){if(key==='trips_v1')window.tripWrites++;return set.call(this,key,...args);};
+      });
+      await click('[data-visit="0"]');await loc('[data-visit="0"][aria-pressed="true"]').waitFor();
+      assert.equal(await loc('[data-visit="1"]').getAttribute('aria-pressed'),'false');
+      assert.equal(await p.evaluate(()=>window.tripWrites),0);
+      await click('#editItinerary');await loc('#addItineraryStop').waitFor();await p.reload();
+      await loc('[data-visit="0"][aria-pressed="true"]').waitFor();
+      assert.equal(await loc('[data-visit="1"]').getAttribute('aria-pressed'),'false');
+    });
+    await scenario('undated notes and deliberately adding a date',async({loc,click,saved})=>{
+      await click('[data-all-days]');await click('[data-expense-id="pending"]');
+      assert.equal(await loc('#exDate').inputValue(),'');
+      await loc('#exNote').fill('Updated');await click('#exSave');await loc('#exSave').waitFor({state:'detached'});
+      assert.equal((await saved('expenses_spring'))[0].date,undefined);
+      await click('[data-expense-id="pending"]');await loc('#exDate').fill('2027-04-06');await click('#exSave');
+      await loc('#exSave').waitFor({state:'detached'});
+      const rows=await saved('expenses_spring');assert.equal(rows.length,1);assert.equal(rows[0].date,'2027-04-06');
+    },{seed:{...seed,expenses_spring:JSON.stringify([{id:'pending',amt:12,cur:'AED',cat:'food'}])},hash:'#/trip/spring/spend'});
+    const inject=context=>context.addInitScript(()=>{
+      const open=indexedDB.open.bind(indexedDB),transaction=IDBDatabase.prototype.transaction;
+      indexedDB.open=function(name,...args){
+        if(name==='travel-itinerary-write-lock'){
+          if(window.fault==='open')throw Error('Storage unavailable');
+          if(window.fault==='blocked'){
+            const req={};queueMicrotask(()=>req.onblocked());return req;
+          }
+        }
+        return open(name,...args);
+      };
+      IDBDatabase.prototype.transaction=function(...args){
+        const tx=transaction.apply(this,args);
+        if(this.name==='travel-itinerary-write-lock'&&window.fault==='abort')queueMicrotask(()=>tx.abort());
+        return tx;
+      };
+    });
+    await scenario('open, blocked and aborted storage errors preserve drafts for retry',async({p,loc,click,saved})=>{
+      const set=fault=>p.evaluate(value=>window.fault=value,fault);
+      await set('open');await click('#tripMenuTrigger');await click('#tmEdit');
+      await loc('#tfName').fill('Retry trip');await click('#tfSave');
+      await loc('.trip-detail-error').waitFor();assert.match(await loc('.trip-detail-error').innerText(),/unavailable/);
+      assert.equal((await saved('trips_v1')).spring.name,'Spring');
+      await set('blocked');await click('#tfSave');await loc('.trip-detail-error').filter({hasText:'Close other'}).waitFor();
+      await set(null);await click('#tfSave');await loc('#tfSave').waitFor({state:'detached'});
+      assert.equal((await saved('trips_v1')).spring.name,'Retry trip');
+      await set('abort');await click('[data-visit="0"]');await loc('.toast').filter({hasText:/try again/i}).waitFor();
+      assert.equal(await saved('visited_spring'),null);
+      await set(null);await click('[data-visit="0"]');await loc('[data-visit="0"][aria-pressed="true"]').waitFor();
+      await click('[data-tab="spend"]');await click('#spendFloatingAdd');await loc('#exAmt').fill('90');
+      await set('abort');await click('#exSave');await loc('#exError').waitFor();
+      assert.equal(await loc('#exAmt').inputValue(),'90');assert.equal(await saved('expenses_spring'),null);
+      await set(null);await click('#exSave');await loc('#exSave').waitFor({state:'detached'});
+      assert.equal((await saved('expenses_spring')).length,1);
+    },{seed,hash,init:inject});
     await scenario('import, maps, sharing and cold library recovery',async({p,loc,click,saved,importFile})=>{
       await importFile({...sample,dayCount:3,start:'user field',dayDate:'user field'});
       assert.match(await loc('[data-stop-title="0"]').getAttribute('href'),/Tokyo\+National\+Museum/);

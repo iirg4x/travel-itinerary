@@ -31,6 +31,16 @@ const assert=require('node:assert/strict');
   const offlinePair=reconcile(one(),one('a'),one(undefined,'b'));
   assert.equal(offlinePair.conflicts.length,0);
   assert.deepEqual(JSON.parse(offlinePair.merged.get('trip|alps|alps').payload).days[0].timeline.map(item=>item._visitId),['a','b']);
+  const assigned=(id,label='Airport')=>records({trips_v1:JSON.stringify({alps:{...JSON.parse(initial.trips_v1).alps,
+    days:[{timeline:[{label,_visitId:id},{label:'Town',incomingTravelFromStopId:id}]}]}}),
+    visited_alps:JSON.stringify({[id]:true})});
+  const previous=assigned(undefined);previous.delete('stop|alps|undefined');
+  const firstVisit=reconcile(previous,assigned('phone-a'),assigned('phone-b'));
+  assert.equal(firstVisit.conflicts.length,0);
+  assert.deepEqual(JSON.parse(toStorage(firstVisit.merged,{}).data.visited_alps),{'phone-b':true});
+  assert.equal(JSON.parse(firstVisit.merged.get('trip|alps|alps').payload).days[0].timeline[1].incomingTravelFromStopId,'phone-b');
+  assert.ok(reconcile(previous,assigned('phone-a','Museum'),assigned('phone-b','Hotel')).conflicts.length);
+  assert.ok(reconcile(assigned('known'),assigned('phone-a'),assigned('phone-b')).conflicts.length);
   assert.equal(reconcile(new Map(),edited,editedAgain).conflicts.length,1);
   assert.equal(reconcile(base,new Map(),right).conflicts.length,1);
   const deleted=reconcile(base,new Map(),base);

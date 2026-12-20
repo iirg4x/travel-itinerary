@@ -1,4 +1,5 @@
 import { View } from './router.js';
+import { mountDayChecklist } from './data.js';
 import { Storage } from './storage.js';
 import { $, esc, gmaps, svg, toast } from './ui-primitives.js';
 import { spendingMoney, spendingSummary } from './spending.js';
@@ -156,6 +157,7 @@ class DayDetailView extends View {
       <div class="detail-nav">${prev}${next}</div>`;
   }
   _rerender(){ this.el.innerHTML = this.render(); this.mount(); }
+  unmount(){ this.disposeChecklist?.(); }
   _pills(p){
     if(!p) return '';
     const out=[];
@@ -173,14 +175,8 @@ class DayDetailView extends View {
   }
   mount(){
     const box = $('#dayChecklist', this.el);
-    if(box) box.addEventListener('change', e=>{
-      const row = e.target.closest('.check-row'); if(!row) return;
-      const k = +row.dataset.k, key = 'chk_'+this.trip.id+'_'+this.idx;
-      const saved = Storage.getJSON(key, []);
-      if(e.target.checked){ if(!saved.includes(k)) saved.push(k); row.classList.add('done'); }
-      else { const x=saved.indexOf(k); if(x>=0) saved.splice(x,1); row.classList.remove('done'); }
-      Storage.setJSON(key, saved);
-    });
+    this.disposeChecklist?.();
+    if(box)this.disposeChecklist=mountDayChecklist(this.app,this.trip,this.idx,box);
     // edit-mode controls
     const toggle=$('#editToggle',this.el);
     toggle && toggle.addEventListener('click', ()=>{ this.edit=!this.edit; this._rerender(); });

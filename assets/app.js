@@ -163,7 +163,11 @@ class App {
       try{
         const ta=document.createElement('textarea'); ta.value=text;
         ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta);
-        ta.focus(); ta.select(); document.execCommand('copy'); ta.remove(); res();
+        try{
+          ta.focus();ta.select();
+          if(!document.execCommand('copy'))throw Error('Clipboard unavailable.');
+          res();
+        }finally{ta.remove();}
       }catch(e){ rej(e); }
     });
   }

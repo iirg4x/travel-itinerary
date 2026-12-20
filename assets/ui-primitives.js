@@ -81,7 +81,7 @@ const MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','D
 function fmtMoney(n,cur){ if(n==null||isNaN(n)) return '—'; const dp = (n>=1000||Number.isInteger(n))?0:2; return (cur?cur+' ':'')+Number(n).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:2}); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function toast(msg){
-  const t=h('<div class="toast"></div>');t.textContent=msg;
+  const t=h('<div class="toast" role="status"></div>');t.textContent=msg;
   const sliding=()=>[...document.querySelectorAll('.sheet,.pdf-overlay')].some(el=>el.getAnimations().some(animation=>animation.playState==='running'));
   // A save message is immediate while its sheet slides away; two different
   // motion styles must not compete for the same interaction.

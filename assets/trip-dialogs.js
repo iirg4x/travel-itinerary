@@ -1,4 +1,5 @@
 import { AppData } from './storage-repository.js';
+import { replaceTripPlan } from './data.js';
 import { tripDatePlan } from './dates.js';
 import { SpendingModel } from './spending-model.js';
 import { openSpendingChoiceDrawer, spendingCurrencyChoices } from './spending.js';
@@ -90,7 +91,7 @@ function app_openTripForm(trip, onDone, onCancel){
   const fail=message=>{error.textContent=message;error.hidden=false;};
   ui.$('.trip-detail-form').onsubmit=event=>{
     event.preventDefault();
-    return AppData.write(()=>{
+    return AppData.writeModal(ui,()=>{
       if(!ui.isCurrent())return;
       error.hidden=true;
       const meta={
@@ -161,7 +162,7 @@ function app_openJsonEditor(trip, onDone, onCancel){
       if(Array.isArray(obj)) obj=obj[0];
       let normalized; try{ normalized=this.store.normalizeTrip(obj); }catch(e){ toast(e.message||'Could not save'); return; }
       normalized.id = trip.id; // keep editing the same trip so expenses/checklist stay linked
-      try { this.store.update(trip.id, normalized); } catch(e){ toast(e.message || 'Could not save'); return; }
+      try { replaceTripPlan(this.store,trip.id,normalized); } catch(e){ toast(e.message || 'Could not save'); return; }
       ui.close(); toast('Itinerary updated'); onDone && onDone(trip.id);
     }));
     if (ui.focus) ui.focus('#jeExport');

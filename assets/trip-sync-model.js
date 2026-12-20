@@ -35,6 +35,43 @@ function decodeRemote(id,record){
   return {kind:record.kind,tripId:record.tripId,key:record.key,payload:record.payload};
 }
 const same=(a,b)=>a?.payload===b?.payload;
+// Older clients generated random IDs on first use. Only align two such
+// assignments if the old stop had no ID, the plans are otherwise identical,
+// and neither ID could belong to a different stop or an older progress row.
+function alignFirstVisits(base,local,remote){
+  let aligned=local;
+  for(const [id,left] of local){
+    const old=base.get(id),right=remote.get(id);
+    if(left.kind!=='trip'||!old||!right||same(left,right)||same(old,left)||same(old,right))continue;
+    const trip=JSON.parse(left.payload),before=JSON.parse(old.payload),other=JSON.parse(right.payload);
+    const stops=t=>t.days.flatMap(day=>day.timeline||[]);
+    const a=stops(trip),b=stops(other),previous=stops(before);
+    if(a.length!==b.length||a.length!==previous.length)continue;
+    const ids=rows=>rows.map(s=>s._visitId).filter(Boolean);
+    const localKeys=ids(a),remoteKeys=ids(b),existing=new Set(ids(previous));
+    if(localKeys.length!==new Set(localKeys).size||remoteKeys.length!==new Set(remoteKeys).size)continue;
+    const renames=new Map(),visitId=key=>recordId('stop',left.tripId,key);
+    for(let i=0;i<a.length;i++){
+      const from=a[i]._visitId,to=b[i]._visitId;
+      if(from===to||!safe(from)||!safe(to)||previous[i]._visitId||existing.has(from)||existing.has(to))continue;
+      if(localKeys.includes(to)||remoteKeys.includes(from)||base.has(visitId(from))||base.has(visitId(to))||
+        local.has(visitId(to))||remote.has(visitId(from)))continue;
+      renames.set(from,to);a[i]._visitId=to;
+    }
+    if(!renames.size)continue;
+    for(const stop of a)if(renames.has(stop.incomingTravelFromStopId))stop.incomingTravelFromStopId=renames.get(stop.incomingTravelFromStopId);
+    if(JSON.stringify(trip)!==right.payload)continue;
+    if(aligned===local)aligned=new Map(local);
+    aligned.set(id,right);
+    for(const [from,to] of renames){
+      const row=local.get(visitId(from));
+      if(!row)continue;
+      aligned.delete(visitId(from));
+      aligned.set(visitId(to),{...row,key:to});
+    }
+  }
+  return aligned;
+}
 // First-time imports and two offline check-offs can assign identities to
 // different stops on otherwise identical plans. Keep both assignments rather
 // than turning routine visit status into a competing itinerary edit.
@@ -63,6 +100,7 @@ function mergeStopIdentities(left,right){
 // import unique local records; a different version of the same record pauses
 // both sides rather than silently clobbering either version.
 function reconcile(base,local,remote){
+  local=alignFirstVisits(base,local,remote);
   const merged=new Map(),uploads=new Map(),conflicts=[];
   for(const id of new Set([...base.keys(),...local.keys(),...remote.keys()])){
     const old=base.get(id),left=local.get(id),right=remote.get(id);

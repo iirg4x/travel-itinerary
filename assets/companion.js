@@ -1,4 +1,5 @@
 import { openTripPreparation } from './trip-utilities.js';
+import { mountDayChecklist } from './data.js';
 import { isoLocal } from './dates.js';
 import { ItineraryModel } from './itinerary-model.js';
 import { googleStopURL, resolveMapLocations } from './map-locations.js';
@@ -11,7 +12,7 @@ import { timelineProgress } from './timeline-progress.js';
 import { attachDaySwipe } from './trip-day-swipe.js';
 import { mountTripEditing } from './trip-editor.js';
 import { cIcon, companionDayIndex, tripMainHeader, tripDaySelector, mountTripHeader, centerTripDay, mountTripDayAnchor, dayRailNavigation, companionURL, companionVisits, tripPath } from './trip-presenters.js';
-import { esc, svg, toast, uid } from './ui-primitives.js';
+import { esc, svg } from './ui-primitives.js';
 
 class CompanionTripView extends View {
  get itineraryEditor(){return true;}
@@ -157,18 +158,29 @@ class CompanionTripView extends View {
    canStart:()=>this.el.isConnected&&!this.app._activeSheet&&!this.app._closingSheet,
    step:direction=>selectDay((this.dayTarget??this.idx)+direction)
   });
-  this.el.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>AppData.write(()=>{
-   try{
-    const id=this.trip.id,snapshot=AppData.tripSnapshot();
-    AppData.checkTrip(snapshot,id,this.app.store);
-    const raw=JSON.parse(JSON.stringify(snapshot.trips[id])),staged={...snapshot.trips,[id]:raw};
-    const s=raw.days[this.idx].timeline[+b.dataset.visit],key='visited_'+id;
-    if(!s._visitId)s._visitId=uid();
-    const visits={...companionVisits(this.trip.id)};visits[s._visitId]=!visits[s._visitId];
-    AppData.publishTrips(this.app.store,snapshot,staged,{[key]:JSON.stringify(visits)});
-    this.trip=this.app.store.get(this.trip.id);
-    if(this.el.isConnected)this.paintVisits(visits);
-   }catch(e){toast(e.message||'Could not save this visit');}
+  this.el.querySelectorAll('[data-visit]').forEach(b=>b.onclick=()=>AppData.writeAction(()=>{
+   const id=this.trip.id,store=this.app.store,trip=AppData.currentTrip(store,id);
+   const di=this.idx,si=Number(b.dataset.visit),stop=trip.days[di]?.timeline?.[si];
+   if(!stop||JSON.stringify(stop)!==JSON.stringify(this.trip.days[di]?.timeline?.[si]))throw Error('This stop changed. Reopen the trip.');
+   const visits=companionVisits(id),key='visited_'+id;
+   let visitId=stop._visitId;
+   const duplicate=visitId&&trip.days.some((day,d)=>(day.timeline||[]).some((s,i)=>s._visitId===visitId&&(di!==d||si!==i)));
+   if(!AppData.validStopId(visitId)||duplicate){
+    // Only legacy plans need an atomic migration of the plan and progress.
+    const snapshot=AppData.tripSnapshot();
+    AppData.checkTrip(snapshot,id,store);
+    const staged=snapshot.trips[id];
+    AppData.identifyStops(staged,{fill:true,visits});
+    visitId=staged.days[di].timeline[si]._visitId;
+    visits[visitId]=!visits[visitId];
+    AppData.publishTrips(store,snapshot,snapshot.trips,{[key]:JSON.stringify(visits)});
+    this.trip=store.get(id);
+   }else{
+    visits[visitId]=!Object.hasOwn(visits,visitId)||!visits[visitId];
+    Storage.setJSON(key,visits);
+    globalThis.dispatchEvent?.(new Event('itinerary-records-changed'));
+   }
+   if(this.el.isConnected)this.paintVisits(visits);
   }));
   this._disposeDayAnchor?.();
   this._disposeDayAnchor=mountTripDayAnchor(this.el,{from:this.dayStripStart,smooth:Number.isFinite(this.dayStripStart)&&!AppMotion.reduced()});
@@ -212,7 +224,8 @@ function app_openDayInformation(t,i){
  ui.sheet.dataset.autosave='true';
  ui.$('#closeDayInfo').onclick=ui.close;
  ui.$('#shareDay').onclick=()=>{ui.close();this.openDayShare(t,i);};
- ui.sheet.querySelectorAll('[data-check]').forEach(c=>c.onchange=()=>{const values=[...ui.sheet.querySelectorAll('[data-check]:checked')].map(x=>+x.dataset.check);try{Storage.setJSON('chk_'+t.id+'_'+i,values);}catch(e){c.checked=!c.checked;toast(e.message);}});
+ const dispose=mountDayChecklist(this,t,i,ui.sheet);
+ ui.closed.then(dispose);
  ui.$('#editDayJSON').onclick=()=>{ui.close();this.openDayJsonEditor(t,i,()=>this.router.resolve({instant:true,keepScroll:true}));};
  ui.$('#editDayPlan').onclick=()=>{ui.close();this.router.go(tripPath(t.id,'day/'+(i+1)+'/edit'));};
  return ui;

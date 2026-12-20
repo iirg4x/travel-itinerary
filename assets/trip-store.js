@@ -205,6 +205,7 @@ function store_normalizeTrip(obj) {
     return result;
   });
   merged.prep=AppData.prepIds(merged.prep||[]);
+  AppData.identifyStops(merged);
   // Instantiate before any staged import (including a batch) can be committed.
   const candidate=new Trip(merged);
   if(!Number.isFinite(+candidate.start)||!Number.isFinite(+candidate.end))throw Error('Trip dates are invalid.');
@@ -221,6 +222,7 @@ function store_slug(name){
 };
 function provisionTrip(store,obj){
   const trip=store.normalizeTrip(obj),retired=AppData.retiredTripIds();
+  AppData.identifyStops(trip,{fill:true});
   if(retired.has(trip.id)||Object.hasOwn(store.trips,trip.id)||AppData.tripKeys(store.trips,trip.id).length) {
     const base=store.slug(trip.name);let id=base,suffix=2;
     while(retired.has(id)||Object.hasOwn(store.trips,id)||AppData.tripKeys(store.trips,id).length)id=base+'-'+suffix++;

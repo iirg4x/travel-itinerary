@@ -75,6 +75,7 @@ function app_applyBackupStorage(storage) {
   this._sessionLastDays = new Map();
   this._converterStates?.clear();
   this._converterDefaultTo?.clear();
+  this._spendingStates?.clear();
   // Reading positions belong to the previous data, not the restored backup.
   if (this.router) {
     this.router._scrollPositions?.clear();
@@ -124,13 +125,46 @@ function app_openImport(onDone) {
   return ui;
 };
 
-/* A single-day paste remains separate from whole-trip import. */
-function app_replaceDayJSON(tripId, index, obj) {
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj) || !String(obj.title || '').trim()) throw new Error('A day must have a title.');
-  const original = this.store.trips[tripId];
-  if (!original || !original.days[index]) throw new Error('Day not found.');
-  const day = this.store.normalizeTrip({ ...original, days: [obj] }).days[0];
-  const before = original.days[index];
+// Checkboxes are device-local. Serialize one intent with edits to the plan,
+// never a whole stale set of ticks from the currently displayed sheet.
+function mountDayChecklist(app,trip,index,root){
+  const key='chk_'+trip.id+'_'+index,day=trip.days[index];
+  const fields=[...root.querySelectorAll('.check-row input[type="checkbox"]')];
+  const read=()=>new Set(Storage.getJSON(key,[]));
+  const paint=()=>{
+    const saved=read();
+    fields.forEach((field,i)=>{
+      field.checked=saved.has(i);
+      field.closest('.check-row').classList.toggle('done',field.checked);
+    });
+  };
+  const checkDay=()=>{
+    const current=AppData.currentTrip(app.store,trip.id);
+    if(JSON.stringify(current.days[index])!==JSON.stringify(day))throw Error('This day changed. Reopen the trip before checking an item.');
+  };
+  fields.forEach((field,i)=>field.onchange=()=>{
+    const checked=field.checked;
+    return AppData.writeAction(()=>{
+      checkDay();
+      const saved=read();
+      if(checked)saved.add(i);else saved.delete(i);
+      Storage.setJSON(key,[...saved].sort((a,b)=>a-b));
+      paint();
+    },message=>{paint();toast(message);});
+  });
+  const refresh=event=>{
+    if(event.key!==key&&event.key!=='trips_v1'&&event.key!==null)return;
+    try{checkDay();paint();}
+    catch{
+      fields.forEach(field=>field.disabled=true);
+      toast('This day changed in another window. Reopen the trip.');
+    }
+  };
+  window.addEventListener('storage',refresh);
+  return ()=>window.removeEventListener('storage',refresh);
+}
+
+function preserveDayStops(before,day) {
   const oldStops = before.timeline || [];
   // Match unchanged occurrences one-to-one. Two stops can share every visible
   // field or coordinate without sharing their saved visited identity.
@@ -147,25 +181,77 @@ function app_replaceDayJSON(tripId, index, obj) {
     const old = oldStops[index];
     if (old._visitId) { stop._visitId = old._visitId; claimedIds.add(old._visitId); }
   });
-  const next = { ...original, days: original.days.slice() };
-  next.days[index] = day;
-  const snapshot=AppData.tripSnapshot();AppData.checkTrip(snapshot,tripId,this.store);
-  const trips = { ...snapshot.trips, [tripId]: next };
-  const key = 'chk_' + tripId + '_' + index;
-  const existing = Storage.get(key);
-  const writes = {};
-  if (existing) {
-    const checked = Storage.getJSON(key, []);
-    const used = new Set();
-    const remapped = checked.map(oldIndex => {
-      const text = (before.checklist || [])[oldIndex];
-      const newIndex = (day.checklist || []).findIndex((value, i) => value === text && !used.has(i));
-      if (newIndex >= 0) used.add(newIndex);
-      return newIndex;
-    }).filter(i => i >= 0);
-    writes[key] = JSON.stringify(remapped);
+  updateDerivedDayRoute(day,oldStops);
+}
+
+// Prefer a supplied identifier, then match unique days across the entire
+// replacement. Never transfer a tick solely because two days share an index.
+function matchDays(previous,next){
+  const pairs=new Map(),used=new Set();
+  for(const key of [d=>d.id,d=>d.date&&JSON.stringify([d.date,d.title]),d=>d.title,d=>d.date]){
+    const unique=(days,skip)=>{
+      const result=new Map();
+      days.forEach((day,i)=>{
+        const value=key(day);
+        if(value&&!skip.has(i))result.set(value,result.has(value)?null:i);
+      });
+      return result;
+    };
+    const old=unique(previous,pairs),fresh=unique(next,used);
+    for(const [value,i] of old){
+      const j=fresh.get(value);
+      if(i==null||j==null)continue;
+      if(previous[i].id&&next[j].id&&previous[i].id!==next[j].id)continue;
+      pairs.set(i,j);used.add(j);
+    }
   }
-  AppData.publishTrips(this.store,snapshot,trips,writes);
+  return pairs;
+}
+
+// Match every occurrence, including unchecked ones. Otherwise the second
+// "Water" can become the first "Water" when a new task is inserted.
+function remapChecks(before,after,checked){
+  const indices=(list,text)=>list.flatMap((value,i)=>text===value?[i]:[]);
+  const saved=[],ambiguous=[];
+  for(const i of checked){
+    const text=before[i],old=indices(before,text),next=indices(after,text);
+    if(!next.length)continue;
+    if(next.length!==old.length){ambiguous.push(text);continue;}
+    saved.push(next[old.indexOf(i)]);
+  }
+  return {saved:saved.sort((a,b)=>a-b),ambiguous};
+}
+
+function replaceTripPlan(store,id,next,onlyDay){
+  const original=store.trips[id],writes={},removals=[];
+  const pairs=onlyDay==null?matchDays(original.days,next.days):new Map([[onlyDay,onlyDay]]);
+  const key=i=>'chk_'+id+'_'+i;
+  let uncertain=0;
+  original.days.forEach((day,i)=>{
+    if(onlyDay!=null&&i!==onlyDay)return;
+    const j=pairs.get(i),target=next.days[j];
+    if(target)preserveDayStops(day,target);
+    const checked=Storage.getJSON(key(i),[]);
+    if(Storage.get(key(i))!=null)removals.push(key(i));
+    if(!checked.length)return;
+    if(!target){uncertain+=checked.length;return;}
+    const {saved,ambiguous}=remapChecks(day.checklist||[],target.checklist||[],checked);
+    uncertain+=ambiguous.length;
+    if(saved.length)writes[key(j)]=JSON.stringify(saved);
+  });
+  if(uncertain&&!confirm('Could not match '+uncertain+' checked item(s) to the edited days. Save and clear those checks?'))throw Error('Changes not saved. Your draft is still here.');
+  AppData.identifyStops(next,{onlyDay,visits:Storage.getJSON('visited_'+id,{})});
+  store.update(id,next,writes,removals);
+}
+
+/* A single-day paste remains separate from whole-trip import. */
+function app_replaceDayJSON(tripId, index, obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj) || !String(obj.title || '').trim()) throw new Error('A day must have a title.');
+  const original = this.store.trips[tripId];
+  if (!original || !original.days[index]) throw new Error('Day not found.');
+  const next = { ...original, days: original.days.slice() };
+  next.days[index] = this.store.normalizeTrip({ ...original, days: [obj] }).days[0];
+  replaceTripPlan(this.store,tripId,next,index);
   return index;
 };
 
@@ -180,4 +266,4 @@ function updateDerivedDayRoute (day, previousTimeline) {
   }
 };
 
-export { app_applyBackupStorage, app_deleteDayWithProgress, app_deleteStop, app_importTripJSON, app_openImport, app_replaceDayJSON, updateDerivedDayRoute };
+export { app_applyBackupStorage, app_deleteDayWithProgress, app_deleteStop, app_importTripJSON, app_openImport, app_replaceDayJSON, matchDays, mountDayChecklist, remapChecks, replaceTripPlan, updateDerivedDayRoute };
