@@ -316,6 +316,26 @@ async function run(engine,base){
       assert.equal((await saved('trips_v1'))['city-break'].days.length,2);
       assert.equal((await saved('expenses_city-break'))[0].date,'2027-05-10');
     });
+    await scenario('custom dates are selectable before leaving the end date field',async({p,loc,click,saved})=>{
+      await click('#tripMenuTrigger');await click('#tmEdit');
+      await loc('#tfStart').fill('2027-05-10');await loc('#tfEnd').fill('2027-05-14');
+      await loc('#tfKeepDates').waitFor();
+      await loc('#tfKeepDates').check();await click('#tfSave');await loc('#tfSave').waitFor({state:'detached'});
+      assert.deepEqual((await saved('trips_v1')).spring.days.map(d=>d.date),['2027-04-05','2027-04-10','2027-04-15']);
+      await click('#dayTools');await click('#shareDay');
+      assert.match(await loc('.day-share-preview').innerText(),/2027-04-10/);
+      await click('#dayShareClose');await loc('#dayShareClose').waitFor({state:'detached'});
+      if(await loc('#closeDayInfo').count())await click('#closeDayInfo');
+      await click('[data-tab=map]');
+      assert.match(await loc('[data-day][aria-current=date]').getAttribute('aria-label'),/April 10/);
+      await click('[data-tab=spend]');await click('#spendFloatingAdd');
+      assert.equal(await loc('#exDate').inputValue(),'2027-04-10');
+      assert.equal((await saved('expenses_spring'))[0].date,'2027-04-06');
+    },{hash:'#/trip/spring/day/2',seed:{
+      trips_v1:JSON.stringify({spring:{...sample,endDate:'2027-04-15',
+        days:sample.days.map((d,i)=>({...d,date:['2027-04-05','2027-04-10','2027-04-15'][i]}))}}),
+      expenses_spring:JSON.stringify([{id:'old',amt:90,date:'2027-04-06',cur:'AED'}])
+    }});
     await scenario('unknown conversion stays unknown in report',async({loc,click,importFile})=>{
       await importFile(sample);await click('[data-tab="spend"]');await click('#spendFloatingAdd');
       await loc('#exAmt').fill('100');await click('#exSave');await click('[data-all-days]');await click('#spendPDF');

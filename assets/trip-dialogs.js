@@ -75,7 +75,12 @@ function app_openTripForm(trip, onDone, onCancel){
   keepDates.onchange=previewPlan;
   for(const id of ['tfStart','tfEnd']){
     const date=ui.$('#'+id);
-    date.onchange=()=>{date.parentElement.querySelector('[data-date-print]').textContent=tripFormDate(date.value);previewPlan();};
+    // WebKit can delay change until focus leaves the field. Show the
+    // existing-schedule option before the user's next tap can submit.
+    date.oninput=date.onchange=()=>{
+      date.parentElement.querySelector('[data-date-print]').textContent=tripFormDate(date.value);
+      previewPlan();
+    };
   }
   function bindCurrency(id,label,get,set){
     const trigger=ui.$('#'+id);
