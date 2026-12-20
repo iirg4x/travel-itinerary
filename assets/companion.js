@@ -2,7 +2,7 @@ import { openTripPreparation } from './trip-utilities.js';
 import { mountDayChecklist } from './data.js';
 import { isoLocal } from './dates.js';
 import { ItineraryModel } from './itinerary-model.js';
-import { googleStopURL, resolveMapLocations } from './map-locations.js';
+import { googleStopURL, prepareMapLocations, resolveMapLocations } from './map-locations.js';
 import { AppMotion } from './motion.js';
 import { optionalStop, placeIconFor, placeIconSVG, stopDisplayLabel } from './place-icons.js';
 import { View } from './router.js';
@@ -21,6 +21,7 @@ class CompanionTripView extends View {
   this.idx=this.trip?(p.n?Math.max(0,Math.min(this.trip.dayCount-1,(parseInt(p.n,10)||1)-1)):companionDayIndex(app,this.trip)):0;
   if(this.trip){app.setLastDay(p.id,this.idx);app.store.setActive(p.id);}
  }
+ prepare(){return prepareMapLocations(this.trip?.days[this.idx],this.trip);}
  build(){const el=super.build();el.classList.add('companion-view','trip-view');return el;}
  render(){
   const t=this.trip;if(!t)return this.app.notFound();

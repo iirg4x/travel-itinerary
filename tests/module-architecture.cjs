@@ -25,6 +25,11 @@ function traverse(name) {
   visited.add(name);
 }
 traverse('boot.js');
+const hints=[...html.matchAll(/<link rel="modulepreload" href="assets\/([^"]+)">/g)].map(m=>m[1]);
+assert.deepEqual(new Set(hints),visited,'preload precisely the static application graph');
+assert.equal(visited.has('swiss-places-data.js'),false,'the large catalog stays out of library startup');
+assert.ok(source('swiss-places.js').includes("import('./swiss-places-data.js')"));
+traverse('swiss-places-data.js');
 assert.equal(visited.size,names.length-1,'no orphan runtime modules aside from the pre-paint script');
 const {App}=require('../assets/app.js');
 assert.equal(typeof App,'function','link the production module graph without a browser');

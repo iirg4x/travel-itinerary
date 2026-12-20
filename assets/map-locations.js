@@ -1,4 +1,4 @@
-import { swissPlace } from './swiss-places.js';
+import { loadSwissPlaces, swissPlace } from './swiss-places.js';
 
 function mapNumber(value){
   if(typeof value==='number')return value;
@@ -45,6 +45,11 @@ function explicitPoint(stop){
 }
 function swissContext(value){
   return /(?:^| )(?:ch|swiss|switzerland|suisse|schweiz|svizzera|liechtenstein)(?: |$)/.test(normalizeName(value));
+}
+function prepareMapLocations(day,trip={}){
+  if(!day)return;
+  if([trip.country,trip.name,day.country,day.town].some(swissContext)||
+    (day.timeline||[]).some(s=>swissContext(s.placeQuery||s.location?.name||s.location||s.label)))return loadSwissPlaces();
 }
 function localName(value,inSwissContext){
   const name=normalizeName(value);
@@ -112,4 +117,4 @@ function googleStopURL(stop,{point,placeName,pinSource,area,subarea,town,country
   const result=search(parts.join(', ').slice(0,260));
   return result.length<=2048?result:search(query.slice(0,160));
 }
-export { coordinatePair, coordinatesInLink, googleStopURL, pairText, resolveMapLocations };
+export { coordinatePair, coordinatesInLink, googleStopURL, pairText, prepareMapLocations, resolveMapLocations };

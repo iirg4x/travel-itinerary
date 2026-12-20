@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 (async()=>{
-  const {coordinatePair,coordinatesInLink,resolveMapLocations}=await import('../assets/map-locations.js');
+  const {coordinatePair,coordinatesInLink,prepareMapLocations,resolveMapLocations}=await import('../assets/map-locations.js');
   assert.deepEqual(coordinatePair(' 46.2 ','+6.1'),[46.2,6.1]);
   assert.equal(coordinatePair(null,null),null);
   assert.equal(coordinatePair('',false),null);
@@ -14,6 +14,8 @@ const assert=require('node:assert/strict');
   const trip={name:'Switzerland vacation'};
   const day={town:'Vevey',timeline:[{label:'Geneva Airport — arrivals'},{placeQuery:'Chillon Castle Veytaux'},
     {placeQuery:'Geneva Airport, France'},{label:'Unspecified dinner'},{placeQuery:'Geneva Airport',lat:47,lon:8}]};
+  assert.equal(prepareMapLocations({timeline:[{label:'Hotel'}]},{name:'Japan'}),undefined);
+  await prepareMapLocations(day,trip);
   const snapshot=JSON.stringify(day),resolved=resolveMapLocations(day,trip);
   assert(resolved.center&&Math.abs(resolved.center[0]-46.46)<.04);
   assert.deepEqual(resolved.pins.map(p=>p.source),['recognized','recognized',null,null,'saved']);

@@ -3,10 +3,10 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v159-c8d88c3073a1aa61a20e00dc';
+const SHELL_CACHE = 'swiss-shell-v159-2ab5d59172c7137b3b80a92d';
 const SHELL_INTEGRITY = Object.freeze({
-  "./": "0b43ffe469c71e8508679fbeb83c09b9ac9aae739d0f93b1fd4f4e419edc97ce",
-  "./index.html": "0b43ffe469c71e8508679fbeb83c09b9ac9aae739d0f93b1fd4f4e419edc97ce",
+  "./": "a481a6910a73b1d2bc0a9343f2e54a816a7262555f6e7dadcd3c2b6e7345129c",
+  "./index.html": "a481a6910a73b1d2bc0a9343f2e54a816a7262555f6e7dadcd3c2b6e7345129c",
   "./manifest.json": "0df549072ebc145942564d8156d6ddf641f5abb934a9567becc0a04eb8f59c8e",
   "./AI_JSON_GUIDE.md": "256a6a807105c0e3d2e5e07a944026f58cf21843018f4183d8d5dd09d550769a",
   "./assets/legacy.css": "7a3642b7601e113d173f590c65ae577e0983335e8919443065edfa883d862355",
@@ -27,8 +27,8 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/app.js": "c220b7329f8db51fc1714a0ddfcec0b8e58b529f97d4e54a4d4a49f5d89ae102",
   "./assets/dates.js": "6d92501a3d07be94afdf4564d75b257ea1a2173d9603d2c5a225ed5c1ff490d0",
   "./assets/exchange-rates.js": "e8e11dd6a1b3bc9e92e9a699807090c30c3384ae37d901f58c599f2e8f6dc00a",
-  "./assets/map-view.js": "422073428a1af2f688469b7b107f57a372e7367384aa7cdb7adc17838b7ce45c",
-  "./assets/router.js": "d5ae7bcdc58384f7342463b0d55cb559381bee0c0ed7ef37d6a3f81bb1da6da9",
+  "./assets/map-view.js": "7f2f12723fbc22712f6bfe146e87024883c9a7ed0db31b03da0fc8190241d234",
+  "./assets/router.js": "49591f32b04cdf5d389c926b7dc49325b5eceb685ebcfe10837d81d03ee039ab",
   "./assets/sheet-dialog.js": "a394be8b16977356e8320f21424e0a8dfc78982a8ce831b46bcb7635a452e712",
   "./assets/sheet-drag.js": "b1bc87421fa081fe4d5dcfdbabcd7469f53ece6d77bf3ba38652571cd161c1d3",
   "./assets/spending-report.js": "ea7a7ed7d4fdb05d15c8ae0dba5901ccabd76d5d9f8ab305fd6c1d5f1be49843",
@@ -49,10 +49,10 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/data.js": "e97f98fe19b3d5e3a89be13d3c9f8bdb7292a7f03fafab85dc0828435a8ce5be",
   "./assets/itinerary-model.js": "f0992a8ba6ce412fcf4525463a0064006e8e5aa32f8918a45e8c5975e46a1ac8",
   "./assets/place-icons.js": "7a71e0528323d0e5a5624c6a28db92569e0c63468010625f14e4b98e5ac21090",
-  "./assets/companion.js": "be575f8c79fc7b9d97a591848ef3fb75008e29d2cb043fbc41e0e67a38891b50",
+  "./assets/companion.js": "7a8e1d42d5f2036ad94566a59c78386f1f09b2a91bba1ecd6a2c8facb125729e",
   "./assets/map-card-swipe.js": "84ca320870ba34980fd06b512dbeace4a3be840ac3d76c2d31196c29b2ee31e3",
-  "./assets/map-locations.js": "f50f421c352f976a2d705f6d1b98d705daba827fc92e5d882da2cc38a24c4631",
-  "./assets/swiss-places.js": "d074fb53629d6840bee2897893cdfbe658bf4d8f129f57b7c7d9f0ec85223011",
+  "./assets/map-locations.js": "d899736fd0c73ae2225f582f1d5052a6e42826b808fdf5f593153bf8ab97026f",
+  "./assets/swiss-places.js": "db62ec8ff760d3498362c019d63f4366dd80b7752871ba2edacc57a002ed8e2a",
   "./assets/swiss-places-data.js": "ffb7e39c097cefdee739d0c8b1e59c41f9e62acf347b073d7480c49e5cccd491",
   "./assets/map-atlas.js": "b3d9838f0eaf1c898c1818c1621c94f8d722abdd21fa65b994d706821f596339",
   "./assets/map-basemap.js": "b9d634c8c6d6235d2c0d3f600302165b6b2785e8a3c9bbd979ba361543ac93da",
@@ -86,9 +86,9 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/vendor/leaflet/images/layers.png": "1dbbe9d028e292f36fcba8f8b3a28d5e8932754fc2215b9ac69e4cdecf5107c6",
   "./assets/vendor/leaflet/images/layers-2x.png": "066daca850d8ffbef007af00b06eac0015728dee279c51f3cb6c716df7c42edf",
   "./icons/icon-192.png": "ecd26227a22046f15e9004520843676e6fdda1f769a79223cfe5d608f5314091",
-  "./icons/icon-512.png": "a9280c39dda4b28e34526a2400ca61ddc16ded3183ad43306ed5746e34e59f85",
+  "./icons/icon-512.png": "56025067a9bf759cc0e4e175bcdc1af73ab63d19a241cc86252c06bcab53a994",
   "./icons/icon-192-maskable.png": "7cffcac36cdd49363fe00940e212afb5572520b3ca4efa3a6eaec306e4e66ce7",
-  "./icons/icon-512-maskable.png": "808f62c8e37a69c4928dfa74cb2767146d8c93868efd4186c6e272ec7d8289c5",
+  "./icons/icon-512-maskable.png": "763884bb6c9de0801510674acbe22379c00395d9691a274410d587c50216b63a",
   "./icons/apple-touch-icon.png": "e5790fec816b596d9a533f61e4c4074e2588c96f7954f9a29eba7e621c32f229",
   "./icons/favicon-32.png": "ba57d8189684f0baf767e8db222eecc2b714e2da616fdfd7261a89ad4cd2e955",
   "./assets/trip-sync.js": "fdb3c031d8cb66046ccaa543fe6531ccb1d1f68bcfb98f29b2fe373cd619f937",
@@ -134,27 +134,48 @@ async function verifyShellAsset(path, bytes) {
   if (actual !== SHELL_INTEGRITY[path]) throw new Error('Shell integrity mismatch: ' + path);
 }
 
+async function checkedResponse(path,response) {
+  if (!response.ok) throw new Error('Shell asset unavailable: ' + path);
+  const headers=new Headers(response.headers);
+  if (/\.(js|css|png)$/.test(path) && /text\/html/i.test(headers.get('content-type') || '')) {
+    throw new Error('Unexpected HTML for shell asset: ' + path);
+  }
+  const bytes=await response.arrayBuffer();
+  await verifyShellAsset(path,bytes);
+  // Fetch decodes compressed bodies. Keep the original MIME type but remove
+  // transport headers that no longer describe the buffered bytes.
+  headers.delete('content-encoding');
+  headers.delete('content-length');
+  return new Response(bytes,{status:response.status,statusText:response.statusText,headers});
+}
+
+async function obtainShellAsset(path,previous) {
+  const url=new URL(path,scopeURL);
+  if(previous){
+    try{
+      const prior=await previous.match(url);
+      if(prior)return await checkedResponse(path,prior);
+    }catch{/* Missing, stale or damaged previous release. Try the browser cache. */}
+  }
+  // Foreground modules and styles often just finished downloading. Reuse
+  // HTTP cache bytes only after checking this release's expected digest.
+  const request=cache=>new Request(url,{cache,credentials:'same-origin'});
+  try{return await checkedResponse(path,await fetch(request('force-cache')));}
+  catch{return checkedResponse(path,await fetch(request('reload')));}
+}
+
 async function installShell() {
-  // Fetch every required asset before committing anything to the new cache.
-  // Never suppress a failed download: the old worker/cache remain usable.
+  // Never publish an incomplete release or mutate the worker serving open
+  // editors. The root and index.html are two keys for the same document.
   try {
+    const prior=(await caches.keys()).reverse().find(name=>name.startsWith('swiss-shell-')&&name!==SHELL_CACHE);
+    const previous=prior?await caches.open(prior):null;
+    const index=obtainShellAsset('./',previous);
     const entries = await Promise.all(SHELL_ASSETS.map(async path => {
-      const request = new Request(new URL(path, scopeURL), { cache: 'reload', credentials: 'same-origin' });
-      const response = await fetch(request);
-      if (!response.ok) throw new Error('Shell asset unavailable: ' + path);
-      const contentType = response.headers.get('content-type') || '';
-      if (/\.(js|css|png)$/.test(path) && /text\/html/i.test(contentType)) {
-        throw new Error('Unexpected HTML for shell asset: ' + path);
-      }
-      // Consume each body before waiting for the other downloads so connection
-      // slots are released even when a large asset streams slowly.
-      const bytes = await response.arrayBuffer();
-      await verifyShellAsset(path, bytes);
-      const headers = new Headers(response.headers);
-      // Fetch decodes compressed bodies; the buffered response is now unencoded.
-      headers.delete('content-encoding');
-      headers.delete('content-length');
-      return [request, new Response(bytes, { status: response.status, statusText: response.statusText, headers })];
+      const request=new Request(new URL(path,scopeURL));
+      if(path==='./')return [request,await index];
+      if(path==='./index.html'&&SHELL_INTEGRITY[path]===SHELL_INTEGRITY['./'])return [request,(await index).clone()];
+      return [request,await obtainShellAsset(path,previous)];
     }));
     const cache = await caches.open(SHELL_CACHE);
     const writes = await Promise.allSettled(entries.map(([request, response]) => cache.put(request, response)));

@@ -1,6 +1,6 @@
 import { attachMapCardSwipe } from './map-card-swipe.js';
 import { ItineraryModel } from './itinerary-model.js';
-import { googleStopURL, resolveMapLocations } from './map-locations.js';
+import { googleStopURL, prepareMapLocations, resolveMapLocations } from './map-locations.js';
 import { connectBasemap } from './map-basemap.js';
 import { AppMotion } from './motion.js';
 import { View } from './router.js';
@@ -32,6 +32,7 @@ class MapView extends View {
     if(count)app.setLastDay(p.id,this.focus);
     this._markers=new Map();this._mappedByKey=new Map();this._mounted=false;this.selected=0;
   }
+  prepare(){return prepareMapLocations(this.trip?.days[this.focus],this.trip);}
   build(){const el=super.build();el.classList.add('map-route','companion-view');if(this.trip)this._paintSelection();return el;}
   _records(){
     const day=this.trip?.days[this.focus];

@@ -52,6 +52,18 @@ async function run(engine,base){
   }
   try{
     const seed={trips_v1:JSON.stringify({spring:sample})},hash='#/trip/spring/day/1';
+    await scenario('only a Swiss itinerary loads the offline place index',async({p,click,loc,saved})=>{
+      const requests=()=>p.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.endsWith('/swiss-places-data.js')).length);
+      await loc('#libraryImport').waitFor();assert.equal(await requests(),0);
+      await click('#libraryImport');await click('#openJapanExample');await loc('#dayTools').waitFor();
+      await click('[data-tab="map"]');await loc('.map-card').waitFor();assert.equal(await requests(),0);
+      await p.goto(base+'#/trip/spring/map/1');await p.reload();
+      await loc('.online-map-canvas[data-coverage=atlas]').waitFor();
+      assert.equal(await loc('#outlet .itinerary-map-marker').count(),2);
+      assert.equal(await requests(),1);
+      assert.equal((await saved('trips_v1')).spring.days[0].timeline[0].lat,undefined);
+    },{seed:{trips_v1:JSON.stringify({spring:{...sample,name:'Switzerland',days:[{title:'Arrivals',
+      timeline:[{label:'Geneva Airport'},{label:'Chillon Castle'}]}]}})}});
     await scenario('preparation and summary are discoverable and retain the selected day',async({p,click,loc,importFile})=>{
       const japan=JSON.parse(fs.readFileSync(path.join(root,'assets/examples/japan-example.json'),'utf8'));
       await importFile(japan);await click('[data-day="2"]');await click('#tripMenuTrigger');
@@ -187,6 +199,24 @@ async function run(engine,base){
       await loc('#exSave').waitFor({state:'detached'});
       const rows=await saved('expenses_spring');assert.equal(rows.length,1);assert.equal(rows[0].date,'2027-04-06');
     },{seed:{...seed,expenses_spring:JSON.stringify([{id:'pending',amt:12,cur:'AED',cat:'food'}])},hash:'#/trip/spring/spend'});
+    await scenario('restore resets the active search and filters before rendering',async({p,click,loc})=>{
+      for(const id of ['spring','another']){
+        await click('[data-all-days]');await click('#spendSeeAll');
+        await click('#spendCategoryFilter');await click('[data-spend-choice]:not([data-spend-choice="all"])');
+        await loc('#spendSearch').fill('no match');
+        await loc('#spendResultCount').filter({hasText:'0 expenses'}).waitFor();
+        await click('[data-tab="trip"]');await click('#tripSwitch');
+        await click('#libraryImport');await click('#restoreBackup');
+        const storage={trips_v1:JSON.stringify({[id]:{...sample,id}}),last_route:'/trip/'+id+'/spend',
+          ['expenses_'+id]:JSON.stringify([{id:'saved-'+id,amt:70,cur:'AED',cat:'transport',date:'2027-04-05',note:'Airport'}])};
+        await loc('#restoreFile').setInputFiles({name:'restore.json',mimeType:'application/json',
+          buffer:Buffer.from(JSON.stringify({format:'travel-itinerary-backup',version:1,storage}))});
+        await click('#restoreGo');await loc('#restoreGo').waitFor({state:'detached'});
+        const receipt=loc('[data-expense-id="saved-'+id+'"]');
+        await receipt.waitFor();assert.match(await receipt.innerText(),/Airport/);
+        await p.reload();await receipt.waitFor();assert.equal(await receipt.count(),1);
+      }
+    },{seed:{...seed,expenses_spring:JSON.stringify([{id:'old',amt:12,cur:'AED',cat:'food'}])},hash:'#/trip/spring/spend'});
     const inject=context=>context.addInitScript(()=>{
       const open=indexedDB.open.bind(indexedDB),transaction=IDBDatabase.prototype.transaction;
       indexedDB.open=function(name,...args){

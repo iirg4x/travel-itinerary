@@ -1,4 +1,15 @@
-import { aliases, entries } from './swiss-places-data.js';
+// The full catalog remains in the verified offline shell. Loading its data
+// and building the index are deferred until a matching itinerary needs it.
+let catalog,loading;
+function loadSwissPlaces(){
+  if(catalog)return;
+  if(!loading)loading=import('./swiss-places-data.js').then(data=>{catalog=data;}).catch(()=>{
+    // A first visit on a flaky connection still has coordinates and place
+    // links. No guesses or partially built names are persisted.
+    loading=null;
+  });
+  return loading;
+}
 
 /* Locally indexed official place names. Deliberately no fuzzy ranking,
    network geocoder, or matching arbitrary words against settlement names. */
@@ -6,7 +17,7 @@ let index;
 function named(key,kind){
   if(!index){
     index=new Map();
-    for(const [name,category,lat,lon] of entries){
+    for(const [name,category,lat,lon] of catalog.entries){
       if(!index.has(name))index.set(name,[]);
       index.get(name).push({kind:category,point:[lat,lon]});
     }
@@ -21,9 +32,9 @@ function unique(points){
   return start&&points.every(item=>near(item.point,start,.65))?start:null;
 }
 function swissPlace(key){
-  if(!key)return null;
+  if(!key||!catalog)return null;
   const matches=[];
-  for(const [name,keys,lat,lon] of aliases){
+  for(const [name,keys,lat,lon] of catalog.aliases){
     for(const alias of keys){
       const contextualSuffix=key.startsWith(alias+' ')?key.slice(alias.length+1):'';
       const anchored=contextualSuffix&&named(contextualSuffix,'town').some(town=>near(town.point,[lat,lon],24));
@@ -54,4 +65,4 @@ function swissPlace(key){
   }
   return null;
 }
-export { swissPlace };
+export { loadSwissPlaces, swissPlace };

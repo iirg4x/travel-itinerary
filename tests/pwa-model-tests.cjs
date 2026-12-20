@@ -64,6 +64,24 @@ function setupPage({ editing = false, focus = false, ticketBusy = false, control
 (async () => {
   await test('complete install precaches all declared local assets without skipWaiting', async () => {
     const w = setupWorker(); await w.fire('install'); assert.equal(w.stores.get(w.shell).size, vm.runInContext('SHELL_ASSETS.length', w.context)); assert.equal(w.state.skip, 0); assert(w.state.fetched.every(x => x.startsWith('https://example.test/travel-itinerary/')));
+    assert.equal(w.state.fetched.length,w.stores.get(w.shell).size-1,'the two HTML aliases share one download');
+  });
+  await test('update reuses verified prior files and reloads only stale HTTP cache entries',async()=>{
+    const w=setupWorker(),old=w.cache('swiss-shell-v90'),hits=[];
+    await old.put('./assets/app.js',new Response(fs.readFileSync(root+'/assets/app.js'),{headers:{'content-type':'text/javascript'}}));
+    await old.put('./assets/boot.js',new Response('old'));
+    const transport=w.context.fetch;
+    w.context.fetch=async request=>{
+      hits.push([request.url,request.cache]);
+      if(request.url.endsWith('/assets/boot.js')&&request.cache==='force-cache')return new Response('old');
+      return transport(request);
+    };
+    await w.fire('install');
+    assert(!hits.some(([url])=>url.endsWith('/assets/app.js')));
+    assert.deepEqual(hits.filter(([,mode])=>mode==='reload').map(([url])=>new URL(url).pathname),['/travel-itinerary/assets/boot.js']);
+    assert.equal(await (await old.match('./assets/boot.js')).text(),'old');
+    assert.equal(await (await w.cache(w.shell).match('./assets/boot.js')).text(),fs.readFileSync(root+'/assets/boot.js','utf8'));
+    await w.fire('activate');assert.equal(w.state.claim,1);
   });
   await test('missing script rejects install and preserves the old shell', async () => {
     const w = setupWorker(); await w.cache('swiss-shell-v69').put('./index.html', new Response('old')); w.state.fail = '/assets/companion.js'; await assert.rejects(w.fire('install')); assert(w.stores.has('swiss-shell-v69')); assert(!w.stores.has(w.shell));

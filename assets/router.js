@@ -155,8 +155,10 @@ class Router {
     // real exit alive, including when another destination interrupts it.
     const sheet=this.app._activeSheet||this.app._closingSheet;
     const leavingSheet=sheet&&(!opts?.instant||this._renderPath!==path);
-    this._transitionPromise=leavingSheet
-      ? Promise.resolve(sheet.close({forNavigation:true,restoreFocus:false})).then(change)
+    const ready=view.prepare?.();
+    const closing=leavingSheet&&sheet.close({forNavigation:true,restoreFocus:false});
+    this._transitionPromise=ready||leavingSheet
+      ? Promise.all([ready,closing]).then(change)
       : Promise.resolve(change());
   }
 

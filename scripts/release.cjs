@@ -16,6 +16,23 @@ function regularFile(relative) {
   }
   return file;
 }
+function startupModules(write) {
+  const file=regularFile('index.html'),html=fs.readFileSync(file,'utf8');
+  const block=/<!-- BEGIN STARTUP MODULES -->[\s\S]*?<!-- END STARTUP MODULES -->/;
+  if(!block.test(html))throw Error('Missing startup module markers.');
+  // Keep the static module graph discoverable in the initial HTML response.
+  // Optional dynamic imports and the Firebase CDN never enter this list.
+  const files=new Set(['boot.js']);
+  for(const name of files){
+    const code=fs.readFileSync(regularFile('assets/'+name),'utf8');
+    for(const [,dep] of code.matchAll(/^import .+? from '\.\/([\w.-]+\.js)';$/gm))files.add(dep);
+  }
+  const hints=[...files].map(name=>'<link rel="modulepreload" href="assets/'+name+'">');
+  const updated=html.replace(block,['<!-- BEGIN STARTUP MODULES -->',...hints,'<!-- END STARTUP MODULES -->'].join('\n'));
+  if(updated===html)return;
+  if(!write)throw Error('Startup module hints are stale. Run node scripts/release.cjs --write.');
+  fs.writeFileSync(file,updated);
+}
 function details(source) {
   const list = /^const SHELL_ASSETS = \[([\s\S]*?)\];/m.exec(source);
   if (!list) throw new Error('Missing SHELL_ASSETS in service-worker.js');
@@ -55,6 +72,7 @@ function details(source) {
   return { files, expected: source.replace(generatedPattern, block) };
 }
 function main([command, directory]) {
+  startupModules(command==='--write');
   const source = fs.readFileSync(worker, 'utf8');
   const { files, expected } = details(source);
   if (command === '--write') {
