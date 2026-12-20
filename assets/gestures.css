@@ -1,9 +1,10 @@
-/* Ordinary app surfaces pan without browser zoom or a long-press
-   callout. Editable fields keep their native text controls. */
-html {overscroll-behavior:none;touch-action:pan-x pan-y;}
+/* Allow native pan and pinch zoom. Editable fields keep text controls. */
+html {overscroll-behavior:none;touch-action:manipulation;}
 :is(.view-outlet,.sheet,.tabbar,.pdf-overlay) {-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
 :is(.view-outlet,.sheet,.tabbar,.pdf-overlay) :is(a,button,img) {-webkit-touch-callout:none;}
 :is(input,textarea,select,[contenteditable="true"]) {-webkit-touch-callout:default;-webkit-user-select:text;user-select:text;}
-.sheet-scroll,.pdf-scroll,.day-share-preview {touch-action:pan-x pan-y;}
+.sheet-scroll,.pdf-scroll,.day-share-preview {touch-action:manipulation;}
 .day-selector {overscroll-behavior-x:none;}
+/* At magnification, a horizontal drag pans the page instead of changing days. */
+html[data-page-zoomed] :is(.trip-view,.spending-view,.day-selector.day-slider,.tabbar,.tabbar .tab,.tabbar .tab-selection,.map-card){touch-action:manipulation;}
 .sheet-scroll,.pdf-scroll,.day-share-preview,.sheet textarea,.tabbar {overscroll-behavior:none;}

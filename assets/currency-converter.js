@@ -74,11 +74,12 @@ class CompactConverterView extends View {
           <a class="converter-credit" href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" aria-label="Rates by Exchange Rate API" title="Rates by Exchange Rate API"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".65" fill="currentColor" stroke="none"/></svg><span class="sr-only">Rates by Exchange Rate API</span></a>
           <button type="button" class="converter-clear" data-converter-key="clear">Clear</button>
           ${spendingChoiceTrigger('converterFrom','From currency',this.from,this.from,true)}
-          <div class="converter-quantity"><input id="converterAmount" class="converter-amount" type="text" inputmode="none" autocomplete="off" spellcheck="false" value="${esc(this.state.amount)}" placeholder="0" aria-label="From amount" aria-describedby="converterError"></div>
+          <div class="converter-quantity"><input id="converterAmount" class="converter-amount" type="text" inputmode="none" autocomplete="off" spellcheck="false" value="${esc(this.state.amount)}" placeholder="0" aria-label="From amount" aria-describedby="converterRate converterError"></div>
         </div>
         <div class="converter-card converter-card-output">
           ${spendingChoiceTrigger('converterTo','To currency',this.to,this.to,true)}
-          <div class="converter-quantity"><input id="converterResult" class="converter-result" type="text" inputmode="none" autocomplete="off" spellcheck="false" placeholder="—" aria-label="To amount" aria-describedby="converterError"></div>
+          <div class="converter-quantity"><input id="converterResult" class="converter-result" type="text" inputmode="none" autocomplete="off" spellcheck="false" placeholder="—" aria-label="To amount" aria-describedby="converterRate converterError"></div>
+          <p class="converter-rate" id="converterRate" role="status" aria-live="polite"></p>
         </div>
       </div>
       <p id="converterError" class="converter-error" role="alert" hidden></p>
@@ -104,10 +105,12 @@ class CompactConverterView extends View {
     this.toEl.addEventListener('click', () => this.openCurrencyPicker('to',this.toEl));
     this.el.querySelectorAll('[data-converter-key]').forEach(button=>button.addEventListener('click',()=>this.enter(ConverterModel.key(this.state.amount,button.dataset.converterKey))));
 
-    this._online = () => { this.update(); this.refreshRates(); };
+    this._online = () => { this.update(); this.refreshRates(true); };
     this._offline = () => this.update();
+    this._wake = () => { if(!document.hidden){this.update();this.refreshRates();} };
     window.addEventListener('online', this._online);
     window.addEventListener('offline', this._offline);
+    document.addEventListener('visibilitychange',this._wake);
     this.update();
     // The native keyboard stays closed on entry. A cached table works without
     // a network request; refresh only the existing provider when online.
@@ -137,6 +140,7 @@ class CompactConverterView extends View {
       toast(error.message);
     }
     this.update({animate:this.from!==previous.from||this.to!==previous.to});
+    if(this.from!==previous.from||this.to!==previous.to)this.refreshRates();
   }
   update(options) {
     if (!this.isCurrent()) return;
@@ -152,6 +156,9 @@ class CompactConverterView extends View {
     }
     const active=this.state.active==='to'?'to':'from',computed=active==='from'?'to':'from';
     const value=ConverterModel.calculate(this.app,this.state.amount,this[active],this[computed]);
+    const rate=this.el.querySelector('#converterRate');
+    const rateText=this.app.fx.pairLabel(this[active],this[computed]);
+    if(rate.textContent!==rateText)rate.textContent=rateText;
     const formatted=spendingMoney(value.result,this[computed]);
     const number=formatted==='—'?'':formatted.slice(this[computed].length+1);
     const paint=(selector,commit)=>{
@@ -183,15 +190,16 @@ class CompactConverterView extends View {
     error.hidden=!message;
   }
 
-  refreshRates() {
+  refreshRates(force=false) {
     if (!this.isCurrent() || navigator.onLine === false || this._refreshing) return;
     this._refreshing = true;
-    Promise.resolve(this.app.fx.refresh()).then(() => this.update()).catch(() => {}).finally(() => { this._refreshing = false; });
+    Promise.resolve(this.app.fx.refresh({codes:[this.from,this.to],force})).then(() => this.update()).catch(() => {}).finally(() => { this._refreshing = false; });
   }
   unmount() {
     this._mounted = false;
     window.removeEventListener('online', this._online);
     window.removeEventListener('offline', this._offline);
+    if(this._wake)document.removeEventListener('visibilitychange',this._wake);
   }
 }
 

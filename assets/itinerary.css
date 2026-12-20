@@ -47,7 +47,7 @@
  --day-slider-toolbar:398px;
  --day-slider-preferred:183px;
  --day-slider-all:clamp(44px,13vw,56px);
- --day-slider-action:clamp(35px,10vw,44px);
+ --day-slider-action:44px;
  --day-slider-gap:5px;
  --day-slider-edge:clamp(14px,5vw,22px);
  --day-slider-lane:min(var(--day-slider-toolbar),calc(100vw - max(var(--day-slider-edge),var(--app-safe-left)) - max(var(--day-slider-edge),var(--app-safe-right))));
@@ -58,7 +58,7 @@
  --trip-date-gap:4px;
  --day-tile-width:calc((100% - 4 * var(--trip-date-gap)) / 3.84);
  --day-fade-left:0px;--day-fade-right:0px;
- width:min(100%,var(--day-slider-preferred));margin-inline:auto;align-items:center;padding:4px 0;overflow-y:hidden;overflow-anchor:none;touch-action:pan-y;
+ width:min(100%,var(--day-slider-preferred));margin-inline:auto;align-items:center;padding:4px 0;overflow-y:hidden;overflow-anchor:none;touch-action:pan-y pinch-zoom;
  mask-image:linear-gradient(to right,transparent,#000 var(--day-fade-left),#000 calc(100% - var(--day-fade-right)),transparent);
 }
 :is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-selector .day-choice {
@@ -132,13 +132,13 @@
 .itinerary-groups .stop-time {font:inherit;line-height:inherit;color:inherit;min-height:0;padding:0;border:0;}
 .itinerary-groups .next-stop .stop-time {color:var(--text);}
 .itinerary-groups :is(.stop-status,.stop-optional) {padding:1px 6px;border-radius:6px;font-size:.75rem;font-weight:650;white-space:nowrap;}
-.itinerary-groups .stop-status {color:var(--text-muted);background:var(--trip-completion);}
+.itinerary-groups .stop-status {color:var(--text-caption);background:var(--trip-completion);}
 .itinerary-groups .stop-optional {color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);}
 .itinerary-groups .stop-status:before {display:none;}
 .itinerary-groups .stop-status[aria-hidden="true"] {position:absolute;visibility:hidden;}
 .itinerary-groups .visited .stop-name {color:var(--text-muted);}
 .itinerary-groups .visit-toggle {margin:0;align-self:center;}
-.itinerary-groups .visit-circle {width:19px;height:19px;border:0;background:var(--trip-completion);}
+.itinerary-groups .visit-circle {width:19px;height:19px;border:1.5px solid var(--text-muted);background:var(--trip-completion);}
 .itinerary-groups .visit-circle .ic {width:13px;height:13px;opacity:0;transform:scale(.75);transition:opacity .18s var(--ease),transform .24s var(--ease);}
 .itinerary-groups .visited .visit-circle .ic {opacity:1;transform:scale(1);}
 .itinerary-groups .stop-editor-actions {grid-column:1 / -1;}
@@ -164,4 +164,4 @@
 .trip-view .visit-toggle {position:relative;z-index:1;}
 
 /* The independently scrolling date strip retains its native horizontal pan. */
-.trip-view {touch-action:pan-y;}
+.trip-view {touch-action:pan-y pinch-zoom;}

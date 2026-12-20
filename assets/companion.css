@@ -1,6 +1,6 @@
 /* Itinerary theme. Sky blue is the shared accent; danger and warning retain distinct colors. */
 :root{
- --bg:#f5f5f7;--text:#19191c;--navy-text:#19191c;--text-muted:#6b6b73;--navy:#07547a;
+ --bg:#f5f5f7;--text:#19191c;--navy-text:#19191c;--text-muted:#6b6b73;--text-caption:#525864;--navy:#07547a;
  --accent:#006a9e;--accent-dark:#07547a;--accent-soft:#e4f2fa;--primary-ink:#fff;--nav-selection:#4483a51a;
  --red:#c53535;--danger-fill:#c53535;--gold:var(--accent);--gold-light:#7ab8dc;--maps:var(--accent);
  --warning:#946317;--tip-bg:#fff;--tip-border:#3c3c431c;--tip-text:#946317;--error-bg:#fff0ec;--error-text:#973d2d;
@@ -21,7 +21,7 @@
 html[data-theme="dark"]{
  --plan-surface:color-mix(in srgb,var(--card) 60%,var(--bg));
  --nav-fill:#1e1e21d6;--nav-edge:#ffffff1f;--nav-highlight:#ffffff0f;--nav-shadow:0 6px 26px #00000047;
- --bg:#09090b;--text:#f5f5f7;--navy-text:#f5f5f7;--text-muted:#a2a2aa;--navy:#142b3b;
+ --bg:#09090b;--text:#f5f5f7;--navy-text:#f5f5f7;--text-muted:#a2a2aa;--text-caption:#c0c0c8;--navy:#142b3b;
  --accent:#7dd3fc;--accent-dark:#a0dfff;--accent-soft:#142b3b;--primary-ink:#0b2232;--nav-selection:#c6e5fb18;
  --red:#ff8c85;--danger-fill:#a52e2c;--gold:var(--accent);--gold-light:#7ab8dc;--maps:var(--accent);
  --warning:#e2b96c;--tip-bg:#2c2c2f;--tip-border:#ebebf51f;--tip-text:#e2b96c;--error-bg:#39221e;--error-text:#fac5b6;
@@ -36,7 +36,7 @@ body{font-size:var(--type-body);line-height:1.4;background:var(--bg);color:var(-
 body:before{content:"";position:fixed;top:0;left:0;right:0;height:var(--screen-top);background:var(--bg);z-index:130;pointer-events:none;}
 h1,h2,h3,h4{letter-spacing:-.4px;}
 /* Let the browser scroll; page zoom does not own touch gestures. */
-.view-outlet,.appbar,.tabbar,.sheet,.pdf-overlay,button,a,input,select,textarea{touch-action:pan-x pan-y;}
+.view-outlet,.appbar,.tabbar,.sheet,.pdf-overlay,button,a,input,select,textarea{touch-action:manipulation;}
 /* Text entry also matches :focus-visible after touch. Keep its focus cue quiet;
    navigation controls retain a clear outline selected by the browser. */
 button:focus-visible,a:focus-visible,select:focus-visible,.field select:focus-visible,summary:focus-visible,input[type="checkbox"]:focus-visible,input[type="radio"]:focus-visible{outline:3px solid var(--accent);outline-offset:3px;}
@@ -101,6 +101,7 @@ body:not(.companion-chrome) #appSurface{padding-top:var(--screen-top);}
 .companion-empty-day{padding:24px 6px;}
 .companion-empty-day h2{font-size:var(--type-control);margin-bottom:9px;}
 .companion-empty-day p{color:var(--text-muted);}
+.companion-empty-day #startDayPlan{min-height:44px;margin-top:4px;}
 /* Dirham's floating material and selected capsule, sized for two destinations.
    Selection stays immediate; tab content uses a short fade only. */
 .tabbar{left:calc((100% + var(--app-safe-left) - var(--app-safe-right))/2);right:auto;bottom:var(--tabbar-bottom);transform:translateX(-50%);width:min(360px,calc(100% - var(--app-safe-left) - var(--app-safe-right) - 32px));height:auto;min-height:var(--tabbar-h);grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:0;padding:6px;border:1px solid var(--nav-edge);border-radius:999px;background:transparent;box-shadow:var(--nav-shadow);isolation:isolate;-webkit-backdrop-filter:none;backdrop-filter:none;}

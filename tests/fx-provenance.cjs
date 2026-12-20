@@ -20,6 +20,31 @@ function setup(initial){
 function plain(value){return JSON.parse(JSON.stringify(value));}
 (async()=>{
  const stale=setup();stale.provider({EUR:1.05},original-72*hour);assert(await stale.fx.refresh());
+ assert.equal(stale.fx.pairLabel('CHF','EUR'),'Saved rate · Quoted 3 days ago');
+ assert.equal(stale.fx.pairLabel('CHF','ZZZ'),'Rate unavailable');
+ assert.equal(stale.fx.pairLabel('CHF','CHF'),'Same currency');
+ const automatic=setup(),pair={codes:['AED','EUR']};
+ automatic.provider({AED:4,EUR:1},original-hour);
+ assert.match(automatic.fx.pairLabel('CHF','AED'),/Built-in rate/);
+ await automatic.fx.refresh(pair);
+ assert.equal(automatic.fx.pairLabel('AED','EUR'),'Live rate · Quoted 1 hr ago');
+ for(let i=0;i<6;i++)await automatic.fx.refresh(pair);
+ assert.equal(automatic.calls(),1);
+ const cached=setup(JSON.parse(automatic.values.get('fx_cache')));
+ assert.equal(cached.fx.pairLabel('AED','EUR'),'Saved rate · Quoted 1 hr ago');
+ await cached.fx.refresh(pair);assert.equal(cached.calls(),0);
+ await automatic.fx.refresh({codes:['AED','JPY']});
+ assert.equal(automatic.calls(),2,'missing currency triggers a refresh');
+ await automatic.fx.refresh({codes:['AED','JPY']});
+ assert.equal(automatic.calls(),2,'avoid repeated calls for a missing quote');
+ automatic.advance(37*hour);
+ automatic.setFetch(async()=>{throw Error('Offline');});
+ await automatic.fx.refresh(pair);assert.equal(automatic.calls(),3);
+ assert.match(automatic.fx.pairLabel('AED','EUR'),/^Saved rate/);
+ automatic.provider({EUR:2,AED:4},original+37*hour);
+ await automatic.fx.refresh({...pair,force:true});
+ assert.equal(automatic.calls(),4);
+ assert.equal(automatic.fx.convert(100,'EUR','AED'),200);
  assert.equal(stale.fx.rateSources.EUR,'saved');
  assert.deepEqual(plain(stale.fx.describePair('CHF','EUR')), {source:'saved',quotedAt:original-72*hour,fetchedAt:original});
  const missing=setup();missing.provider({AED:4},null);assert(await missing.fx.refresh());

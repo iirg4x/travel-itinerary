@@ -55,7 +55,8 @@ class App {
     const landing=TripLibraryModel.launch(location.hash);
     if(landing!==location.hash)history.replaceState(null,'',landing);
     this.router.resolve();
-    this.fx.refresh();
+    const active=this.store.get(this.store.activeId());
+    if(active)this.fx.refresh({codes:[active.baseCurrency,active.homeCurrency]});
     if(typeof TabNavigation!=='undefined')TabNavigation.install(this);
   }
   setBaseChrome(view){

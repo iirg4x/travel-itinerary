@@ -10,10 +10,10 @@ const messages={
   unverified:'Open the verification email, then tap “I verified my email.”',
   ready:'Sync is off on this device. Turning it on will compare your local data with the cloud.',
   waiting:'Offline. Your changes are saved on this device.',syncing:'Syncing…',synced:'Synced',
-  conflict:'Sync paused. The same record differs on the two phones. Both copies are unchanged.',
+  conflict:'Sync paused for review.',
   denied:'This verified account is not authorized to sync this itinerary.',
   unavailable:'Could not connect. Your trips and edits are still on this device.',
-  oversized:'This update is too large to sync safely. Your local copy is intact.'
+  oversized:'This update exceeds the sync size limit. Make a full backup, reduce the size of large trip notes or embedded data, then try again. Your local copy is intact.'
 };
 
 class TripSync {
@@ -91,13 +91,13 @@ class TripSync {
     localStorage.setItem(preference,this.user.uid);
     this.setUser(this.user);
   }
+  downloadConflict(side){
+    if(!this.conflict||!['local','cloud'].includes(side))throw Error('Review the latest versions again.');
+    const archive={format:'travel-itinerary-backup',version:1,storage:toStorage(this.conflict[side],{}).data};
+    this.app.download('itinerary-recovery-'+side+'.json',JSON.stringify(archive,null,2));
+  }
   selectConflict(side){
     if(!this.conflict||this.running||!this.active)return;
-    const {local,cloud}=this.conflict;
-    const archive=records=>({format:'travel-itinerary-backup',version:1,storage:toStorage(records,{}).data});
-    // Give the user a recovery file for each side. App settings and legacy
-    // file bytes remain on their original device and are not part of sync.
-    this.app.download('itinerary-sync-conflict.json',JSON.stringify({local:archive(local),cloud:archive(cloud)},null,2));
     this.choice={...this.conflict,side};
     this.schedule(0);
   }
@@ -112,6 +112,9 @@ class TripSync {
   }
   schedule(delay=400){
     if(!this.active)return;
+    // Saving a recovery file can move focus away from the page. Keep choices
+    // intact while reviewing. Apply and Check again always re-read both sides.
+    if(delay>0&&this.conflict&&this.reviewing&&!this.choice)return;
     this.queued=true;
     if(this.running)return;
     clearTimeout(this.timer);

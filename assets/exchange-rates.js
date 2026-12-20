@@ -45,7 +45,35 @@ class FX {
     };
     return {source,quotedAt:oldest('quotedAt'),fetchedAt:oldest('fetchedAt')};
   }
-  refresh(){
+  pairLabel(from,to,now=Date.now()){
+    const pair=this.describePair(from,to,{now});
+    if(pair.source==='same')return 'Same currency';
+    if(pair.source==='unavailable')return 'Rate unavailable';
+    if(pair.source==='fallback')return 'Estimate · Built-in rate';
+    const source=pair.source==='live'?'Live rate':'Saved rate';
+    const at=pair.quotedAt||pair.fetchedAt;
+    if(!at)return source+' · Date unknown';
+    const minutes=Math.max(0,Math.floor((now-at)/60000));
+    const age=minutes<1?'just now':minutes<60?minutes+' min ago':minutes<1440?
+      Math.floor(minutes/60)+' hr ago':Math.floor(minutes/1440)+(minutes<2880?' day ago':' days ago');
+    return source+' · '+(pair.quotedAt?'Quoted ':'Fetched ')+age;
+  }
+  // Automatic requests share the existing daily table. A fresh AED quote
+  // says nothing about EUR if a partial response omitted EUR.
+  refresh({codes,force=false}={}){
+    if(this._refreshing)return this._refreshing;
+    if(codes&&!force){
+      const now=Date.now(),needed=[...new Set(codes)].filter(c=>c&&c!=='CHF');
+      const missing=needed.filter(code=>{
+        const at=this.rateMeta[code]?.quotedAt;
+        return !at||now-at>FX.freshForMs;
+      });
+      if(!missing.length)return Promise.resolve(false);
+      if(typeof navigator!=='undefined'&&navigator.onLine===false)return Promise.resolve(this._markSaved());
+      this._attempts??=new Map();
+      if(missing.every(code=>now-(this._attempts.get(code)??-Infinity)<60000))return Promise.resolve(false);
+      missing.forEach(code=>this._attempts.set(code,now));
+    }
     if(!this._refreshing)this._refreshing=this._requestRates().finally(()=>{this._refreshing=null;});
     return this._refreshing;
   }

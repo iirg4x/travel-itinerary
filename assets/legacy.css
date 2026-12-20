@@ -57,7 +57,7 @@
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
     /* Allow scrolling without browser zoom gestures. */
-    touch-action: pan-x pan-y;
+    touch-action: manipulation;
   }
   body.no-scroll { overflow: hidden; }
   h1,h2,h3,h4 { font-family:var(--font-ui); color: var(--navy-text); line-height: 1.12; }
@@ -468,9 +468,9 @@
   .pdf-doc .sub { color: #667; margin: 0 0 18px; font-size: 12px; }
   .pdf-doc .tot { font-size: 30px; font-weight: 700; color: #162032; margin: 6px 0 2px; }
   .pdf-doc .meta { color: #667; font-size: 12px; margin-bottom: 20px; }
-  .pdf-doc h2 { font-family: inherit; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: #8a93a3; margin: 22px 0 8px; border-bottom: 1px solid #e3e7ee; padding-bottom: 6px; }
+  .pdf-doc h2 { font-family: inherit; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: #525864; margin: 22px 0 8px; border-bottom: 1px solid #e3e7ee; padding-bottom: 6px; }
   .pdf-doc table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  .pdf-doc th { text-align: left; color: #8a93a3; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #e3e7ee; }
+  .pdf-doc th { text-align: left; color: #525864; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #e3e7ee; }
   .pdf-doc td { padding: 6px 8px; border-bottom: 1px solid #eef1f5; vertical-align: top; }
   .pdf-doc .r { text-align: right; white-space: nowrap; }
   .pdf-doc tfoot td { font-weight: 700; border-top: 2px solid #cbd2dd; border-bottom: none; }

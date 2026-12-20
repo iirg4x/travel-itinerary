@@ -40,14 +40,16 @@ class CompanionTripView extends View {
     const departureDate=departure&&departure.date!==isoLocal(t.dayDate(this.idx))?' · '+departure.date:'';
     const travel=leg?'<div class="itinerary-leg"><span>'+esc(leg.label)+'</span>'+(departure?'<span>Leave by '+esc(departure.time+departureDate+' · '+departure.timeZone)+'</span>':'')+'</div>':'';
     return travel+'<section class="itinerary-area'+(areaTitle?' has-area':'')+'"'+(areaTitle?' aria-labelledby="area-'+gi+'"':'')+'>'+
-     (areaTitle?'<h3 class="itinerary-area-title" id="area-'+gi+'">'+esc(areaTitle)+(inlineLocality?'<span class="itinerary-inline-locality"><span aria-hidden="true">·</span> '+esc(inlineLocality)+'</span>':'')+'</h3>':'')+
+     (areaTitle?'<h2 class="itinerary-area-title" id="area-'+gi+'">'+esc(areaTitle)+(inlineLocality?'<span class="itinerary-inline-locality"><span aria-hidden="true">·</span> '+esc(inlineLocality)+'</span>':'')+'</h2>':'')+
      group.subgroups.map(subgroup=>{
       const subTitle=inlineLocality?'':ItineraryModel.heading(subgroup.subarea,subgroup.entries,group.area);
-      return '<div class="itinerary-subarea'+(subTitle?' has-subarea':'')+'">'+(subTitle?'<h4 class="itinerary-subarea-title">'+esc(subTitle)+'</h4>':'')+
+      const heading=areaTitle?'h3':'h2';
+      return '<div class="itinerary-subarea'+(subTitle?' has-subarea':'')+'">'+(subTitle?'<'+heading+' class="itinerary-subarea-title">'+esc(subTitle)+'</'+heading+'>':'')+
        '<div class="itinerary-pois">'+subgroup.entries.map(({stop,index})=>this.renderStop(stop,index,next,visits,{...pins[index],pinSource:pins[index]?.source,area:group.area,subarea:subgroup.subarea,town:d?.town,country:d?.country||t.country})).join('')+'</div></div>';
      }).join('')+'</section>';
    }).join('')+'</div>'+
-   (!stops.length?'<div class="companion-empty-day"><h2>No stops for this day</h2></div>':'');
+   (!stops.length?'<div class="companion-empty-day"><h2>'+(days.length?'No stops for this day':'No days planned')+'</h2>'+
+    (this.app._editingTripId===t.id?'':'<button type="button" class="btn" id="startDayPlan">'+cIcon('plus')+(days.length?'Add your first stop':'Add your first day')+'</button>')+'</div>':'');
  }
  renderStop(s,i,next,visits,context){
   const done=!!(s._visitId&&visits[s._visitId]),active=i===next,optional=optionalStop(s),icon=placeIconFor(s);
@@ -148,6 +150,10 @@ class CompanionTripView extends View {
   const mapButton=this.el.querySelector('[data-show-day-map]');
   if(mapButton)mapButton.onclick=()=>this.app.router.go(tripPath(this.trip.id,'map/'+(this.idx+1)));
   const dayTools=this.el.querySelector('#dayTools');if(dayTools)dayTools.onclick=()=>this.app.openDayInformation(this.trip,this.idx);
+  this.el.querySelector('#startDayPlan')?.addEventListener('click',()=>{
+   if(this.trip.days.length)this.app.openStopForm(this.trip,this.idx,null);
+   else this.app.openDayForm(this.trip,null);
+  });
   const selectDay=index=>{
    if(index===this.idx&&this.dayTarget==null){centerTripDay(this.el,{smooth:!AppMotion.reduced()});return;}
    if(index>=0&&index<this.trip.days.length)this.app.router.go(tripPath(this.trip.id,'day/'+(index+1)),{resetScroll:true,dayPicker:true,...dayRailNavigation(this.el)});

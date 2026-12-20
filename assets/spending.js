@@ -3,6 +3,7 @@ import { TabMotion } from './navigation-motion.js';
 import { View } from './router.js';
 import { attachDaySwipe } from './trip-day-swipe.js';
 import { SpendingModel } from './spending-model.js';
+import { Storage } from './storage.js';
 import { spendingIcon } from './spending-icons.js';
 import { cIcon, tripMainHeader, mountTripHeader, tripDaySelector, mountTripDayAnchor, centerTripDay, captureTripDayFaces, animateTripDayFaces } from './trip-presenters.js';
 import { CATS, CURRENCIES, CURRENCY_GROUPS, MO, esc, svg } from './ui-primitives.js';
@@ -130,7 +131,14 @@ class CompanionSpendingView extends View {
   }
   build() { const el = super.build(); el.classList.add('companion-view', 'spending-view'); return el; }
   overviewCurrency() { return this.state.overviewCurrency || this.trip.homeCurrency; }
-  records() { return SpendingModel.chronological(this.app.expensesFor(this.trip.id)); }
+  records() {
+    const raw=Storage.get('expenses_'+this.trip.id);
+    if(!this._records||this._source!==raw){
+      this._records=SpendingModel.chronological(this.app.expensesFor(this.trip.id));
+      this._source=raw;this._index=null;
+    }
+    return this._records;
+  }
   addButton(id,extra='') {
     return `<button type="button" id="${id}" class="spend-add${extra}" aria-label="Add expense">${cIcon('plus')}</button>`;
   }
@@ -180,7 +188,7 @@ class CompanionSpendingView extends View {
       return `<li><button type="button" class="spend-category" data-category="${esc(category.key)}" style="--category-color:${spendingColor(category.key)}" aria-label="Show ${esc(category.label)} expenses, ${esc(spendingMoney(category.total,currency))}${missing ? ', plus ' + esc(missing) + ' without exchange rate' : ''}"><span class="spend-category-glyph">${spendingIcon(category.key)}</span><span class="spend-category-name">${esc(category.label)}${missing ? `<small>${esc(missing)} · no rate</small>` : ''}</span><span class="spend-category-share">${esc(category.percentage || '')}</span><span class="spend-category-amount">${category.convertedCount ? esc(spendingMoney(category.total,currency)) : '—'}</span></button></li>`;
     }).join('');
     return `<header class="spend-overview-top">
-      <div class="spend-toolbar">${this.dayPicker(selected,{overview:true})}<div class="spend-period-actions">${this.exportButton()}</div></div>
+      <div class="spend-toolbar">${this.dayPicker(selected,{overview:true})}<div class="spend-period-actions">${this.addButton('spendFloatingAdd')}${this.exportButton()}</div></div>
       <p class="spend-trip-range">${esc(whole?spendingRange(t):selected.dateLabel)}</p></header>
       <div class="spend-day-content">
       <section class="spend-summary" aria-label="Spending breakdown"><div class="spend-ring-frame"><svg class="spend-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">${summary.ringMode === 'segments' ? ring : '<circle cx="120" cy="120" r="106" fill="none" stroke="var(--card-soft)" stroke-width="12"/>'}</svg><div class="spend-ring-center">${spendingChoiceTrigger('spendTotalCurrency','Total currency',currency,currency,true)}<div class="spend-total" id="spendTotal" style="--amount-characters:${Math.max(5,display.length)}" aria-live="polite">${esc(display)}</div><span class="spend-description">${caption}</span></div></div>
@@ -191,20 +199,23 @@ class CompanionSpendingView extends View {
       <section class="spend-recent" aria-labelledby="spendRecentTitle"><div class="spend-section-heading"><h2 id="spendRecentTitle">Recent activity</h2><button type="button" id="spendSeeAll" class="spend-text-button">See all</button></div><div id="expList" class="spend-grouped-list">${expenses.slice(0,3).map(e => this.row(e,true)).join('') || '<p class="spend-empty">No expenses in this period.</p>'}</div></section><p class="spend-rate" id="spendRate" ${hasForeign ? '' : 'hidden'}>${esc(spendingRateLabel(this.app,t,expenses,currency))} · <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates by Exchange Rate API</a></p></div>`;
   }
   activityData(records) {
-    const s=this.state, periods=SpendingModel.periods(this.trip,records), labels=new Map();
-    records.forEach(record=>{const category=SpendingModel.category(record.cat);if(!labels.has(category.key))labels.set(category.key,category.label);});
-    const categories=[...labels].map(([key,label])=>({key,label})).sort((a,b)=>a.label.localeCompare(b.label));
+    const s=this.state;
+    if(this._index?.sorted!==records){
+      this._index=SpendingModel.ledgerIndex(records);
+      this._index.periods=SpendingModel.periods(this.trip);
+    }
+    const {periods,labels,categories}=this._index;
     if(!periods.some(period=>period.value===s.period))s.period=SpendingModel.defaultPeriod(this.trip,s.sharedDay);
     s.activityPeriod=s.period;
     if(s.category!=='all'&&!labels.has(s.category))s.category='all';
-    const filtered=SpendingModel.filter(records,{period:s.activityPeriod,category:s.category,search:s.search});
+    const filtered=SpendingModel.filter(records,{period:s.activityPeriod,category:s.category,search:s.search},this._index);
     return {periods,categories,filtered,active:s.category!=='all'||!!s.search||s.period!==(s.activityInitialPeriod||s.period)};
   }
   activityLedger(records, filtered) {
     const limit=this._activityLimit||60;
     const subset=filtered.slice(0,limit);
     const rows=!subset.length?`<div class="spend-empty"><p>${records.length?'No matching expenses':'No expenses yet'}</p></div>`:
-      this.state.period==='all'?SpendingModel.groupByDay(subset).map(group=>`<section class="spend-group"><h2 class="spend-date">${esc(spendingDateLabel(group.date))}</h2><div class="spend-grouped-list">${group.records.map(e=>this.row(e)).join('')}</div></section>`).join(''):
+      this.state.period==='all'?SpendingModel.groupByDay(subset,{sorted:true}).map(group=>`<section class="spend-group"><h2 class="spend-date">${esc(spendingDateLabel(group.date))}</h2><div class="spend-grouped-list">${group.records.map(e=>this.row(e)).join('')}</div></section>`).join(''):
       `<div class="spend-grouped-list">${subset.map(e=>this.row(e)).join('')}</div>`;
     return rows+(filtered.length>limit?'<button type="button" class="spend-text-button" id="spendMore">Show more expenses</button>':'');
   }
@@ -268,6 +279,7 @@ class CompanionSpendingView extends View {
       if(!changed){restore();return;}
       apply(value);this._activityLimit=60;
       this.rerender(false,{afterCommit:restore});
+      if(trigger.id==='spendTotalCurrency'||trigger.id==='spendDisplayCurrency')this.refreshRates();
     });
   }
   selectOverviewPeriod(value){
@@ -299,7 +311,21 @@ class CompanionSpendingView extends View {
       if(changed)this.rerender(false,{afterCommit:restore});else restore();
     };
   }
-  unmount(){this._floatingAdd?.remove();this._disposeDaySwipe?.();this._disposeDayAnchor?.();this._rowMotion?.forEach(animation=>animation.cancel());if(this._searchFrame)cancelAnimationFrame(this._searchFrame);}
+  refreshRates(force=false){
+    const currency=this.state.panel==='activity'?this.state.activityCurrency||this.trip.homeCurrency:this.overviewCurrency();
+    const codes=[currency,this.trip.baseCurrency,...this.records().map(row=>row.cur)];
+    this.app.fx.refresh({codes,force}).then(updated=>{
+      if(this.app.router.current===this&&(updated||force))this.updateAmounts();
+    }).catch(()=>{});
+  }
+  unmount(){
+    this._disposeDaySwipe?.();this._disposeDayAnchor?.();
+    this._rowMotion?.forEach(animation=>animation.cancel());
+    if(this._searchFrame)cancelAnimationFrame(this._searchFrame);
+    if(this._online)window.removeEventListener('online',this._online);
+    if(this._offline)window.removeEventListener('offline',this._offline);
+    if(this._wake)document.removeEventListener('visibilitychange',this._wake);
+  }
   mount() {
     if (!this.trip) return;
     this._disposeDayAnchor=this.mountDayRail();
@@ -317,21 +343,13 @@ class CompanionSpendingView extends View {
       trigger.focus({preventScroll:true});
       this.app.openExpenseSheet(this.trip,refresh,null,{date:period?.date});
     };
-    // Sibling of the tab bar, outside the scrolling and animated outlet.
-    const bar=document.getElementById('tabbar');
-    bar.insertAdjacentHTML('beforebegin',this.addButton('spendFloatingAdd',' spend-floating-add'));
-    this._floatingAdd=bar.previousElementSibling;
-    this._floatingAdd.onclick=()=>{
-      if(this.app.router.current!==this||this.state.panel!=='overview'||this.el.closest('[inert]')||this.app._activeSheet||this.app._closingSheet)return;
-      addExpense(this._floatingAdd);
-    };
     this.el.addEventListener('click', event => {
       const button = event.target.closest('button'); if (!button || button.disabled) return;
       if (button.dataset.expenseId != null) { const expense = this.records().find(e => String(e.id) === button.dataset.expenseId); if (expense) this.app.openExpenseSheet(this.trip,refresh,expense); return; }
       if (button.dataset.category != null) { this.showActivity(button.dataset.category); return; }
       const s = this.state;
       if(button.dataset.day!=null){const period=SpendingModel.periods(this.trip).find(item=>item.dayIndex===Number(button.dataset.day));if(period)this.selectOverviewPeriod(period.value);return;}
-      if (button.id === 'addExpBtn') addExpense(button);
+      if (button.id === 'addExpBtn'||button.id === 'spendFloatingAdd') addExpense(button);
       else if (button.id === 'spendSeeAll') this.showActivity();
       else if (button.id === 'spendBack') this.showOverview();
       else if (button.id === 'spendMore') { const prior=this._activityLimit||60;this._activityLimit=prior+60;this.updateActivityList({focusIndex:prior}); }
@@ -360,7 +378,13 @@ class CompanionSpendingView extends View {
         if(this.el.isConnected&&this.state.panel==='activity')this.updateActivityList();
       });
     });
-    this.app.fx.refresh().then(()=>{if(this.app.router.current===this)this.updateAmounts();}).catch(()=>{});
+    this._online=()=>this.refreshRates(true);
+    this._offline=()=>this.updateAmounts();
+    this._wake=()=>{if(!document.hidden){this.updateAmounts();this.refreshRates();}};
+    window.addEventListener('online',this._online);
+    window.addEventListener('offline',this._offline);
+    document.addEventListener('visibilitychange',this._wake);
+    this.refreshRates();
   }
   updateAmounts(){if(this.state.panel==='activity')this.updateActivityList();else this.rerender();}
 }

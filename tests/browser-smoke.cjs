@@ -123,7 +123,7 @@ async function run(engine, base) {
       try{return {
         noPreviewTarget:card.tagName==='BUTTON'&&!card.closest('a[href]')&&!card.querySelector('img').draggable,
         context:emit(card,'contextmenu',{pointerType:'touch'}),
-        pinch:emit(card,'gesturestart')&&emit(card,'gesturechange')&&emit(card,'touchmove',{touches:[{},{}]}),
+        pinch:!emit(card,'gesturestart')&&!emit(card,'gesturechange')&&!emit(card,'touchmove',{touches:[{},{}]}),
         mapPinch:!emit(map,'touchmove',{touches:[{},{}]}),
         textEdit:!emit(editor,'contextmenu',{pointerType:'touch'}),
         scroll:!emit(card,'touchmove',{touches:[{}]})
@@ -552,7 +552,8 @@ async function run(engine, base) {
     await page.setViewportSize({width:320,height:568});
     const keypadFrame=await keypad.boundingBox(),converterBar=await page.locator('#tabbar').boundingBox();
     assert.ok(keypadFrame.y+keypadFrame.height<converterBar.y,'phone keypad is visible above the original tab bar');
-    assert.equal(await page.locator('.converter-meta, #converterRate, #converterFetched').count(),0);
+    assert.match(await page.locator('#converterRate').innerText(),/Saved rate|Built-in rate/);
+    assert.equal(await page.locator('#converterRate').getAttribute('role'),'status');
     assert.equal(await page.getByRole('link',{name:'Rates by Exchange Rate API'}).getAttribute('href'),'https://www.exchangerate-api.com');
     assert.equal(await page.locator('#converterError').isHidden(),true);
     await amount.fill('invalid');
@@ -590,7 +591,7 @@ async function run(engine, base) {
     assert.equal(await page.locator('[data-stop-tickets],.stop-ticket-button').count(),0);
     await page.getByRole('button',{name:'Trip options'}).tap();
     const tripOptions=page.getByRole('dialog',{name:'Trip options'});
-    assert.deepEqual(await tripOptions.locator('.trip-options-actions button').allTextContents(),['Edit details','Trip JSON','Delete trip']);
+    assert.deepEqual(await tripOptions.locator('.trip-options-actions button span').allTextContents(),['Trip preparation','Trip summary','Edit details','Trip JSON','Delete trip']);
     await tripOptions.getByRole('button',{name:'Trip JSON',exact:true}).tap();
     const tripJson=page.getByRole('dialog',{name:'Edit JSON',exact:true});
     await tripJson.waitFor();
@@ -972,29 +973,31 @@ async function run(engine, base) {
     const singleDayPositions=await spendingLabelPositions();
     const spendingGeometry=await page.locator('.spending-view').evaluate(view=>{
       const bounds=selector=>view.querySelector(selector).getBoundingClientRect();
-      const rail=bounds('.spend-toolbar .day-selector'),all=bounds('.spend-toolbar [data-all-days]'),pdf=bounds('#spendPDF');
+      const rail=bounds('.spend-toolbar .day-selector'),all=bounds('.spend-toolbar [data-all-days]'),add=bounds('#spendFloatingAdd'),pdf=bounds('#spendPDF');
       const caption=bounds('.spend-trip-range'),ring=bounds('.spend-ring-frame'),total=bounds('#spendTotal');
       const currency=bounds('#spendTotalCurrency [data-choice-value]'),description=bounds('.spend-description');
       const mid=box=>box.top+box.height/2;
-      return {toolbar:all.right<=rail.left&&rail.right<=pdf.left&&Math.abs(mid(rail)-mid(pdf))<2&&Math.abs(mid(rail)-mid(all))<2,
-        centeredRail:Math.abs(rail.left+rail.width/2-document.documentElement.clientWidth/2)<1,
+      return {toolbar:all.right<=rail.left&&rail.right<=add.left&&add.right<=pdf.left&&Math.abs(mid(rail)-mid(pdf))<2&&Math.abs(mid(rail)-mid(all))<2,
+        centeredRail:Math.abs(rail.left+rail.width/2-(all.right+add.left)/2)<1,
         below:caption.top>rail.bottom&&ring.top>caption.bottom,centered:Math.abs(mid(ring)-mid(total))<2,
         largeRing:ring.width>240,balanced:Math.abs((total.top-currency.bottom)-(description.top-total.bottom))<1.2};
     });
     assert.deepEqual(spendingGeometry,{toolbar:true,centeredRail:true,below:true,centered:true,largeRing:true,balanced:true});
-    const floatAdd=page.locator('body > #spendFloatingAdd');
-    await floatAdd.waitFor();
-    const fixedLayout=await floatAdd.evaluate(button=>{
-      const add=button.getBoundingClientRect(),bar=document.querySelector('#tabbar').getBoundingClientRect(),see=document.querySelector('#spendSeeAll').getBoundingClientRect();
-      const heading=document.querySelector('.spend-recent .spend-section-heading');
-      const sharedInset=parseFloat(getComputedStyle(document.querySelector('.spend-categories .spend-section-heading')).paddingInlineEnd);
-      return {fixed:getComputedStyle(button).position==='fixed',gap:Math.round(bar.top-add.bottom),overlap:add.left<see.right&&see.left<add.right,rightAligned:Math.abs(heading.getBoundingClientRect().right-see.right-sharedInset)<1};
+    const overviewAdd=page.locator('.spend-period-actions #spendFloatingAdd');
+    await overviewAdd.waitFor();
+    const checkHitTargets=()=>overviewAdd.evaluate(button=>{
+      const add=button.getBoundingClientRect();
+      const amounts=[...document.querySelectorAll('#spendSeeAll,.spend-row-amount,.spend-category-amount')];
+      return getComputedStyle(button).position!=='fixed'&&add.width>=44&&add.height>=44&&amounts.length>1&&amounts.every(el=>{
+        const row=el.getBoundingClientRect(),x=row.left+row.width/2,y=row.top+row.height/2;
+        return add.bottom<=row.top&&(y<0||y>=innerHeight||!button.contains(document.elementFromPoint(x,y)));
+      });
     });
-    assert.deepEqual(fixedLayout,{fixed:true,gap:12,overlap:true,rightAligned:true});
-    const fixedBefore=await floatAdd.boundingBox(),scrollBefore=await page.evaluate(()=>window.scrollY);
+    assert.equal(await checkHitTargets(),true);
+    const scrollBefore=await page.evaluate(()=>window.scrollY);
     await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
     await page.waitForFunction(before=>Math.abs(window.scrollY-before)>20,scrollBefore);
-    assert.deepEqual(await floatAdd.boundingBox(),fixedBefore,'the add button stays pinned while the page scrolls');
+    assert.equal(await checkHitTargets(),true,'Add expense cannot intercept See all or an amount while scrolling');
     await page.evaluate(top=>scrollTo({top,behavior:'instant'}),scrollBefore);
     assert.ok(spendPose.faces.every(([,rotate,translate])=>rotate==='none'&&translate==='none'),'the Spending rail is flat too');
     await page.emulateMedia({reducedMotion:'no-preference'});
@@ -1028,7 +1031,7 @@ async function run(engine, base) {
     await stepSpending(12,112,'.day-selector');
     await stepSpending(12,112);
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
-    assert.equal(await page.locator('.spending-view').evaluate(view=>getComputedStyle(view).touchAction),'pan-y');
+    assert.equal(await page.locator('.spending-view').evaluate(view=>getComputedStyle(view).touchAction),'pan-y pinch-zoom');
     await stepSpending(117,6);
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
     await allDays.tap();
@@ -1196,7 +1199,7 @@ async function run(engine, base) {
     const exporter=page.getByRole('button',{name:'Export spending report'});
     const exportAndReturn=async()=>{
       await exporter.waitFor();
-      assert.equal(await exporter.evaluate(button=>button.previousElementSibling?.id??null),await page.locator('.expenses-header').count()?'addExpBtn':null);
+      assert.equal(await exporter.evaluate(button=>button.previousElementSibling?.id??null),await page.locator('.expenses-header').count()?'addExpBtn':'spendFloatingAdd');
       assert.equal(await page.getByRole('button',{name:'Spending options'}).count(),0);
       await page.evaluate(()=>{window.print=()=>{window._printed=true;};window._printed=false;});
       await exporter.tap();
@@ -1236,17 +1239,17 @@ async function run(engine, base) {
     await page.getByRole('button',{name:'Display currency: CHF'}).waitFor();
     assert.equal(await page.evaluate(()=>__app.router.current.trip.homeCurrency),home);
     assert.equal(await page.locator('.expenses-header #spendPDF').innerText(),'PDF');
-    await floatAdd.waitFor({state:'hidden'});
+    await overviewAdd.waitFor({state:'hidden'});
     await page.setViewportSize({width:320,height:568});
     assert.equal(await page.locator('.expense-filter-bar').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
     await page.setViewportSize(originalViewport);
 
     await exportAndReturn();
     await page.getByRole('button',{name:'Back to spending'}).tap();
-    await floatAdd.tap();
+    await overviewAdd.tap();
     const dialog = page.getByRole('dialog', { name: 'Add expense' });
     await dialog.waitFor();
-    await floatAdd.waitFor({state:'hidden'});
+    assert.ok(await overviewAdd.evaluate(button=>!!button.closest('[inert]')),'toolbar stays inert behind the expense sheet');
     await dialog.locator('#exCatIcon [data-spend-glyph="other"]').waitFor();
     await dialog.locator('#exAmt').fill('12.50');
     await dialog.locator('#exNote').fill('Draft note survives both pickers');
@@ -1276,7 +1279,7 @@ async function run(engine, base) {
     assert.equal(await page.getByRole('navigation', { name: 'Main navigation' }).count(), 0);
     await dialog.getByRole('button', { name: 'Cancel' }).tap();
     await dialog.waitFor({ state: 'detached' });
-    await floatAdd.waitFor();
+    await overviewAdd.waitFor();
     await page.waitForFunction(()=>document.activeElement?.id==='spendFloatingAdd');
     await page.getByRole('navigation', { name: 'Main navigation' }).waitFor();
     const second = await context.newPage();

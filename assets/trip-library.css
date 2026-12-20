@@ -15,7 +15,7 @@
 .library-cover {position:absolute;inset:0 auto 0 0;width:40%;height:100%;object-fit:cover;background:var(--accent-soft);}
 .library-trip-copy {grid-column:2;display:flex;flex-direction:column;gap:5px;min-width:0;padding:12px 6px 12px 15px;}
 .library-trip strong {font-size:1.18rem;font-weight:720;line-height:1.2;overflow-wrap:anywhere;}
-.library-trip-copy>span {font-size:var(--text-small);line-height:1.32;color:var(--text-muted);overflow-wrap:anywhere;}
+.library-trip-copy>span {font-size:var(--text-small);line-height:1.32;color:var(--text-caption);overflow-wrap:anywhere;}
 .library-trip>.ic {grid-column:3;width:16px;height:16px;color:var(--text-muted);}
 .library-trip:active {color:var(--accent);}
 .library-trip:focus-visible {outline-offset:2px;}

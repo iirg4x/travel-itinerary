@@ -52,6 +52,98 @@ async function run(engine,base){
   }
   try{
     const seed={trips_v1:JSON.stringify({spring:sample})},hash='#/trip/spring/day/1';
+    await scenario('preparation and summary are discoverable and retain the selected day',async({p,click,loc,importFile})=>{
+      const japan=JSON.parse(fs.readFileSync(path.join(root,'assets/examples/japan-example.json'),'utf8'));
+      await importFile(japan);await click('[data-day="2"]');await click('#tripMenuTrigger');
+      assert.match(await loc('#tmPrep').innerText(),/3 left/);await click('#tmPrep');
+      await loc('[data-trip-prep]').first().check();
+      assert.equal(await loc('#tripPrepProgress').innerText(),'1 of 3 checked');
+      await click('#utilityClose');await p.reload();
+      await loc('[data-day="2"][aria-current="date"]').waitFor();await click('#tripMenuTrigger');
+      assert.match(await loc('#tmPrep').innerText(),/2 left/);
+      await click('#tmSummary');await loc('.hero-card').waitFor();
+      assert.ok(await loc('.hero-card h1').innerText());
+    });
+    await scenario('first stop is keyboard reachable and cancel leaves no placeholder',async({p,click,loc,saved,importFile})=>{
+      await importFile({...sample,days:[{title:'First day',timeline:[]}]});
+      await click('#tripMenuTrigger');assert.equal(await loc('#tmPrep').count(),0);
+      await click('#tmCancel');await loc('#tmCancel').waitFor({state:'detached'});
+      await p.getByRole('button',{name:'Add your first stop'}).press('Enter');await click('#teCancel');
+      assert.deepEqual((await saved('trips_v1')).spring.days[0].timeline,[]);
+      await click('#startDayPlan');await loc('#sfLabel').fill('Harbour');await click('#teSave');
+      await loc('[data-visit]').waitFor();await p.reload();
+      assert.equal(await loc('.stop-name').innerText(),'Harbour');assert.equal(await loc('#startDayPlan').count(),0);
+    });
+    await scenario('draft copy/export, dirty Cancel, Escape and JSON labels',async({p,loc,click,saved})=>{
+      await click('#tripMenuTrigger');await click('#tmJson');
+      const entry=p.getByRole('textbox',{name:'Trip JSON'});
+      await entry.fill('{');await click('#jeSave');await loc('#jeError').waitFor();
+      assert.equal(await entry.getAttribute('aria-invalid'),'true');
+      const draft=JSON.stringify({...sample,name:'Edited locally'},null,2);
+      await entry.fill(draft);
+      await p.evaluate(()=>{__app.copyText=async text=>window.copiedDraft=text;});
+      await click('#jeCopy');assert.equal(await p.evaluate(()=>window.copiedDraft),draft);
+      const download=p.waitForEvent('download');await click('#jeExport');
+      assert.equal(fs.readFileSync(await (await download).path(),'utf8'),draft);
+      assert.equal((await saved('trips_v1')).spring.name,sample.name);
+      p.once('dialog',d=>d.dismiss());await click('#jeCancel');assert.equal(await entry.inputValue(),draft);
+      p.once('dialog',d=>d.accept());await click('#jeCancel');await click('#tmEdit');
+      await loc('#tfName').fill('Trip draft');p.once('dialog',d=>d.dismiss());await click('#tfCancel');
+      assert.equal(await loc('#tfName').inputValue(),'Trip draft');
+      p.once('dialog',d=>d.accept());await p.keyboard.press('Escape');
+      await loc('#tfName').waitFor({state:'detached'});await click('#dayTools');await click('#editDayJSON');
+      const day=p.getByRole('textbox',{name:'Day JSON'});await day.fill('{');
+      await click('#djSave');await loc('#djError').waitFor();
+      p.once('dialog',d=>d.dismiss());await click('#djCancel');assert.equal(await day.inputValue(),'{');
+    },{seed,hash});
+    await scenario('landscape map, rotation, native pinch and spending hit targets',async({p,loc,click})=>{
+      const dimensions=[[667,375],[844,390],[932,430],[390,844],[844,390]];
+      for(const [width,height] of dimensions){
+        await p.setViewportSize({width,height});
+        await p.waitForFunction(()=>{
+          const rect=s=>document.querySelector(s)?.getBoundingClientRect();
+          return rect('#tripSwitch svg')?.left>=0&&rect('.map-card')?.bottom<=rect('#tabbar')?.top+1;
+        });
+        assert.equal(await loc('[data-day][aria-current="date"]').getAttribute('data-day'),'1');
+      }
+      await p.setViewportSize({width:390,height:844});await click('[data-tab="trip"]');
+      const pinch=await p.evaluate(()=>{
+        const root=document.querySelector('.trip-view'),target=root.querySelector('.companion-stop');
+        const evt=(type,id,x,primary)=>target.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',pointerId:id,clientX:x,clientY:250,isPrimary:primary}));
+        evt('pointerdown',1,280,true);evt('pointerdown',2,80,false);evt('pointermove',1,100,true);
+        evt('pointerup',1,100,true);evt('pointerup',2,80,false);
+        return target.dispatchEvent(new Event('gesturestart',{bubbles:true,cancelable:true}));
+      });
+      assert.equal(pinch,true);
+      assert.equal(await loc('[data-day][aria-current="date"]').getAttribute('data-day'),'1');
+      await click('[data-tab="spend"]');await click('[data-all-days]');
+      for(const [width,height] of [[320,568],[390,844],[430,932],[1366,900]]){
+        await p.setViewportSize({width,height});
+        const hit=await p.evaluate(()=>{
+          const add=document.querySelector('#spendFloatingAdd'),r=add.getBoundingClientRect();
+          const targets=[...document.querySelectorAll('#spendSeeAll,.spend-row-amount,.spend-category-amount')];
+          return r.width>=44&&r.right<=innerWidth&&targets.length>=3&&targets.every(t=>r.bottom<t.getBoundingClientRect().top);
+        });
+        assert.equal(hit,true,'spending at '+width);
+      }
+      await click('#spendSeeAll');await loc('#spendSearch').waitFor();
+    },{seed:{...seed,expenses_spring:JSON.stringify([{id:'meal',cur:'AED',amt:100.50,cat:'food'}])},hash:'#/trip/spring/map/2',width:844,height:390});
+    let rateCalls=0;
+    await scenario('fresh rate reuse, saved status offline and reconnect without losing input',async({p,loc,click,context})=>{
+      for(let i=0;i<3;i++){await click('[data-tab="spend"]');await click('[data-tab="convert"]');await loc('#converterRate').filter({hasText:'Live rate'}).waitFor();}
+      assert.equal(rateCalls,1);
+      await loc('#converterAmount').fill('25');await context.setOffline(true);
+      await loc('#converterRate').filter({hasText:'Saved rate'}).waitFor();
+      await context.setOffline(false);
+      await loc('#converterRate').filter({hasText:'Live rate'}).waitFor();
+      await p.waitForFunction(()=>!__app.fx._refreshing);
+      assert.equal(await loc('#converterAmount').inputValue(),'25');assert.equal(rateCalls,2);
+    },{seed:{trips_v1:JSON.stringify({spring:{...sample,baseCurrency:'JPY'}})},hash,
+      route:r=>{
+        if(!r.request().url().startsWith('https://open.er-api.com/'))return r.abort();
+        rateCalls++;
+        return r.fulfill({headers:{'access-control-allow-origin':'*'},json:{rates:{AED:4,JPY:160},time_last_update_unix:Math.floor(Date.now()/1000)}});
+      }});
     await scenario('checklist windows merge changes and reject a moved day',async({p,context,click,saved,loc})=>{
       const other=await context.newPage();await other.goto(p.url());
       await click('#dayTools');await other.locator('#dayTools').click();

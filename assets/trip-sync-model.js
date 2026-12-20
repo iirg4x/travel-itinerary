@@ -127,10 +127,13 @@ function reconcile(base,local,remote){
   return {merged,uploads,conflicts};
 }
 function resolveConflictingTrips(plan, local, cloud, side){
-  if(side!=='local'&&side!=='cloud')throw Error('Choose which version to keep.');
   const affected=new Set(plan.conflicts.map(row=>(row.local||row.cloud).tripId));
+  const selected=id=>side instanceof Map?side.get(id):side;
+  for(const id of affected)if(!['local','cloud'].includes(selected(id)))throw Error('Choose a version for each trip.');
   const merged=new Map([...plan.merged].filter(([,row])=>!affected.has(row.tripId)));
-  for(const [id,row] of (side==='local'?local:cloud))if(affected.has(row.tripId))merged.set(id,row);
+  for(const [version,records] of [['local',local],['cloud',cloud]]){
+    for(const [id,row] of records)if(affected.has(row.tripId)&&selected(row.tripId)===version)merged.set(id,row);
+  }
   const uploads=new Map();
   for(const id of new Set([...merged.keys(),...cloud.keys()])){
     const item=merged.get(id);

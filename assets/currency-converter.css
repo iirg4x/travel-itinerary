@@ -15,6 +15,10 @@
 }
 .converter-card-input {position:relative;padding-top:40px;min-height:clamp(99px,15dvh,130px);}
 .converter-card-output {background:color-mix(in srgb,var(--bg) 88%,var(--accent));}
+.converter-rate {
+ grid-column:1/-1;justify-self:end;text-align:end;color:var(--text-caption);
+ font-size:.8125rem;font-weight:var(--weight-medium);line-height:1.35;margin:2px 0 0;
+}
 .converter-clear {
  position:absolute;inset:1px 7px auto auto;min-width:52px;min-height:44px;
  padding:3px 8px;color:var(--accent);font-size:.875rem;font-weight:650;border-radius:8px;

@@ -8,7 +8,7 @@ Every destination, hotel, date, coordinate, price, and booking example below is 
 
 The app is a static, installable travel companion with four tabs: **Trip**, **Map**, **Spending**, and **Converter**. Tap a stop in the timeline or on the Map stop card to open it in Google Maps. Swipe the Map card to switch stops. Preparation and trip management are in the Trip header menu.
 
-Trip data lives locally on the device. There are no accounts or backend sync. An itinerary JSON file contains the trip plan, including checklist definitions, but **not expenses, checklist completion, visited progress, app selections, or local files from older releases**. The app's separately labelled **full backup and restore** flow handles that local state. Do not invent a backup file from this itinerary schema.
+Trip data lives locally on the device. Approved accounts can turn on private sync for plans, expenses and stop visits. Checklist progress and attachments stay local. An itinerary JSON file contains the plan, including checklist definitions. It excludes expenses, checklist completion, visits, app selections and local files. Use **Back up all data** for those records. After enabling sync, even if signed out, restore backups in a separate browser profile where sync has never been enabled. Do not invent a backup file from this itinerary schema.
 
 From **Your Trips → Import**, **Choose from Files** opens the file picker for a `.json` itinerary. Whole-trip file import, whole-trip JSON paste, and single-day JSON paste are separate flows:
 

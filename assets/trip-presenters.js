@@ -202,12 +202,13 @@ function lockDayRailDrag(root,strip,stopScroll){
   }
  };
  const pointerDown=event=>{
+  if(event.pointerType==='touch'&&(!event.isPrimary||window.visualViewport?.scale>1.01)){abortDrag?.();return;}
   if(!event.isPrimary||event.button!==0||
      (event.isTrusted&&event.pointerType==='touch'&&typeof TouchEvent==='function'))return;
   start(event.pointerId,event.clientX,event.clientY,false);
  };
  const touchStart=event=>{
-  if(event.touches.length!==1)return;
+  if(event.touches.length!==1||window.visualViewport?.scale>1.01){touchDrag?.finish();return;}
   const point=event.changedTouches[0];
   if(point)start(point.identifier,point.clientX,point.clientY,true);
  };

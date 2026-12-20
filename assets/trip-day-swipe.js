@@ -5,11 +5,13 @@ function attachDaySwipe(view, {canStart,step}) {
   let drag=null;
   const settle=event=>{if(drag?.id===event.pointerId)drag=null;};
   view.addEventListener('pointerdown',event=>{
+    if(event.pointerType==='touch'&&(!event.isPrimary||window.visualViewport?.scale>1.01)){drag=null;return;}
     if(drag||!event.isPrimary||event.button!==0||!['touch','pen'].includes(event.pointerType)||!canStart())return;
     if(event.clientX<18||event.clientX>innerWidth-18||
        event.target.closest('.day-selector,input,textarea,select,[contenteditable],.stop-editor-actions'))return;
     drag={id:event.pointerId,x:event.clientX,y:event.clientY,time:event.timeStamp,owned:false};
   },options);
+  view.addEventListener('touchstart',event=>{if(event.touches.length>1)drag=null;},{...options,passive:true});
   view.addEventListener('pointermove',event=>{
     if(drag?.id!==event.pointerId)return;
     const dx=event.clientX-drag.x,dy=event.clientY-drag.y;

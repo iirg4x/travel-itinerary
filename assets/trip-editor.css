@@ -92,6 +92,7 @@ html[data-input-modality=keyboard] .trip-edit-field:has(:focus),html[data-input-
 .trip-options-actions {display:grid;gap:8px;}
 .trip-options-actions button {display:flex;align-items:center;gap:16px;min-height:44px;padding:8px 16px;border:0;border-radius:12px;background:var(--card-soft);color:var(--text);text-align:start;font-size:var(--text-body);}
 .trip-options-actions .ic {width:21px;height:21px;flex:none;color:var(--accent);}
+.trip-options-actions small {margin-inline-start:auto;color:var(--text-muted);font-size:.875rem;}
 .trip-options-actions .trip-options-delete {justify-content:center;gap:10px;background:none;color:var(--red);font-weight:var(--weight-medium);}
 .trip-options-actions .trip-options-delete .ic {color:inherit;}
 .trip-json-actions {margin:8px 0 12px;}

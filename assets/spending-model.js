@@ -178,37 +178,52 @@ const SpendingModel = (() => {
       originalTotals:toTotals(originals), originalMinorTotals:toMinorTotals(originals), categories, categoryRows, ringMode, segments };
   }
   function chronological(records) {
-    return ownRecords(records).map((record, index) => ({ record, index })).sort((a, b) => {
-      const dateA = isDate(a.record.date) ? a.record.date : '', dateB = isDate(b.record.date) ? b.record.date : '';
-      return compare(dateB, dateA) || ((numeric(b.record.ts) || 0) - (numeric(a.record.ts) || 0)) || compare(String(b.record.id || ''), String(a.record.id || '')) || a.index - b.index;
-    }).map(item => item.record);
+    return ownRecords(records).map((record,index)=>({
+      record,index,date:isDate(record.date)?record.date:'',ts:numeric(record.ts)||0,id:String(record.id||'')
+    })).sort((a,b)=>compare(b.date,a.date)||b.ts-a.ts||compare(b.id,a.id)||a.index-b.index).map(item=>item.record);
   }
   const searchable = value => String(value == null ? '' : value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  function filter(records, options = {}) {
+  function searchText(record,info){
+    return searchable([record.note,info.label,record.cur,record.amt,record.date].join(' '));
+  }
+  // Built once for an open activity ledger. Keep metadata off the actual
+  // expense objects so exports and conflict comparisons remain byte-stable.
+  function ledgerIndex(sorted){
+    const rows=new Map(),labels=new Map();
+    for(const record of sorted){
+      const info=category(record.cat);
+      labels.set(info.key,info.label);
+      rows.set(record,{info,text:searchText(record,info)});
+    }
+    const categories=[...labels].map(([key,label])=>({key,label})).sort((a,b)=>a.label.localeCompare(b.label));
+    return {sorted,labels,categories,rows};
+  }
+  function filter(records, options = {},index) {
     const selected = options.category == null || options.category === 'all' ? 'all' : category(options.category).key;
     const terms = searchable(options.search).trim().split(/\s+/).filter(Boolean);
     if ((options.dateFrom && !isDate(options.dateFrom)) || (options.dateTo && !isDate(options.dateTo))) return [];
     const source = inPeriod(records, options.period == null ? 'all' : options.period).filter(record => {
-      const info = category(record.cat);
+      const row=index?.rows.get(record);
+      const info = row?.info||category(record.cat);
       if (selected !== 'all' && info.key !== selected) return false;
       if (options.dateFrom && (!isDate(record.date) || record.date < options.dateFrom)) return false;
       if (options.dateTo && (!isDate(record.date) || record.date > options.dateTo)) return false;
       if(!terms.length)return true;
-      const haystack = searchable([record.note, info.label, record.cur, record.amt, record.date].join(' '));
+      const haystack = row?.text??searchText(record,info);
       return terms.every(term => haystack.includes(term));
     });
-    return chronological(source);
+    return index?.sorted===records?source:chronological(source);
   }
-  function groupByDay(records) {
+  function groupByDay(records,{sorted=false}={}) {
     const groups = new Map();
-    chronological(records).forEach(record => {
+    (sorted?records:chronological(records)).forEach(record => {
       const date = isDate(record.date) ? record.date : '';
       if (!groups.has(date)) groups.set(date, []);
       groups.get(date).push(record);
     });
     return [...groups].map(([date, records]) => ({ date, records }));
   }
-  const model = Object.freeze({ periods, defaultPeriod, adjacentPeriod, inPeriod, summarize, convertedAmount, fractionDigits, parseAmount, category, filter, chronological, groupByDay });
+  const model = Object.freeze({ periods, defaultPeriod, adjacentPeriod, inPeriod, summarize, convertedAmount, fractionDigits, parseAmount, category, filter, chronological, groupByDay, ledgerIndex });
   return model;
 })();
 

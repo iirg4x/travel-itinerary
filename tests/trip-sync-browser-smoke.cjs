@@ -6,19 +6,21 @@ const fs=require('node:fs');
 const path=require('node:path');
 const http=require('node:http');
 const {chromium,webkit,devices}=require('playwright');
+const {tripRecords}=require('../assets/trip-sync-model.js');
 const root=path.resolve(process.env.PAGES_ARTIFACT||'dist');
 const prefix='/travel-itinerary/';
 const trip={id:'sync-qa',name:'Synthetic sync trip',startDate:'2027-06-01',endDate:'2027-06-02',days:[]};
 let data={marker:'',records:{}};
 const sdk={
-  app:'export const initializeApp=()=>({});',
+  app:'export const registry={};export const initializeApp=()=>registry;',
   auth:`let user=localStorage.getItem('fixture-login')?{email:'sync@example.invalid',uid:'fixture-user',emailVerified:true}:null,listen;
     export const browserLocalPersistence={};export const initializeAuth=()=>({});
     export const onAuthStateChanged=(auth,callback)=>{listen=callback;callback(user);return ()=>{};};
     export const signInWithEmailAndPassword=()=>{user={email:'sync@example.invalid',uid:'fixture-user',emailVerified:true};listen(user);};
     export const signOut=()=>{user=null;listen(null);};`,
-  firestore:`const call=async body=>(await fetch('./sync-fixture',{method:'POST',body:JSON.stringify(body)})).json();
-    const snap=v=>({data:()=>v});export const getFirestore=()=>({});
+  firestore:`import {registry} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+    const call=async body=>(await fetch('./sync-fixture',{method:'POST',body:JSON.stringify(body)})).json();
+    const snap=v=>({data:()=>v});export const getFirestore=app=>{if(app!==registry)throw Error('Mismatched Firebase module');return {};};
     export const collection=()=>({});export const doc=(parent,...ids)=>ids.at(-1);
     export const onSnapshot=(ref,callback)=>{let previous;
       const check=async()=>{const {marker}=await call({read:true});if(marker!==previous){previous=marker;callback({metadata:{fromCache:false}});}};
@@ -148,6 +150,62 @@ async function run(engine,base){
     assert.match(await attempt(),/linked to sync/,'signing out does not make a previously synced device safe for restore');
     assert.equal(Object.keys(data.records).length,2,'older backup neither deletes the trip nor changes cloud expenses');
     assert.equal(await second.page.evaluate(()=>__app.expensesFor('sync-qa').length),1);
+    await first.context.close();await second.context.close();
+    const copies=side=>({
+      trips_v1:JSON.stringify(Object.fromEntries(['coast','hills'].map(id=>[id,{...trip,id,name:id+' '+side,
+        days:[{title:'Arrival',timeline:[{label:side+' station',_visitId:'first'}]}]}]))),
+      expenses_coast:JSON.stringify([{id:'meal',cur:'AED',note:'Meal '+side,amt:side==='device'?7:17}]),
+      visited_hills:JSON.stringify({first:side==='device'})
+    });
+    const local=copies('device'),remote=copies('cloud');
+    data={marker:'cloud-1',records:Object.fromEntries(tripRecords(remote,v=>v))};
+    const third=await phone(false),{page,sheet}=third;
+    await page.evaluate(saved=>{for(const [key,value] of Object.entries(saved))localStorage.setItem(key,value);},local);
+    assert.match(await sheet.innerText(),/separate browser profile/);
+    await sheet.locator('#syncEnable').click();await sheet.locator('#conflictReview').waitFor();
+    assert.equal(await sheet.locator('.sync-trip').count(),2);
+    assert.match(await sheet.innerText(),/Meal device/);
+    assert.match(await sheet.innerText(),/cloud station/);
+    assert.equal(await sheet.locator('#syncApply').isDisabled(),true);
+    await sheet.locator('#syncCancel').click();await sheet.waitFor({state:'detached'});
+    assert.equal(data.marker,'cloud-1');
+    assert.equal(await page.evaluate(()=>localStorage.trips_v1),local.trips_v1);
+    await page.getByRole('button',{name:'App settings'}).tap();
+    await page.getByRole('button',{name:'Sync across phones',exact:true}).tap();
+    await sheet.locator('#conflictReview').waitFor();
+    const viewport=page.viewportSize();
+    await page.setViewportSize({width:320,height:568});
+    assert.ok(await sheet.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'review must fit a narrow screen');
+    if(process.env.SMOKE_ARTIFACTS)await page.screenshot({path:path.join(process.env.SMOKE_ARTIFACTS,engine+'-review.png')});
+    await page.setViewportSize(viewport);
+    await sheet.locator('.sync-trip').filter({hasText:'coast device'}).locator('input[value="local"]').check();
+    await sheet.locator('.sync-trip').filter({hasText:'hills device'}).locator('input[value="cloud"]').check();
+    await page.evaluate(()=>dispatchEvent(new Event('focus')));
+    for(const [button,expected] of [['syncSaveLocal',local],['syncSaveCloud',remote]]){
+      const download=page.waitForEvent('download');
+      await sheet.locator('#'+button).click();
+      const archive=JSON.parse(fs.readFileSync(await (await download).path(),'utf8'));
+      const sandbox=await browser.newContext({serviceWorkers:'block'});
+      await sandbox.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
+      const viewer=await sandbox.newPage();
+      await viewer.goto(base);
+      const restored=await viewer.evaluate(async archive=>{await __app.restoreBackup(archive);return JSON.parse(localStorage.trips_v1);},archive);
+      assert.deepEqual(restored,JSON.parse(expected.trips_v1));
+      assert.equal(await viewer.evaluate(()=>localStorage.expenses_coast),expected.expenses_coast);
+      await sandbox.close();
+    }
+    assert.equal(await sheet.locator('#syncApply').isDisabled(),true);
+    await sheet.locator('#syncSaved').check();
+    page.once('dialog',dialog=>dialog.accept());
+    await sheet.locator('#syncApply').click();
+    await sheet.getByText('Synced',{exact:true}).waitFor();
+    const merged=await page.evaluate(()=>JSON.parse(localStorage.trips_v1));
+    assert.equal(merged.coast.name,'coast device');assert.equal(merged.hills.name,'hills cloud');
+    assert.equal(JSON.parse(data.records['expense|coast|meal'].payload).amt,7);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.visited_hills).first),false);
+    await sheet.locator('#syncSignout').click();
+    await sheet.getByText(/separate browser profile/).waitFor();
+    console.log(engine+': per-trip conflict review, cancel, recovery restore, independent choices and sign-out help');
     console.log(engine+': Firestore opt-in, two-phone round trip and restore isolation (mock transport)');
   }finally{await browser.close();}
 }

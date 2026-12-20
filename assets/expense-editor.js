@@ -48,6 +48,7 @@ function app_openExpenseSheet(trip, onDone, existing, options = {}) {
     if(!changed||!ui.isCurrent())return;
     currency=value;ui.sheet.dataset.dirty='true';currencyTrigger.setAttribute('aria-label','Currency: '+value);
     currencyTrigger.querySelector('[data-choice-value]').textContent=value;estimate();
+    this.fx.refresh?.({codes:[value,trip.homeCurrency]})?.then(()=>{if(ui.isCurrent())estimate();});
   },{parent:ui});
   ui.$('#exDate').addEventListener('change', event => { ui.$('#exDateValue').textContent = spendingDateLabel(event.target.value); });
   categoryTrigger.onclick=()=>openSpendingChoiceDrawer(this,categoryTrigger,'Category',categories,selectedCategory,(value,changed)=>{

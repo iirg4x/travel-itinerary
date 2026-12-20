@@ -64,7 +64,8 @@ function test(name, fn) { fn(); passed++; console.log('PASS '+name); }
     assert.match(html,/aria-live="polite"/);assert.match(html,/data-choice-value>CHF/);
     assert.equal((html.match(/id="converterResult"/g)||[]).length,1);
     assert.deepEqual([...html.matchAll(/data-converter-key="([^"]+)"/g)].map(match=>match[1]),['clear','1','2','3','4','5','6','7','8','9','.','0','backspace']);
-    assert.doesNotMatch(html,/converterClose|autofocus|converterEquation|data-converter-amount|converterRate|converterFetched|converter-meta/);
+    assert.doesNotMatch(html,/converterClose|autofocus|converterEquation|data-converter-amount|converterFetched|converter-meta/);
+    assert.match(html,/id="converterRate" role="status" aria-live="polite"/);
   });
   test('keypad decimal and backspace preserve a single decimal separator',()=>{assert.equal(run("ConverterModel.key('', '.')"),'0.');assert.equal(run("ConverterModel.key('1,25','.')"),'1,25');assert.equal(run("ConverterModel.key('1.25','backspace')"),'1.2');assert.equal(run("ConverterModel.key('0','7')"),'7');assert.equal(run("ConverterModel.key('100','clear')"),'');assert.equal(run("ConverterModel.key('12','3')"),'123');});
   test('currency choices store only converter preferences without expense writes',()=>{memory.set('expenses_fictional','[{"amt":9,"cur":"CHF"}]');run("testConverter.fromEl={value:'CHF'};testConverter.toEl={value:'AED'};testConverter.choose('AED','CHF')");assert.equal(memory.get('conv_from_fictional'),'AED');assert.equal(memory.get('conv_to_fictional'),'CHF');assert.equal(memory.get('expenses_fictional'),'[{"amt":9,"cur":"CHF"}]');});
