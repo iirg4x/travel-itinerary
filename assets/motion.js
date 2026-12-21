@@ -47,7 +47,15 @@ const AppMotion = (() => {
    return clone;
   }
   const copy=placeholders.size?cloneVisible(element):element.cloneNode(true);
-  if(!placeholders.size){originals.push(element,...element.querySelectorAll('*'));copies.push(copy,...copy.querySelectorAll('*'));}
+  if(!placeholders.size){
+   // Only interactive state, scrollers and moving rows need work beyond
+   // cloneNode for a slide. Avoid measuring every label, icon and SVG path.
+   const targets=detached&&!bounded
+    ? '[id],[autofocus],input,select,textarea,.day-selector,[data-stop-key],.itinerary-area-title,.itinerary-subarea-title,.itinerary-leg,#spendBack svg,#spendPrevious svg'
+    : '*';
+   originals.push(element,...element.querySelectorAll(targets));
+   copies.push(copy,...copy.querySelectorAll(targets));
+  }
   originals.forEach((node,i)=>{
    const clone=copies[i];
    // Read scroll offsets from the mounted view before inserting any copy.

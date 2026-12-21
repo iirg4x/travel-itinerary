@@ -82,6 +82,20 @@ const dayMotion={duration:360,easing:'cubic-bezier(.3,.08,.25,1)'};
 const dayColorMotion={...dayMotion,duration:160};
 const railMoves=new WeakMap();
 
+// Follow a swipe on the day content without choosing a date until release.
+// Measure once, then only write the strip position as the pointer moves.
+function followDaySwipe(root){
+ const strip=root.querySelector('.day-slider'),tile=strip?.querySelector('.selected');
+ const neighbor=tile?.nextElementSibling||tile?.previousElementSibling;
+ if(!neighbor||dayDrag||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const step=Math.abs(neighbor.getBoundingClientRect().left-tile.getBoundingClientRect().left);
+ if(!step)return;
+ railMoves.get(strip)?.();
+ const start=strip.scrollLeft;
+ // Keep the initial motion nearly linear and ease up to one date of travel.
+ return dx=>{strip.scrollLeft=start-step*dx/Math.hypot(step*1.5,dx);};
+}
+
 function centerTripDay(root,{from,smooth=false,onFrame}={}){
  const strip=root.querySelector('.day-selector'),selected=strip?.querySelector('.day-choice.selected, [data-day-anchor]');
  if(!selected)return;
@@ -337,4 +351,4 @@ function animateTripDayFaces(root,before){
  }
 }
 
-export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripMainHeader, mountTripHeader, tripDaySelector, centerTripDay, mountTripDayAnchor, dayRailNavigation, captureTripDayFaces, animateTripDayFaces };
+export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripMainHeader, mountTripHeader, tripDaySelector, centerTripDay, followDaySwipe, mountTripDayAnchor, dayRailNavigation, captureTripDayFaces, animateTripDayFaces };

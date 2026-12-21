@@ -99,7 +99,10 @@ const TabMotion=(()=>{
  function animate(state,offset,to,commitView){
   if(state.finished)return state.done;
   const ms=AppMotion.duration*Math.max(.35,Math.min(1,Math.abs(to-offset)/state.width));
-  const timing={duration:ms,easing:AppMotion.easing,fill:'both'};
+  // The short fade curve front-loads over half a screen into the first
+  // 28 ms of a tab slide. Spread that travel over more display frames.
+  const easing=state.holdHeader?'cubic-bezier(.25,.36,.33,1)':AppMotion.easing;
+  const timing={duration:ms,easing,fill:'both'};
   const frames=[{transform:x(offset)},{transform:x(to)}];
   state.animations=[state.outgoing.animate(frames,timing)];
   const incoming=commitView?state.outlet:state.preview;

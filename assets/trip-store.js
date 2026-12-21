@@ -233,6 +233,9 @@ function provisionTrip(store,obj){
   return trip;
 }
 function store_refreshFromStorage(){
+  // Navigation checks for other windows' edits on every day and tab change.
+  // Skip parsing the full trip library when the stored text still matches.
+  if(Storage.get('trips_v1')===this._savedTripBaseline)return;
   const snapshot=AppData.tripSnapshot();
   if(snapshot.raw&&snapshot.raw!==this._savedTripBaseline)AppData.adoptTrips(this,snapshot.trips);
 };

@@ -358,7 +358,8 @@ class CompanionSpendingView extends View {
       step:direction=>{
         const next=this.state.period==='all'?SpendingModel.periods(this.trip).find(period=>period.dayIndex===(this.state.sharedDay??0))?.value:
           SpendingModel.adjacentPeriod(this.trip,this.state.period,direction);
-        if(next)this.selectOverviewPeriod(next);
+        if(!next)return false;
+        this.selectOverviewPeriod(next);
       }
     });
     const refresh = () => this.rerender(false,{motion:'move'});

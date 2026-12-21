@@ -153,7 +153,8 @@ class CompanionTripView extends View {
   });
   const selectDay=index=>{
    if(index===this.idx&&this.dayTarget==null){centerTripDay(this.el,{smooth:!AppMotion.reduced()});return;}
-   if(index>=0&&index<this.trip.days.length)this.app.router.go(tripPath(this.trip.id,'day/'+(index+1)),{resetScroll:true,dayPicker:true,...dayRailNavigation(this.el)});
+   if(index<0||index>=this.trip.days.length)return false;
+   return this.app.router.go(tripPath(this.trip.id,'day/'+(index+1)),{resetScroll:true,dayPicker:true,...dayRailNavigation(this.el)});
   };
   this.el.querySelectorAll('[data-day]').forEach(button=>button.onclick=()=>selectDay(Number(button.dataset.day)));
   this._disposeTripSwipe?.();

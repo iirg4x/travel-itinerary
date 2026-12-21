@@ -355,15 +355,24 @@ async function run(engine, base) {
       const fixed=stage?.querySelector(':scope > .tab-motion-header .trip-switch');
       const animation=outlet.getAnimations()[0];
       animation.pause();
+      // Sample the actual slide curve at 120 Hz independently of the test
+      // machine's refresh rate. A fade-style ease used to jump 17% in one step.
+      const duration=animation.effect.getTiming().duration;
+      const offsets=[];
+      for(let frame=0;frame<=Math.ceil(duration*120/1000);frame++){
+        animation.currentTime=Math.min(duration,frame*1000/120);
+        offsets.push(Math.abs(outlet.getBoundingClientRect().x)/innerWidth);
+      }
+      const smooth=offsets.slice(1).every((x,i)=>offsets[i]>x&&offsets[i]-x<.12);
       animation.currentTime=animation.effect.getTiming().duration/2;
       const during={stage:!!stage,fixed:point(fixed),bodyMoving:Math.abs(outlet.getBoundingClientRect().x)>1,
         sourceHidden:getComputedStyle(outlet.querySelector('.trip-main-header')).visibility==='hidden',
         oldHidden:[...stage.querySelectorAll('.motion-snapshot .trip-main-header')].every(el=>getComputedStyle(el).visibility==='hidden'),
         inert:stage.inert,duplicateIDs:fixed.closest('.tab-motion-header').querySelectorAll('[id]').length};
       animation.play();
-      return {...during,original};
+      return {...during,original,smooth};
     });
-    assert.deepEqual(tabSlide,{stage:true,fixed:tabSlide.original,bodyMoving:true,sourceHidden:true,oldHidden:true,inert:true,duplicateIDs:0,original:tabSlide.original});
+    assert.deepEqual(tabSlide,{stage:true,fixed:tabSlide.original,bodyMoving:true,sourceHidden:true,oldHidden:true,inert:true,duplicateIDs:0,original:tabSlide.original,smooth:true});
     await page.waitForFunction(() => !document.querySelector('.tab-motion-stage'));
     assert.equal(await page.locator('#outlet[data-hold-trip-header]').count(),0,'live header returns after the slide');
     const preSwipeHeader=await page.locator('#outlet .trip-switch').boundingBox();

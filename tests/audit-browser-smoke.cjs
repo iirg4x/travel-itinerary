@@ -55,6 +55,39 @@ async function run(engine,base){
     const longTrip={...sample,endDate:'2027-07-03',days:Array.from({length:90},(_,i)=>({
       title:'Day '+(i+1),date:new Date(Date.UTC(2027,3,5+i)).toISOString().slice(0,10),timeline:sample.days[0].timeline
     }))};
+    await scenario('swipes track the finger before release and settle on just one date',async({p,loc,click})=>{
+      await loc('#dayTools').waitFor();
+      const swipe=finish=>p.evaluate(async finish=>{
+        const view=document.querySelector('#outlet .view'),strip=view.querySelector('.day-slider');
+        const start=strip.scrollLeft,route=location.hash,selected=strip.querySelector('.selected').dataset.day;
+        const send=(type,x)=>view.dispatchEvent(new PointerEvent(type,{pointerType:'touch',
+          pointerId:28,isPrimary:true,button:0,bubbles:true,cancelable:true,clientX:x,clientY:340}));
+        send('pointerdown',210);send('pointermove',180);
+        const first=strip.scrollLeft-start;
+        send('pointermove',105);
+        const last=strip.scrollLeft-start;
+        const pending=location.hash===route&&strip.querySelector('.selected').dataset.day===selected;
+        send(finish,105);
+        await window.__app.router.whenTransitionEnds();
+        const rail=document.querySelector('#outlet .day-slider');
+        await Promise.all(rail.getAnimations().map(a=>a.finished.catch(()=>{})));
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const tile=rail.querySelector('.selected'),r=rail.getBoundingClientRect(),t=tile.getBoundingClientRect();
+        return {pending,moving:first>0&&last>first,still:first===0&&last===0,
+          centered:Math.abs(r.left+r.width/2-t.left-t.width/2)<1.5,day:tile.dataset.day};
+      },finish);
+      const tracked={pending:true,moving:true,still:false,centered:true,day:'4'};
+      await p.emulateMedia({reducedMotion:'no-preference'});
+      assert.deepEqual(await swipe('pointercancel'),tracked);
+      assert.deepEqual(await swipe('pointerup'),{...tracked,day:'5'});
+      await click('#tabbar [data-tab="spend"]');
+      await loc('#outlet [data-day="5"]').click();
+      await p.waitForFunction(()=>!document.querySelector('#outlet .day-slider').getAnimations().length);
+      assert.deepEqual(await swipe('pointercancel'),{...tracked,day:'5'});
+      assert.deepEqual(await swipe('pointerup'),{...tracked,day:'6'});
+      await p.emulateMedia({reducedMotion:'reduce'});
+      assert.deepEqual(await swipe('pointerup'),{...tracked,moving:false,still:true,day:'7'});
+    },{seed:{trips_v1:JSON.stringify({spring:longTrip})},hash:'#/trip/spring/day/5'});
     await scenario('rapid day changes preserve the rail, tab buttons and final selection',async({p,loc})=>{
       await loc('#spendTotal').waitFor();
       await p.emulateMedia({reducedMotion:'no-preference'});
