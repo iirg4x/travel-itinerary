@@ -47,7 +47,7 @@
  --day-slider-toolbar:398px;
  --day-slider-preferred:183px;
  --day-slider-all:max(2.7rem,clamp(44px,13vw,56px));
- --day-slider-action:44px;
+ --day-slider-action:clamp(35px,10vw,44px);
  --day-slider-gap:5px;
  --day-slider-edge:clamp(14px,5vw,22px);
  --day-slider-lane:min(var(--day-slider-toolbar),calc(100vw - max(var(--day-slider-edge),var(--app-safe-left)) - max(var(--day-slider-edge),var(--app-safe-right))));

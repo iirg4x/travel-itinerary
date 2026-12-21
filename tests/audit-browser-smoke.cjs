@@ -140,12 +140,27 @@ async function run(engine,base){
       assert.equal(pinch,true);
       assert.equal(await loc('[data-day][aria-current="date"]').getAttribute('data-day'),'1');
       await click('[data-tab="spend"]');await click('[data-all-days]');
-      for(const [width,height] of [[320,568],[390,844],[430,932],[1366,900]]){
+      for(const [width,height] of [[320,568],[375,667],[375,812],[384,780],[390,844],[430,932],[1366,900]]){
         await p.setViewportSize({width,height});
-        const hit=await p.evaluate(()=>{
-          const add=document.querySelector('#spendFloatingAdd'),r=add.getBoundingClientRect();
+        const hit=await p.evaluate(async()=>{
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          const add=document.querySelector('body > #spendFloatingAdd'),r=add.getBoundingClientRect();
+          const tab=document.querySelector('#tabbar').getBoundingClientRect();
+          const rail=document.querySelector('.spend-toolbar .day-selector').getBoundingClientRect();
+          const reachable=el=>{
+            const box=el.getBoundingClientRect();
+            return document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.closest('button')===el.closest('button');
+          };
           const targets=[...document.querySelectorAll('#spendSeeAll,.spend-row-amount,.spend-category-amount')];
-          return r.width>=44&&r.right<=innerWidth&&targets.length>=3&&targets.every(t=>r.bottom<t.getBoundingClientRect().top);
+          const ok=getComputedStyle(add).position==='fixed'&&r.width===52&&r.right<=innerWidth&&reachable(add)
+            &&Math.abs(tab.top-r.bottom-12)<1&&Math.abs(rail.x+rail.width/2-document.documentElement.clientWidth/2)<1
+            &&!!document.querySelector('.spend-period-actions #spendPDF:only-child')
+            &&targets.length>=3&&targets.every(t=>{
+              t.scrollIntoView({block:'center',behavior:'instant'});
+              return reachable(t)&&reachable(add);
+            });
+          scrollTo({top:0,behavior:'instant'});
+          return ok;
         });
         assert.equal(hit,true,'spending at '+width);
       }
@@ -163,6 +178,7 @@ async function run(engine,base){
         return fits('.spend-category-amount')&&fits('[data-converted-id]')&&fits('[data-all-days] strong');
       });
       assert.equal(enlarged,true,'enlarged values stay together');
+      await loc('#spendSeeAll').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
       await click('#spendSeeAll');await loc('#spendSearch').waitFor();
     },{seed:{...seed,expenses_spring:JSON.stringify([{id:'meal',cur:'AED',amt:1234567.89,cat:'food'}])},hash:'#/trip/spring/map/2',width:844,height:390});
     let rateCalls=0;
