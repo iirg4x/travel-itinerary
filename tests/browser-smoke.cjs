@@ -257,6 +257,11 @@ async function run(engine, base) {
     const sampleDay=day=>page.evaluate(day=>{
       const outlet=document.querySelector('#outlet');
       const choice=outlet.querySelector('[data-day="'+day+'"]');
+      const center=element=>{
+        const box=element.getBoundingClientRect();
+        return box.left+box.width/2;
+      };
+      const start=center(outlet.querySelector('.day-highlight')||outlet.querySelector('.day-choice.selected .day-face'));
       choice.focus();
       const before=outlet.querySelector('.trip-header').getBoundingClientRect();
       const oldTimeline=outlet.querySelector('.companion-timeline');
@@ -279,25 +284,10 @@ async function run(engine, base) {
           covers:document.querySelectorAll('[data-day-wipe]').length,softEdge:getComputedStyle(cover).backgroundImage};
         animations.forEach(animation=>{animation.currentTime=0;animation.play();});
       }
-      const face=outlet.querySelector('.day-choice.selected .day-face');
-      const track=property=>face.getAnimations().find(animation=>property in animation.effect.getKeyframes()[0]);
-      const tint=track('backgroundColor'),scale=track('scale');
-      let colorFades=false,scaleGrows=false,colorSettlesFirst=false;
-      if(tint&&scale){
-        const colors=tint.effect.getKeyframes(),scales=scale.effect.getKeyframes();
-        const colorDuration=tint.effect.getTiming().duration,scaleDuration=scale.effect.getTiming().duration;
-        tint.pause();scale.pause();
-        tint.currentTime=colorDuration/2;
-        const mid=getComputedStyle(face).backgroundColor;
-        colorFades=mid!==colors[0].backgroundColor&&mid!==colors[1].backgroundColor;
-        tint.currentTime=colorDuration;scale.currentTime=colorDuration;
-        const size=Number(getComputedStyle(face).scale);
-        scaleGrows=Number(scales[0].scale)<size&&size<Number(scales[1].scale);
-        colorSettlesFirst=getComputedStyle(face).backgroundColor===colors[1].backgroundColor&&colorDuration===160&&scaleDuration===360;
-        tint.play();scale.play();
-      }
+      const highlights=outlet.querySelectorAll('.day-highlight');
+      const continuous=highlights.length===1&&Math.abs(center(highlights[0])-start)<1;
       const after=outlet.querySelector('.trip-header').getBoundingClientRect();
-      return {wipe,colorFades,scaleGrows,colorSettlesFirst,headerMoved:before.x!==after.x||before.y!==after.y,
+      return {wipe,continuous,highlights:highlights.length,headerMoved:before.x!==after.x||before.y!==after.y,
         slides:outlet.getAnimations().length+document.querySelectorAll('.tab-motion-stage').length,
         focused:document.activeElement?.dataset.day===String(day)};
     },day);
@@ -306,20 +296,19 @@ async function run(engine, base) {
     await page.waitForURL('**/#/trip/bellora/day/1');
     const wipe=curtains.wipe;
     assert.ok(wipe?.oldRemoved&&wipe.copies===1&&wipe.covers===1,'the old day is removed in the first task and never cloned');
-    assert.ok(wipe.duration>0&&wipe.duration<=360,'the new day finishes revealing by the time its selected tile settles');
+    assert.ok(wipe.duration>0&&wipe.duration<=360,'the day reveal keeps its own timing');
     assert.equal(wipe.start.opacity,0);
     assert.ok(wipe.start.opacity<wipe.mid.opacity&&wipe.mid.opacity<wipe.end.opacity,'only the incoming day fades');
     assert.equal(wipe.end.opacity,1);
     assert.ok(wipe.start.edge<wipe.mid.edge&&wipe.mid.edge<wipe.end.edge&&wipe.end.edge>=wipe.height-.2,'the reveal moves downward and clears the viewport');
     assert.equal(wipe.start.anchor,wipe.end.anchor,'the stops themselves stay in place');
     assert.match(wipe.softEdge,/linear-gradient/);
-    assert.equal(curtains.colorFades,true);
-    assert.equal(curtains.colorSettlesFirst,true,'date color finishes in 160 ms while the 360 ms scale animation is still running');
-    assert.equal(curtains.scaleGrows,true,'Trip scales and blends color through a real intermediate frame');
+    assert.ok(curtains.continuous,'one highlight leaves the previously selected day');
     assert.equal(curtains.headerMoved,false);
     assert.equal(curtains.slides,0);
     assert.equal(curtains.focused,true);
-    const interrupted=(await sampleDay(1)).wipe;
+    const {wipe:interrupted,continuous}=await sampleDay(1);
+    assert.ok(continuous,'a quick second tap continues from the current highlight position');
     assert.ok(interrupted?.oldRemoved&&interrupted.copies===1&&interrupted.covers===1,'a second choice replaces the incoming fade without retaining the old day');
     await page.waitForURL('**/#/trip/bellora/day/2');
     await page.waitForFunction(()=>!document.querySelector('[data-day-wipe]'));
@@ -397,8 +386,7 @@ async function run(engine, base) {
     const reducedDay = await sampleDay(2);
     await page.waitForURL('**/#/trip/bellora/day/3');
     assert.equal(reducedDay.wipe,null);
-    assert.equal(reducedDay.colorFades,false);
-    assert.equal(reducedDay.scaleGrows,false);
+    assert.equal(reducedDay.highlights,0,'reduced motion selects the date without a slide');
 
     await selectedDayIsCentered();
     const savedViewport=page.viewportSize();
@@ -927,19 +915,19 @@ async function run(engine, base) {
       const old=document.querySelector('#outlet .map-stage');
       document.querySelector('#outlet [data-day="1"]').click();
       const next=document.querySelector('#outlet .map-stage');
-      const face=document.querySelector('#outlet .day-slider .selected .day-face');
-      const scale=face.getAnimations()[0]?.effect.getKeyframes().map(frame=>Number(frame.scale));
-      return {oldRemoved:!old.isConnected,animations:next.getAnimations().length,scale,
+      const rail=document.querySelector('#outlet .day-slider');
+      return {oldRemoved:!old.isConnected,animations:next.getAnimations().length,
+        highlights:rail.querySelectorAll('.day-highlight').length,
         layer:!!document.querySelector('[data-day-wipe],.motion-snapshot,.tab-motion-stage')};
     });
-    assert.deepEqual(mapMotion,{oldRemoved:true,animations:0,scale:[.86,1],layer:false});
+    assert.deepEqual(mapMotion,{oldRemoved:true,animations:0,highlights:1,layer:false});
     await page.waitForURL('**/#/trip/bellora/map/2');
     await selectedDayIsCentered();
     await page.getByText('Day 2 of 7',{exact:true}).waitFor();
     await page.locator('[data-day="2"]').tap();
     await page.waitForURL('**/#/trip/bellora/map/3');
     await selectedDayIsCentered();
-    await page.waitForFunction(()=>[...document.querySelectorAll('#outlet .day-face')].every(face=>!face.getAnimations().length));
+    await page.waitForFunction(()=>!document.querySelector('#outlet .day-highlight'));
     const assertEdgeToEdge=async()=>{
       const geometry=await page.locator('#outlet .day-slider').evaluate(rail=>{
         const box=rail.getBoundingClientRect();
@@ -1024,16 +1012,16 @@ async function run(engine, base) {
       const samples=[];
       const result={oldRemoved:!old.isConnected,animations:spending.querySelector('.spend-day-content').getAnimations().length,
         layer:!!document.querySelector('[data-day-wipe],.motion-snapshot')};
-      const tileScales=[...spending.querySelectorAll('.day-face')].flatMap(face=>face.getAnimations()).map(animation=>animation.effect.getKeyframes());
+      const marker=current.querySelector('.day-highlight');
+      const noFade=marker&&getComputedStyle(marker).opacity==='1'&&
+        [...current.querySelectorAll('.day-face')].every(face=>getComputedStyle(face).opacity==='1');
       const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
       while(current.getAnimations().length&&samples.length<90){await nextFrame();samples.push(current.scrollLeft);}
       const end=current.scrollLeft;
       return {...result,continuous:Math.abs(start-first)<=1&&new Set(samples.filter(x=>x>Math.min(start,end)+1&&x<Math.max(start,end)-1)).size>=3,
-        tileScales:tileScales.length>0,
-        noFade:tileScales.every(frames=>frames.every(frame=>!('opacity' in frame)))};
+        settled:!!marker&&!marker.isConnected,noFade};
     });
-    assert.deepEqual(spendDayMotion,{oldRemoved:true,animations:0,layer:false,continuous:true,tileScales:true,noFade:true});
-    await page.waitForFunction(()=>[...document.querySelectorAll('.spending-view .day-face')].every(node=>!node.getAnimations().length));
+    assert.deepEqual(spendDayMotion,{oldRemoved:true,animations:0,layer:false,continuous:true,settled:true,noFade:true});
     assert.equal(await spendingTileSizes(),true);
     await page.emulateMedia({reducedMotion:'reduce'});
     await spendDates.locator('[data-day="0"][aria-current="date"]').waitFor();
@@ -1358,12 +1346,13 @@ async function run(engine, base) {
       await send('touchMove',{x:x-52,y});
       await page.locator('#outlet .day-slider [data-day="3"][aria-current="date"]').waitFor();
       assert.match(page.url(),/\/map\/3$/,'trusted touch does not replace the route before release');
-      const previewMotion=await page.locator('#outlet .day-slider [data-day="3"] .day-face').evaluate(face=>{
-        const tracks=face.getAnimations().map(animation=>({frames:animation.effect.getKeyframes(),duration:animation.effect.getTiming().duration}));
-        return tracks.some(({frames,duration})=>duration===360&&Number(frames[0].scale)<Number(frames.at(-1).scale))&&
-          tracks.some(({frames,duration})=>duration===160&&frames[0].backgroundColor!==frames.at(-1).backgroundColor);
+      const previewMotion=await page.locator('#outlet .day-slider').evaluate(rail=>{
+        const marker=rail.querySelector('.day-highlight'),active=rail.querySelector('.day-choice.selected .day-face');
+        const enlarged=[...rail.querySelectorAll('.day-face')].filter(face=>Number(getComputedStyle(face).scale)>.86);
+        const mid=node=>{const r=node.getBoundingClientRect();return r.left+r.width/2;};
+        return marker&&Math.abs(mid(marker)-mid(rail))<1.5&&enlarged.length===1&&enlarged[0]===active;
       });
-      assert.equal(previewMotion,true,'preview animates scale and color while still held');
+      assert.equal(previewMotion,true,'a held drag enlarges only the date under the blue highlight');
       await send('touchEnd');
       await page.waitForURL('**/#/trip/bellora/map/4');
       await selectedDayIsCentered();

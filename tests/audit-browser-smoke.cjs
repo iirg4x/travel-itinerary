@@ -88,6 +88,63 @@ async function run(engine,base){
       await p.emulateMedia({reducedMotion:'reduce'});
       assert.deepEqual(await swipe('pointerup'),{...tracked,moving:false,still:true,day:'7'});
     },{seed:{trips_v1:JSON.stringify({spring:longTrip})},hash:'#/trip/spring/day/5'});
+    await scenario('one highlight slides across the dates and only the nearest label grows',async({p,loc,click})=>{
+      await loc('#dayTools').waitFor();
+      await p.emulateMedia({reducedMotion:'no-preference'});
+      for(const tab of ['trip','map','spend']){
+        if(tab!=='trip')await click('#tabbar [data-tab="'+tab+'"]');
+        const samples=await p.evaluate(async()=>{
+          const rail=()=>document.querySelector('#outlet .day-slider');
+          const selected=rail().querySelector('.selected'),index=Number(selected.dataset.day);
+          const blue=getComputedStyle(selected.firstElementChild).backgroundColor;
+          rail().children[index+1].click();
+          const strip=rail(),clock=strip.getAnimations()[0],marker=strip.querySelector('.day-highlight');
+          const center=el=>{const r=el.getBoundingClientRect();return r.left+r.width/2;};
+          const frame=()=>new Promise(requestAnimationFrame),results=[];
+          clock.pause();
+          for(const ms of [0,40,90,160]){
+            clock.currentTime=ms;await frame();await frame();
+            const faces=[...strip.querySelectorAll('.day-face')],x=center(marker);
+            const start=center(strip.children[index]),step=center(strip.children[index+1])-start;
+            const scales=faces.map(face=>Number(getComputedStyle(face).scale));
+            results.push({position:(x-start)/step,screenX:x,scales:scales.slice(index,index+2),
+              oneBlue:strip.querySelectorAll('.day-highlight').length===1&&marker.getAttribute('aria-hidden')==='true'&&
+                getComputedStyle(marker).backgroundColor===blue&&faces.every(face=>getComputedStyle(face).backgroundColor!==blue),
+              enlarged:scales.filter(scale=>scale>.86).length});
+          }
+          clock.finish();await frame();await frame();
+          return {results,settled:!marker.isConnected&&Number(getComputedStyle(strip.querySelector('.selected .day-face')).scale)===1};
+        });
+        const [start,leaving,arriving,end]=samples.results;
+        assert.ok(samples.settled&&samples.results.every(s=>s.oneBlue&&s.enlarged<=1),tab+' paints one moving selection');
+        assert.ok(Math.abs(start.position)<.01&&leaving.position>0&&leaving.position<.5&&
+          arriving.position>.5&&arriving.position<end.position&&end.position>.95,tab+' moves through the gap');
+        assert.ok(arriving.screenX>start.screenX+2,tab+' highlight visibly leads the scrolling strip');
+        assert.ok(leaving.scales[0]>.86&&leaving.scales[0]<1&&leaving.scales[1]===.86);
+        assert.ok(arriving.scales[0]===.86&&arriving.scales[1]>.86&&arriving.scales[1]<1);
+      }
+    },{seed:{trips_v1:JSON.stringify({spring:longTrip})},hash:'#/trip/spring/day/5'});
+    await scenario('canceling a drag after a resize restores the original highlight',async({p,loc})=>{
+      const rail=loc('#outlet .day-slider');
+      await rail.locator('.selected').waitFor();
+      await p.emulateMedia({reducedMotion:'no-preference'});
+      const original=await rail.locator('.selected').getAttribute('data-day');
+      const pointer=(type,x)=>rail.evaluate((el,{type,x})=>{
+        el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',
+          pointerId:18,isPrimary:true,button:0,clientX:x,clientY:160}));
+      },{type,x});
+      await pointer('pointerdown',180);await pointer('pointermove',140);
+      await rail.locator('.day-highlight').waitFor();
+      await p.setViewportSize({width:320,height:740});
+      await rail.locator('.day-highlight').waitFor({state:'detached'});
+      await pointer('pointermove',97);
+      await p.evaluate(()=>new Promise(requestAnimationFrame));
+      await pointer('pointercancel',97);
+      await rail.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{}))));
+      assert.equal(await rail.locator('.day-highlight').count(),0);
+      assert.equal(await rail.locator('.selected').getAttribute('data-day'),original);
+      assert.equal(await rail.locator('.selected .day-face').evaluate(el=>Number(getComputedStyle(el).scale)),1);
+    },{seed:{trips_v1:JSON.stringify({spring:longTrip}),lastday_spring:'4'},hash:'#/trip/spring/spend'});
     await scenario('rapid day changes preserve the rail, tab buttons and final selection',async({p,loc})=>{
       await loc('#spendTotal').waitFor();
       await p.emulateMedia({reducedMotion:'no-preference'});
@@ -105,7 +162,17 @@ async function run(engine,base){
           };
           day(7).click();
         }finally{window.getComputedStyle=styles;}
-        for(const i of [3,18,8,24]){await frame();day(i).click();}
+        const all=q('#outlet [data-all-days]');
+        const marker=()=>rail.querySelector('.day-highlight');
+        const x=()=>marker().getBoundingClientRect().left;
+        let continuous=true;
+        for(const i of [3,18,8,24]){
+          await frame();
+          const before=x();day(i).click();
+          continuous&&=rail.querySelectorAll('.day-highlight').length===1&&Math.abs(x()-before)<1;
+        }
+        all.click();
+        const cleared=!marker()&&all.getAttribute('aria-pressed')==='true';
         const last=day(14);last.focus({preventScroll:true});last.click();
         await Promise.all(rail.getAnimations({subtree:true}).map(m=>m.finished.catch(()=>{})));
         await frame();await frame();
@@ -113,7 +180,7 @@ async function run(engine,base){
           const r=strip.getBoundingClientRect(),s=strip.querySelector('.selected').getBoundingClientRect();
           return Math.abs(s.left+s.width/2-r.left-r.width/2)<1.5;
         };
-        const check={same:q('#outlet .day-selector')===rail,focus:document.activeElement===last,
+        const check={continuous,cleared,same:q('#outlet .day-selector')===rail,focus:document.activeElement===last,
           bounded:samples<=6,centered:centered(rail),day:rail.querySelector('[aria-current="date"]').dataset.day,
           caption:q('.spend-trip-range').textContent,count:rail.querySelectorAll('.selected').length};
         const left=rail.scrollLeft;tab.click();
@@ -124,11 +191,13 @@ async function run(engine,base){
         check.clean=!q('.tab-motion-stage,.motion-snapshot,[data-day-wipe]');
         return check;
       });
-      assert.deepEqual(result,{same:true,focus:true,bounded:true,centered:true,day:'14',caption:'19 Apr 2027',
+      assert.deepEqual(result,{continuous:true,cleared:true,same:true,focus:true,bounded:true,centered:true,day:'14',caption:'19 Apr 2027',
         count:1,scrollPreserved:true,sameTab:true,clean:true});
       await p.emulateMedia({reducedMotion:'reduce'});
       await loc('#outlet [data-day="15"]').evaluate(el=>el.click());
       assert.equal(await loc('#outlet [data-day="15"]').getAttribute('aria-current'),'date');
+      assert.equal(await loc('#outlet .day-slider').evaluate(el=>el.getAnimations({subtree:true}).length),0);
+      assert.equal(await loc('#outlet .day-highlight').count(),0);
       assert.equal(await p.evaluate(()=>document.querySelectorAll('[data-day-wipe],.motion-snapshot,.tab-motion-stage').length),0);
     },{seed:{trips_v1:JSON.stringify({spring:longTrip}),lastday_spring:'1'},hash:'#/trip/spring/spend'});
     const swiss={trips_v1:JSON.stringify({spring:{...sample,name:'Switzerland',days:[{title:'Arrivals',

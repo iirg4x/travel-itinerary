@@ -190,7 +190,7 @@ class CompanionTripView extends View {
   // ResizeObserver already covers any late font or wrapping changes.
   mountTripEditing.call(this);
   this._disposeDayAnchor?.();
-  this._disposeDayAnchor=mountTripDayAnchor(this.el,{from:this.dayStripStart,smooth:Number.isFinite(this.dayStripStart)&&!AppMotion.reduced()});
+  this._disposeDayAnchor=mountTripDayAnchor(this.el,{...this.dayStripStart,smooth:!!this.dayStripStart&&!AppMotion.reduced()});
   delete this.dayStripStart;
   this.layoutTimeline();
   if(typeof ResizeObserver==='function'){this._railObserver=new ResizeObserver(()=>this.layoutTimeline());this.el.querySelectorAll('.itinerary-area').forEach(area=>this._railObserver.observe(area));}

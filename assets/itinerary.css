@@ -58,7 +58,7 @@
  --trip-date-gap:4px;
  --day-tile-width:max(1.75rem,calc((100% - 4 * var(--trip-date-gap)) / 3.84));
  --day-fade-left:0px;--day-fade-right:0px;
- width:min(100%,var(--day-slider-preferred));margin-inline:auto;align-items:center;padding:4px 0;overflow-y:hidden;overflow-anchor:none;touch-action:pan-y pinch-zoom;
+ position:relative;width:min(100%,var(--day-slider-preferred));margin-inline:auto;align-items:center;padding:4px 0;overflow-y:hidden;overflow-anchor:none;touch-action:pan-y pinch-zoom;
  mask-image:linear-gradient(to right,transparent,#000 var(--day-fade-left),#000 calc(100% - var(--day-fade-right)),transparent);
 }
 :is(.trip-view,.map-route,.spending-view,.spend-day-sheet) .day-selector .day-choice {
@@ -69,15 +69,22 @@
  width:auto;
  margin-inline:calc(-1 * var(--day-view-start)) calc(-1 * var(--day-view-end));
 }
-.day-choice>.day-face {
+.day-choice>.day-face,.day-highlight-label {
  display:flex;align-self:stretch;flex-direction:column;justify-content:center;align-items:center;
  gap:3px;padding:4px 1px;border-radius:9px;background:var(--card);
  scale:.86;line-height:1.08;min-height:49px;
 }
-.day-face>span {font-size:.6875rem;}
-.day-face>strong {font-size:1rem;font-weight:675;}
+:is(.day-face,.day-highlight-label)>span {font-size:.6875rem;}
+:is(.day-face,.day-highlight-label)>strong {font-size:1rem;font-weight:675;}
 .day-choice.selected>.day-face {background:var(--accent);scale:1;}
 .day-slider .day-face {pointer-events:none;}
+.day-slider[data-gliding] .selected>.day-face {background:var(--card);color:var(--text);scale:.86;}
+.day-highlight {
+ position:absolute;left:calc((100% - var(--day-tile-width)) / 2);top:50%;width:var(--day-tile-width);
+ overflow:hidden;border-radius:9px;pointer-events:none;user-select:none;contain:paint;
+ background:var(--accent);color:var(--primary-ink);z-index:1;
+}
+.day-highlight-label {position:absolute;inset:0;scale:none;background:none;}
 /* On wide screens the content ends before the screen edge; no inner fade. */
 @media(min-width:761px){.trip-view .day-selector.day-slider {mask-image:none;}}
 @media(min-width:901px){.map-route .day-selector.day-slider {mask-image:none;}}

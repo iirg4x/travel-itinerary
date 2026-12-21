@@ -125,7 +125,7 @@ class MapView extends View {
       if(i!==this.focus||this.dayTarget!=null)this.app.router.go(tripPath(this.trip.id,'map/'+(i+1)),{resetScroll:true,...dayRailNavigation(this.el)});
       else centerTripDay(this.el,{smooth:!AppMotion.reduced()});
     });
-    this._disposeDayAnchor=mountTripDayAnchor(this.el,{from:this.dayStripStart,smooth:Number.isFinite(this.dayStripStart)&&!AppMotion.reduced()});
+    this._disposeDayAnchor=mountTripDayAnchor(this.el,{...this.dayStripStart,smooth:!!this.dayStripStart&&!AppMotion.reduced()});
     delete this.dayStripStart;
     const dayInfo=this.el.querySelector('#mapDayInfo');
     if(dayInfo)dayInfo.onclick=()=>this.app.openDayInformation(this.trip,this.focus);

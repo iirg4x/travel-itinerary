@@ -78,46 +78,120 @@ function tripDaySelector(t,index,{spending=false,anchor,compact=true}={}){
  }).join('');
  return '<div class="day-selector'+(compact?' day-slider':'')+'" role="group" aria-label="'+(spending?'Choose spending day':'Choose day')+'">'+tiles+'</div>';
 }
-const dayMotion={duration:360,easing:'cubic-bezier(.3,.08,.25,1)'};
-const dayColorMotion={...dayMotion,duration:160};
-const railMoves=new WeakMap();
+const dayScrollMotion={duration:360,easing:'cubic-bezier(.3,.08,.25,1)'};
+const railMoves=new WeakMap(),highlights=new WeakMap();
 
-// Follow a swipe on the day content without choosing a date until release.
-// Measure once, then only write the strip position as the pointer moves.
-function followDaySwipe(root){
- const strip=root.querySelector('.day-slider'),tile=strip?.querySelector('.selected');
- const neighbor=tile?.nextElementSibling||tile?.previousElementSibling;
- if(!neighbor||dayDrag||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const step=Math.abs(neighbor.getBoundingClientRect().left-tile.getBoundingClientRect().left);
- if(!step)return;
- railMoves.get(strip)?.();
- const start=strip.scrollLeft;
- // Keep the initial motion nearly linear and ease up to one date of travel.
- return dx=>{strip.scrollLeft=start-step*dx/Math.hypot(step*1.5,dx);};
+// Save the painted position, including a fractional day during a fast retap.
+// Trip and Map replace the view. Spending keeps its existing buttons.
+function captureDayRail(root){
+ const strip=root?.querySelector('.day-slider');
+ if(!strip)return;
+ const selected=strip.querySelector('.selected');
+ return {from:strip.scrollLeft,selection:highlights.get(strip)?.position??(selected?Number(selected.dataset.day):null)};
 }
 
-function centerTripDay(root,{from,smooth=false,onFrame}={}){
+// One blue window moves over the dates. Only the two labels intersecting it
+// need contrasting ink. They stay aligned with their real, accessible buttons.
+function dayHighlight(strip){
+ const current=highlights.get(strip);
+ if(current)return current;
+ const first=strip.firstElementChild,last=strip.lastElementChild,count=strip.childElementCount;
+ if(count<2)return;
+ const step=(last.getBoundingClientRect().left-first.getBoundingClientRect().left)/(count-1);
+ if(!step)return;
+ const marker=document.createElement('span');
+ marker.className='day-highlight';
+ marker.setAttribute('aria-hidden','true');
+ marker.style.height=first.firstElementChild.offsetHeight+'px';
+ const labels=new Map();
+ let enlarged;
+ const highlight={
+  step,
+  paint(value){
+   // A resize or wheel scroll can retire this drag before its last frame.
+   if(highlights.get(strip)!==highlight)return;
+   if(!marker.parentNode){strip.dataset.gliding='';strip.append(marker);}
+   const position=highlight.position=Math.max(0,Math.min(count-1,value));
+   const left=Math.floor(position),right=Math.ceil(position);
+   const nearest=strip.children[Math.round(position)].firstElementChild;
+   if(enlarged!==nearest){enlarged?.style.removeProperty('scale');enlarged=nearest;}
+   marker.style.transform='translate3d('+position*step+'px,-50%,0)';
+   for(const [i,label] of labels)if(i<left||i>right){label.remove();labels.delete(i);}
+   for(let i=left;i<=right;i++){
+    const face=strip.children[i].firstElementChild;
+    let label=labels.get(i);
+    if(!label){
+     label=face.cloneNode(true);
+     label.className='day-highlight-label';label.removeAttribute('style');
+     marker.append(label);labels.set(i,label);
+    }
+    // At the midpoint both labels are at rest. Only the label under
+    // the center of the highlight can grow beyond its normal size.
+    const weight=Math.max(0,1-2*Math.abs(position-i));
+    const scale=.86+.14*weight*weight*(3-2*weight);
+    if(face===nearest)face.style.scale=String(scale);
+    label.style.transform='translate3d('+(i-position)*step+'px,0,0) scale('+scale+')';
+   }
+  },
+  clear(){
+   enlarged?.style.removeProperty('scale');
+   marker.remove();delete strip.dataset.gliding;highlights.delete(strip);
+  }
+ };
+ highlights.set(strip,highlight);
+ return highlight;
+}
+
+// Follow a swipe on the day content without choosing a date until release.
+function followDaySwipe(root){
+ const strip=root.querySelector('.day-slider'),tile=strip?.querySelector('.selected');
+ if(!tile||dayDrag||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const {from,selection}=captureDayRail(root);
+ railMoves.get(strip)?.();
+ const highlight=dayHighlight(strip);
+ if(!highlight)return;
+ const {step}=highlight;
+ // Keep the initial motion nearly linear and ease up to one date of travel.
+ return dx=>{
+  const delta=-dx/Math.hypot(step*1.5,dx);
+  strip.scrollLeft=from+step*delta;
+  highlight.paint(selection+delta);
+ };
+}
+
+function centerTripDay(root,{from,selection,smooth=false,onFrame}={}){
  const strip=root.querySelector('.day-selector'),selected=strip?.querySelector('.day-choice.selected, [data-day-anchor]');
  if(!selected)return;
+ selection??=highlights.get(strip)?.position;
  railMoves.get(strip)?.();
  if(Number.isFinite(from))strip.scrollLeft=from;
  const frame=strip.getBoundingClientRect(),tile=selected.getBoundingClientRect();
  const start=strip.scrollLeft,limit=strip.scrollWidth-strip.clientWidth;
  const center=Math.max(0,Math.min(limit,start+tile.left-frame.left+(tile.width-strip.clientWidth)/2));
- if(!smooth||Math.abs(start-center)<1||!strip.animate){
+ const distance=Number.isFinite(selection)&&selected.classList.contains('selected')?Number(selected.dataset.day)-selection:0;
+ if(!smooth||!strip.animate||(Math.abs(start-center)<1&&Math.abs(distance)<.01)){
+  highlights.get(strip)?.clear();
   strip.scrollLeft=center;
   return;
  }
- // Drive scroll with the same timeline and easing as the tile poses. Native
- // smooth scroll can be aborted by the view's focus/scroll restoration.
- const clock=strip.animate([],{...dayMotion,fill:'both'});
+ if(!distance)highlights.get(strip)?.clear();
+ const highlight=distance?dayHighlight(strip):null;
+ highlight?.paint(selection);
+ // A single frame clock prevents the highlight and scroll drifting apart.
+ // Lead the centering slightly so the slide is visible even between two
+ // centered dates. Cap the lead on long jumps to stay inside a narrow strip.
+ const lead=Math.max(-2,Math.min(2,distance));
+ const clock=strip.animate([],{...dayScrollMotion,fill:'both'});
  let frameId;
  const stop=()=>{
   cancelAnimationFrame(frameId);clock.cancel();railMoves.delete(strip);
+  highlight?.clear();
  };
  const tick=()=>{
   const progress=clock.effect.getComputedTiming().progress??0;
-  strip.scrollLeft=start+(center-start)*progress;onFrame?.();
+  strip.scrollLeft=start+(center-start)*progress;
+  highlight?.paint(selection+distance*progress+lead*progress*(1-progress)*(2-progress));
+  onFrame?.();
   if(progress<1)frameId=requestAnimationFrame(tick);
   else stop();
  };
@@ -137,30 +211,29 @@ function lockDayRailDrag(root,strip,stopScroll){
  let abortDrag,touchDrag;
  const start=(id,x,y,touch)=>{
   if(dayDrag)return;
-  const tiles=[...strip.children],original=strip.querySelector('.day-choice.selected');
+  const tiles=[...strip.querySelectorAll('.day-choice')],original=strip.querySelector('.day-choice.selected');
   const all=root.querySelector('.spend-toolbar [data-all-days]');
   const allWasSelected=all?.getAttribute('aria-pressed')==='true';
   const drag={id,x,y,axis:null};
-  let preview=original,frameId=null,latestDx=0,geometry;
+  let preview=original,frameId=null,latestDx=0,geometry,highlight;
   dayDrag=drag;
   const paint=next=>{
    if(next===preview)return;
-   const faces=captureTripDayFaces(root,next?.dataset.day,{inPlace:true});
    preview?.classList.remove('selected');
    preview?.setAttribute('aria-current','false');
    next?.classList.add('selected');
    next?.setAttribute('aria-current','date');
    if(all)all.setAttribute('aria-pressed',String(!next&&allWasSelected));
    preview=next;
-   animateTripDayFaces(root,faces);
   };
   // Touch can report more often than the display paints. Apply the newest
   // position on every available browser frame, not on a timer or fixed FPS.
   const follow=()=>{
    frameId=null;
    strip.scrollLeft=geometry.scroll-latestDx;
-   const index=geometry.step>0?Math.round((geometry.center+strip.scrollLeft)/geometry.step):0;
-   paint(tiles[Math.max(0,Math.min(tiles.length-1,index))]);
+   const position=geometry.step>0?(geometry.center+strip.scrollLeft)/geometry.step:0;
+   paint(tiles[Math.max(0,Math.min(tiles.length-1,Math.round(position)))]);
+   highlight?.paint(position);
   };
   const moveTo=(event,x,y)=>{
    const dx=x-drag.x,dy=y-drag.y;
@@ -174,6 +247,7 @@ function lockDayRailDrag(root,strip,stopScroll){
       const scroll=strip.scrollLeft;
       geometry={scroll,center:frame.left+(strip.clientWidth-first.width)/2-first.left-scroll,
        step:tiles[1]?tiles[1].getBoundingClientRect().left-first.left:0};
+      if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)highlight=dayHighlight(strip);
      }
      if(!touch&&event.isTrusted)try{scope.setPointerCapture(drag.id);}catch{}
     }
@@ -265,7 +339,7 @@ function lockDayRailDrag(root,strip,stopScroll){
 function mountTripDayAnchor(root,options){
  const strip=root.querySelector('.day-selector');
  if(!strip)return;
- const first=strip.querySelector('.day-choice'),last=strip.querySelector('.day-choice:last-child');
+ const first=strip.querySelector('.day-choice'),last=strip.lastElementChild;
  let width,firstLeft,lastRight,peek,lastLeftFade,lastRightFade;
  const measure=()=>{
   width=strip.clientWidth;
@@ -286,7 +360,7 @@ function mountTripDayAnchor(root,options){
   if(strip.dataset.railLeft!==String(left>1))strip.dataset.railLeft=String(left>1);
   if(strip.dataset.railRight!==String(right>1))strip.dataset.railRight=String(right>1);
  };
- const stopScroll=()=>railMoves.get(strip)?.();
+ const stopScroll=()=>{railMoves.get(strip)?.();highlights.get(strip)?.clear();};
  strip.addEventListener('scroll',updateEdges,{passive:true});
  const releaseDrag=strip.classList.contains('day-slider')?lockDayRailDrag(root,strip,stopScroll):null;
  strip.addEventListener('wheel',stopScroll,{passive:true});
@@ -305,50 +379,4 @@ function mountTripDayAnchor(root,options){
  };
 }
 
-// Sample the current visual pose rather than the layout dimensions. A second
-// selection can continue from an in-flight scale or color without a jump.
-function dayFacePose(face){
- const {scale,backgroundColor,color}=getComputedStyle(face);
- return {scale,backgroundColor,color};
-}
-function captureTripDayFaces(root,nextIndex,{inPlace=false}={}){
- if(!root||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
- const strip=root.querySelector('.day-slider');
- if(!strip)return null;
- // Untouched dates stay at rest, even on a trip with hundreds of days.
- // Preserve any intermediate poses only when the old strip will be removed.
- const faces=new Map();
- const sample=face=>{
-  const index=face?.parentElement?.dataset.day;
-  if(index!=null&&!faces.has(index))faces.set(index,dayFacePose(face));
- };
- sample(strip.querySelector('.selected .day-face'));
- if(nextIndex!=null)sample(strip.children[nextIndex]?.firstElementChild);
- if(!inPlace)for(const motion of strip.getAnimations?.({subtree:true})||[])sample(motion.effect?.target);
- const all=root.querySelector('.spend-toolbar [data-all-days]');
- return {faces,all:all?dayFacePose(all):null};
-}
-const faceAnimations=new WeakMap();
-function animateTripDayFaces(root,before){
- if(!before)return;
- const strip=root.querySelector('.day-slider'),targets=[];
- for(const [index,from] of before.faces){
-  const face=strip?.children[index]?.firstElementChild;
-  if(face?.animate)targets.push({face,from});
- }
- const all=root.querySelector('.spend-toolbar [data-all-days]');
- if(all?.animate&&before.all)targets.push({face:all,from:before.all});
- // Batch style reads before starting animations to avoid repeated flushes.
- for(const {face} of targets)faceAnimations.get(face)?.forEach(animation=>animation.cancel());
- for(const target of targets)target.to=dayFacePose(target.face);
- for(const {face,from,to} of targets){
-  const animations=[];
-  if(from.scale!==to.scale)animations.push(face.animate([{scale:from.scale},{scale:to.scale}],dayMotion));
-  const colors=({backgroundColor,color})=>({backgroundColor,color});
-  if(from.backgroundColor!==to.backgroundColor||from.color!==to.color)
-   animations.push(face.animate([colors(from),colors(to)],dayColorMotion));
-  faceAnimations.set(face,animations);
- }
-}
-
-export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripMainHeader, mountTripHeader, tripDaySelector, centerTripDay, followDaySwipe, mountTripDayAnchor, dayRailNavigation, captureTripDayFaces, animateTripDayFaces };
+export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripMainHeader, mountTripHeader, tripDaySelector, centerTripDay, followDaySwipe, mountTripDayAnchor, dayRailNavigation, captureDayRail };

@@ -5,7 +5,7 @@ import { attachDaySwipe } from './trip-day-swipe.js';
 import { SpendingModel } from './spending-model.js';
 import { Storage } from './storage.js';
 import { spendingIcon } from './spending-icons.js';
-import { cIcon, tripMainHeader, mountTripHeader, tripDaySelector, mountTripDayAnchor, centerTripDay, captureTripDayFaces, animateTripDayFaces } from './trip-presenters.js';
+import { cIcon, tripMainHeader, mountTripHeader, tripDaySelector, mountTripDayAnchor, centerTripDay, captureDayRail } from './trip-presenters.js';
 import { CATS, CURRENCIES, CURRENCY_GROUPS, MO, esc, h, svg } from './ui-primitives.js';
 
 'use strict';
@@ -291,7 +291,7 @@ class CompanionSpendingView extends View {
     if(!selected)return;
     if(s.period===value){centerTripDay(this.el,{smooth:!AppMotion.reduced()});return;}
     const strip=this.el.querySelector('.day-selector'),whole=value==='all';
-    const faces=captureTripDayFaces(this.el,selected.dayIndex,{inPlace:true});
+    const start=captureDayRail(this.el);
     const content=this.el.querySelector('.spend-day-content'),active=document.activeElement;
     const restore=content.contains(active),y=window.scrollY;
     s.period=s.activityPeriod=value;
@@ -306,8 +306,7 @@ class CompanionSpendingView extends View {
     this.el.querySelector('[data-all-days]').setAttribute('aria-pressed',String(whole));
     this.el.querySelector('.spend-trip-range').textContent=whole?spendingRange(this.trip):selected.dateLabel;
     content.replaceWith(h(this.overviewContent(this.records())));
-    centerTripDay(this.el,{smooth:!AppMotion.reduced()});
-    animateTripDayFaces(this.el,faces);
+    centerTripDay(this.el,{...start,smooth:!AppMotion.reduced()});
     if(restore){
       const target=active.id?this.el.querySelector('#'+CSS.escape(active.id)):active.dataset.category?
         [...this.el.querySelectorAll('[data-category]')].find(el=>el.dataset.category===active.dataset.category):null;
