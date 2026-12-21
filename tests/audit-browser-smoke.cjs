@@ -250,6 +250,56 @@ async function run(engine,base){
       await loc('#spendSeeAll').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
       await click('#spendSeeAll');await loc('#spendSearch').waitFor();
     },{seed:{...seed,expenses_spring:JSON.stringify([{id:'meal',cur:'AED',amt:1234567.89,cat:'food'}])},hash:'#/trip/spring/map/2',width:844,height:390});
+    await scenario('converter groups both editable amounts without changing the conversion',async({p,loc,click})=>{
+      const from=loc('#converterAmount'),to=loc('#converterResult');
+      const key=key=>loc('[data-converter-key="'+key+'"]').tap();
+      await key('clear');
+      for(const digit of '100000000')await key(digit);
+      assert.equal(await from.inputValue(),'100,000,000');
+      assert.equal(await to.inputValue(),'273,396.59');
+      assert.ok(await from.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await key('.');await key('5');await key('0');
+      assert.equal(await from.inputValue(),'100,000,000.50');
+      await key('backspace');await key('backspace');
+      assert.equal(await from.inputValue(),'100,000,000.');
+      await key('backspace');await key('backspace');
+      assert.equal(await from.inputValue(),'10,000,000');
+      await click('[data-tab="trip"]');await click('[data-tab="convert"]');
+      assert.equal(await from.inputValue(),'10,000,000');
+      await from.fill('001234');
+      assert.equal(await from.inputValue(),'1,234');
+      await from.selectText();
+      await p.keyboard.insertText('1,234.50');
+      assert.equal(await from.inputValue(),'1,234.50');
+      assert.equal(await to.inputValue(),'3.38');
+      for(const code of ['CHF','KRW']){
+        await click('#converterFrom');
+        const drawer=p.getByRole('dialog',{name:'From currency'});
+        await drawer.getByRole('button',{name:code,exact:true}).tap();
+        await drawer.waitFor({state:'detached'});
+        assert.equal(await from.inputValue(),'1,234.50');
+        assert.equal(await to.inputValue(),code==='CHF'?'5,555.25':'3.38');
+      }
+      await from.fill('');await from.pressSequentially('12345.60');
+      assert.equal(await from.inputValue(),'12,345.60');
+      await from.evaluate(el=>el.setSelectionRange(3,3));
+      await from.press('Backspace');
+      assert.equal(await from.inputValue(),'1,345.60');
+      await from.press('9');
+      assert.equal(await from.inputValue(),'19,345.60');
+      await from.evaluate(el=>el.setSelectionRange(2,2));
+      await from.press('Delete');
+      assert.equal(await from.inputValue(),'1,945.60');
+      await to.fill('273396.59');
+      assert.equal(await to.inputValue(),'273,396.59');
+      assert.equal(await from.inputValue(),'100,000,000');
+      await key('clear');await key('1');await key('0');await key('0');await key('0');
+      assert.equal(await to.inputValue(),'1,000');
+      await key('backspace');
+      assert.equal(await to.inputValue(),'100');
+      assert.ok(await loc('#converterError').isHidden());
+    },{width:320,height:568,seed:{...seed,conv_from_spring:'KRW',conv_to_spring:'AED',
+      fx_cache:JSON.stringify({at:Date.now(),rates:{CHF:1,AED:4.5,KRW:4.5*100000000/273396.59}})},hash:'#/trip/spring/currency'});
     let rateCalls=0;
     await scenario('fresh rate reuse, saved status offline and reconnect without losing input',async({p,loc,click,context})=>{
       for(let i=0;i<3;i++){await click('[data-tab="spend"]');await click('[data-tab="convert"]');await loc('#converterRate').filter({hasText:'Live rate'}).waitFor();}

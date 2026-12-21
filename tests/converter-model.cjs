@@ -34,6 +34,21 @@ function test(name, fn) { fn(); passed++; console.log('PASS '+name); }
   test('defaults use trip currency to AED with companion tab semantics',()=>assert.deepEqual(JSON.parse(run("JSON.stringify([testConverter.from,testConverter.to,testConverter.tab,testConverter.companion,testConverter.showBack])")),['CHF','AED','convert',true,false]));
   test('CHF and EUR use the existing pivot rate table',()=>{assert.equal(run("ConverterModel.calculate(converterApp,'10','CHF','AED').result"),40);assert.equal(run("ConverterModel.calculate(converterApp,'9','EUR','AED').result"),40);});
   test('decimal point and comma produce the same amount',()=>{assert.equal(run("ConverterModel.calculate(converterApp,'1.25','CHF','AED').result"),5);assert.equal(run("ConverterModel.calculate(converterApp,'1,25','CHF','AED').result"),5);});
+  test('live grouping preserves exact digits and unfinished decimals',()=>{
+    const model=run('ConverterModel');
+    for(const [raw,display] of [['',''],['0','0'],['999','999'],['1000','1,000'],['100000000','100,000,000'],
+      ['12345.','12,345.'],['12345.00','12,345.00'],['1234567.0080','1,234,567.0080'],
+      ['99999999999999999.10','99,999,999,999,999,999.10']]){
+      assert.equal(model.display(raw),display);
+      assert.equal(model.draft(display),raw);
+    }
+    assert.equal(model.draft('1.234,50'),'1234.50');
+    assert.equal(model.draft('12 345,60'),'12345.60');
+    assert.equal(model.draft('0,123'),'0.123');
+    assert.equal(model.draft('0,123.45'),'0123.45');
+    assert.equal(model.draft('0,123,456'),'0123456');
+    for(const bad of ['12x','1,2.3','1,,234','1.2.3'])assert.equal(model.amount(model.draft(bad)).valid,false);
+  });
   test('zero, same currency and empty entry remain distinct',()=>{assert.equal(run("ConverterModel.calculate(converterApp,'0','CHF','AED').result"),0);assert.equal(run("ConverterModel.calculate(converterApp,'2.5','ZZZ','ZZZ').result"),2.5);assert.equal(run("ConverterModel.calculate(converterApp,'','CHF','AED').result"),null);assert.equal(run("ConverterModel.amount('').valid"),true);});
   test('partial and invalid amounts are not silently parsed',()=>{for(const text of ['1,2.3','12x','Infinity','-2','1e4'])assert.equal(run(`ConverterModel.amount(${JSON.stringify(text)}).valid`),false);assert.equal(run("ConverterModel.amount('.').valid"),false);assert.equal(run("ConverterModel.amount('12.').value"),12);});
   test('missing rates and invalid amounts show errors; valid or clear input shows none',()=>{

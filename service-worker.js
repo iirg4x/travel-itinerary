@@ -3,7 +3,7 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v159-3c7e0e8a457c617e2c1ca251';
+const SHELL_CACHE = 'swiss-shell-v159-ae715ebdbe18e499342c4513';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "a481a6910a73b1d2bc0a9343f2e54a816a7262555f6e7dadcd3c2b6e7345129c",
   "./index.html": "a481a6910a73b1d2bc0a9343f2e54a816a7262555f6e7dadcd3c2b6e7345129c",
@@ -61,7 +61,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/spending-icons.js": "687d4d0504cbee025111b2fd8420773287a0f7032f28d63620a7a788c7d20283",
   "./assets/spending.js": "7d4c0c5857fd809fb774e953fe2ed11ebba7d7ecbbcf07eb95090f34ef398817",
   "./assets/expense-editor.js": "ffeb9c226face41c009d3644aa05597aee68b63130edf70f71bb7e85037d4788",
-  "./assets/currency-converter.js": "14426b0023b5f5ae7ff3fc9a99fdfd350d281b3f17dd011142efa796f8468b1c",
+  "./assets/currency-converter.js": "7354f0c680218bf48f8693158866a3b676c536bc00a95823dd764fdc9d9852d1",
   "./assets/trip-editor.js": "637f4400860ea9ab66fb483e3ab45878048fecd51ee477bd4d62a1397a7ee82e",
   "./assets/day-sharing.js": "4b57ca2b7a3a221ff2191e4b019f1c574dbe5c1d2fc78ede38087c380c9c77db",
   "./assets/tickets.js": "1026baf17daead39effb2b2cc598972027506ad1e021c3c4de27e60d8e5f0fb0",

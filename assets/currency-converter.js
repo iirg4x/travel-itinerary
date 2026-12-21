@@ -11,6 +11,27 @@ import { esc, toast } from './ui-primitives.js';
 
 /* A local calculator over the app's existing FX table. It never creates expenses. */
 const ConverterModel = Object.freeze({
+  // Keep the draft as text so the decimal point, trailing zeros and digits
+  // in long entries survive each keystroke.
+  display(raw) {
+    const text=String(raw??'');
+    if(!/^\d{4,}(?:\.\d*)?$/.test(text))return text;
+    const [whole,fraction]=text.split('.');
+    const head=whole.length%3||3;
+    let grouped=whole.slice(0,head);
+    for(let i=head;i<whole.length;i+=3)grouped+=','+whole.slice(i,i+3);
+    return fraction===undefined?grouped:grouped+'.'+fraction;
+  },
+  // Pasted amounts can come from either converter field or a local keyboard.
+  draft(input) {
+    const text=input.trim().replace(/[\u00a0\u202f]/g,' ');
+    // A single comma after a leading zero can be a decimal, as in 0,125.
+    const grouped=/^\d{1,3}(?:,\d{3})+(?:\.\d*)?$/.test(text);
+    if(grouped&&!/^0\d*,\d{3}$/.test(text))return text.replace(/,/g,'');
+    if(SpendingModel.parseAmount(text)===null)return text;
+    const compact=text.replace(/ /g,'');
+    return compact.includes(',')?compact.replace(/\./g,'').replace(',','.'):compact;
+  },
   amount(raw) {
     const text = String(raw == null ? '' : raw).trim();
     if (!text) return {empty:true, valid:true, value:null};
@@ -74,7 +95,7 @@ class CompactConverterView extends View {
           <a class="converter-credit" href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" aria-label="Rates by Exchange Rate API" title="Rates by Exchange Rate API"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".65" fill="currentColor" stroke="none"/></svg><span class="sr-only">Rates by Exchange Rate API</span></a>
           <button type="button" class="converter-clear" data-converter-key="clear">Clear</button>
           ${spendingChoiceTrigger('converterFrom','From currency',this.from,this.from,true)}
-          <div class="converter-quantity"><input id="converterAmount" class="converter-amount" type="text" inputmode="none" autocomplete="off" spellcheck="false" value="${esc(this.state.amount)}" placeholder="0" aria-label="From amount" aria-describedby="converterRate converterError"></div>
+          <div class="converter-quantity"><input id="converterAmount" class="converter-amount" type="text" inputmode="none" autocomplete="off" spellcheck="false" value="${esc(ConverterModel.display(this.state.amount))}" placeholder="0" aria-label="From amount" aria-describedby="converterRate converterError"></div>
         </div>
         <div class="converter-card converter-card-output">
           ${spendingChoiceTrigger('converterTo','To currency',this.to,this.to,true)}
@@ -99,7 +120,8 @@ class CompactConverterView extends View {
     this.toEl = this.el.querySelector('#converterTo');
     for(const [side,field] of Object.entries(this.amountFields)){
       field.addEventListener('focus',()=>this.activate(side));
-      field.addEventListener('input',()=>{this.state.active=side;this.state.amount=field.value;this.update();});
+      field.addEventListener('beforeinput',event=>this.deleteAcrossComma(side,field,event));
+      field.addEventListener('input',event=>this.editAmount(side,field,event));
     }
     this.fromEl.addEventListener('click', () => this.openCurrencyPicker('from',this.fromEl));
     this.toEl.addEventListener('click', () => this.openCurrencyPicker('to',this.toEl));
@@ -118,6 +140,41 @@ class CompactConverterView extends View {
   }
   assignAmountFields(){
     this.amountFields={from:this.el.querySelector('#converterAmount'),to:this.el.querySelector('#converterResult')};
+  }
+  // A native deletion of just the comma would immediately restore it.
+  // Include the adjacent digit in the edit when there is no selection.
+  deleteAcrossComma(side,field,event){
+    const at=field.selectionStart;
+    if(!event.cancelable||event.isComposing||at!==field.selectionEnd||field.dataset.editableValue===field.value)return;
+    const back=event.inputType==='deleteContentBackward'&&field.value[at-1]===',';
+    const forward=event.inputType==='deleteContentForward'&&field.value[at]===',';
+    if(!back&&!forward)return;
+    event.preventDefault();
+    const start=back?at-2:at;
+    field.setRangeText('',start,start+2,'end');
+    this.editAmount(side,field,event);
+  }
+  editAmount(side,field,event){
+    if(event.isComposing)return;
+    const text=field.value,end=field.selectionEnd;
+    const tail=text.slice(end).replace(/,/g,'');
+    const inserted=event.inputType?.startsWith('delete')?'':event.data;
+    // A digit edit can temporarily break a group. Strip the existing display
+    // separators before interpreting the newly inserted digits or decimal.
+    const previous=field.dataset.editableValue;
+    let amount;
+    if(inserted!=null&&ConverterModel.display(previous)!==previous){
+      const prefix=text.slice(0,end-inserted.length).replace(/,/g,'');
+      amount=prefix+(inserted===','?'.':ConverterModel.draft(inserted))+tail;
+    }else amount=ConverterModel.draft(text);
+    this.state.active=side;
+    // Match the keypad's leading zero behavior and avoid displaying 0123 as 0,123.
+    this.enter(amount.replace(/^0+(?=\d)/,''));
+    if(field.value!==text&&tail.length){
+      let pos=field.value.length,remaining=tail.length;
+      while(pos&&remaining)if(field.value[--pos]!==',')remaining--;
+      field.setSelectionRange(pos,pos);
+    }
   }
   activate(side){
     if(side===this.state.active)return;
@@ -170,7 +227,8 @@ class CompactConverterView extends View {
       commit();
     };
     const editable=this.amountFields[active],calculated=this.amountFields[computed];
-    if(editable.value!==this.state.amount)editable.value=this.state.amount;
+    const display=ConverterModel.display(this.state.amount);
+    if(editable.value!==display)editable.value=display;
     editable.dataset.editableValue=this.state.amount;
     editable.placeholder='0';
     editable.setAttribute('aria-invalid',String(!value.valid));
