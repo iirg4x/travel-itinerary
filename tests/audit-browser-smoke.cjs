@@ -260,6 +260,11 @@ async function run(engine,base){
       assert.ok(await from.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
       await key('.');await key('5');await key('0');
       assert.equal(await from.inputValue(),'100,000,000.50');
+      await p.evaluate(()=>{document.documentElement.style.fontSize='150%';});
+      for(const field of [from,to]){
+        assert.ok(await field.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'grouped amount fits with enlarged text');
+      }
+      await p.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
       await key('backspace');await key('backspace');
       assert.equal(await from.inputValue(),'100,000,000.');
       await key('backspace');await key('backspace');

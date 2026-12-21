@@ -3,7 +3,7 @@
    update waits until the exact release is downloaded and verified. Activation
    is opt-in while the app is open. */
 /* BEGIN GENERATED SHELL INTEGRITY */
-const SHELL_CACHE = 'swiss-shell-v159-ae715ebdbe18e499342c4513';
+const SHELL_CACHE = 'swiss-shell-v159-3874ee221e0f83f16683e619';
 const SHELL_INTEGRITY = Object.freeze({
   "./": "a481a6910a73b1d2bc0a9343f2e54a816a7262555f6e7dadcd3c2b6e7345129c",
   "./index.html": "a481a6910a73b1d2bc0a9343f2e54a816a7262555f6e7dadcd3c2b6e7345129c",
@@ -13,7 +13,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/companion.css": "578b0dd1a52f042d23d96dcdd23c6d19aae141d423f48495f983b52d8e0031bd",
   "./assets/spending.css": "a698fd59d9a158260c6ed2fbe2a621b5e5b363475e3673a7311253aaca85c98d",
   "./assets/expense-editor.css": "d1e03a869220efb228628cb72ee4e307801a5535156aaaa77bafa1e7c313c524",
-  "./assets/currency-converter.css": "f486d67d7e6fc51f29f9c68284b330a2dd5929cd721e846e76605b2ca8ba5554",
+  "./assets/currency-converter.css": "c5752d8006ab6996d31b0e35df60111be6c82c04cd3011f6c76a7fa9a7db9bbe",
   "./assets/app-scale.css": "7ed2707372d1d89ecded0d0b19fc84ff5d49c405ffdb6dbd54d635686451a489",
   "./assets/itinerary.css": "6fe9de2853da38eae0936565a8eb259cf4c3677aedbe8309525de57dc7174d7b",
   "./assets/map.css": "f7529ec414ef64fc955ff51e5e84d4375fea55e11a707b9034550d491410a65b",
@@ -61,7 +61,7 @@ const SHELL_INTEGRITY = Object.freeze({
   "./assets/spending-icons.js": "687d4d0504cbee025111b2fd8420773287a0f7032f28d63620a7a788c7d20283",
   "./assets/spending.js": "7d4c0c5857fd809fb774e953fe2ed11ebba7d7ecbbcf07eb95090f34ef398817",
   "./assets/expense-editor.js": "ffeb9c226face41c009d3644aa05597aee68b63130edf70f71bb7e85037d4788",
-  "./assets/currency-converter.js": "7354f0c680218bf48f8693158866a3b676c536bc00a95823dd764fdc9d9852d1",
+  "./assets/currency-converter.js": "5dcee8f20b4948350bed660f31fd3550d0e7f2684d9a4530d5a99c5853c44533",
   "./assets/trip-editor.js": "637f4400860ea9ab66fb483e3ab45878048fecd51ee477bd4d62a1397a7ee82e",
   "./assets/day-sharing.js": "4b57ca2b7a3a221ff2191e4b019f1c574dbe5c1d2fc78ede38087c380c9c77db",
   "./assets/tickets.js": "1026baf17daead39effb2b2cc598972027506ad1e021c3c4de27e60d8e5f0fb0",

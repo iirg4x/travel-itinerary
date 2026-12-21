@@ -8,7 +8,7 @@
 .converter-view .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 .converter-cards {display:grid;gap:10px;}
 .converter-card {
- display:grid;grid-template-columns:minmax(0,.76fr) minmax(0,1fr);
+ display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);container-type:inline-size;
  gap:0 10px;align-items:center;padding:12px 15px;
  min-height:clamp(84px,13.6dvh,115px);border-radius:17px;
  background:color-mix(in srgb,var(--bg) 92%,var(--text));
@@ -24,12 +24,17 @@
  padding:3px 8px;color:var(--accent);font-size:.875rem;font-weight:650;border-radius:8px;
 }
 .converter-card > .currency-choice-chip {justify-self:start;}
-.converter-quantity {min-width:0;container-type:inline-size;text-align:right;}
+/* Keep the existing type scale relative to the card. Let long amounts use
+   the space up to the currency button before reducing enlarged text. */
+.converter-quantity {
+ min-width:0;container-type:inline-size;text-align:right;
+ font-size:clamp(1.125rem,calc((100cqi - 10px) * .875 / var(--value-length,5)),var(--amount-max,2.75rem));
+}
 .converter-view .converter-amount,.converter-view .converter-result {
  display:block;width:100%;min-width:0;min-height:44px;margin:0;padding:3px 0;border:0;
  border-radius:5px;background:transparent;box-shadow:none;text-align:right;
  color:var(--text);font:720 clamp(1.2rem,8vw,2.7rem)/1.12 var(--font-ui);
- font-size:clamp(1.125rem,calc((100cqi / var(--value-length,5)) * 1.54),2.75rem);
+ font-size:clamp(16px,calc(160cqi / var(--value-length,5)),1em);
  letter-spacing:-.028em;font-variant-numeric:tabular-nums;
 }
 .converter-view .converter-amount,.converter-view .converter-result {caret-color:var(--accent);}
@@ -68,8 +73,6 @@ html[data-keyboard-open="true"] .converter-controls {padding:0;}
  .converter-cards {gap:6px;}
  .converter-card {min-height:74px;padding:5px 14px;}
  .converter-card-input {min-height:86px;padding-top:36px;}
- .converter-view :is(.converter-amount,.converter-result) {
-   font-size:clamp(1.125rem,calc((100cqi / var(--value-length,5)) * 1.54),2.125rem);
- }
+ .converter-quantity {--amount-max:2.125rem;}
  .converter-clear {inset:0 4px auto auto;}
 }

@@ -232,14 +232,14 @@ class CompactConverterView extends View {
     editable.dataset.editableValue=this.state.amount;
     editable.placeholder='0';
     editable.setAttribute('aria-invalid',String(!value.valid));
-    editable.style.setProperty('--value-length',String(Math.max(5,editable.value.length)));
+    editable.parentElement.style.setProperty('--value-length',String(Math.max(5,editable.value.length)));
     AppMotion.cancelFade?.(editable.parentElement);
     paint(computed==='to'?'.converter-card-output .converter-quantity':'.converter-card-input .converter-quantity',()=>{
       if(calculated.value!==number)calculated.value=number;
       calculated.dataset.editableValue=number.replace(/,/g,'');
       calculated.placeholder='—';
       calculated.setAttribute('aria-invalid','false');
-      calculated.style.setProperty('--value-length',String(Math.max(5,number.length)));
+      calculated.parentElement.style.setProperty('--value-length',String(Math.max(5,number.length)));
       this.el.querySelector('#converterAnnouncement').textContent=number?number+' '+this[computed]:'';
     });
     const error=this.el.querySelector('#converterError');
