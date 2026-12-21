@@ -7,6 +7,7 @@ html {overflow-x:clip;}
 .tabbar .tab.active {color:var(--accent-dark);}
 .tabbar .tab:focus-visible {outline:2px solid var(--accent-dark);outline-offset:-3px;}
 .tab-motion-stage {position:fixed;inset:0;z-index:40;overflow:hidden;pointer-events:none;contain:strict;}
+.tab-motion-stage > .motion-snapshot {will-change:transform;}
 [data-hold-trip-header] > .view .trip-main-header,
 .tab-motion-stage[data-hold-trip-header] .motion-snapshot .trip-main-header {visibility:hidden;}
 .tab-motion-header {position:absolute;z-index:41;inset:0 0 auto;overflow:hidden;background:var(--bg);pointer-events:none;}

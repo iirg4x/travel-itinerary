@@ -59,6 +59,18 @@ class App {
     if(active)this.fx.refresh({codes:[active.baseCurrency,active.homeCurrency]});
     if(typeof TabNavigation!=='undefined')TabNavigation.install(this);
   }
+  selectTab(key){
+    const bar=$('#tabbar'),next=bar.querySelector('[data-tab="'+key+'"]');
+    if(!next)return false;
+    const current=bar.querySelector('[data-tab].active');
+    if(current!==next){
+      current?.classList.remove('active');
+      current?.removeAttribute('aria-current');
+      next.classList.add('active');
+      next.setAttribute('aria-current','page');
+    }
+    return true;
+  }
   setBaseChrome(view){
     $('#appTitle').textContent = view.title || 'Travel';
     const back=$('#backBtn');
@@ -70,8 +82,8 @@ class App {
     bar.classList.toggle('library-actionbar',library);
     bar.setAttribute('aria-label',library?'Trip library actions':'Main navigation');
     if(view.tab||library){
-      const id = view.params.id || this.store.activeId();
-      bar.innerHTML = library?view.renderActionBar():this._tabs(id, view.tab, view);
+      if(library)bar.innerHTML=view.renderActionBar();
+      else if(!this.selectTab(view.tab))bar.innerHTML=this._tabs(view.params.id||this.store.activeId(),view.tab,view);
       if(typeof TabMotion!=='undefined')TabMotion.setBarVisible(true,{immediate:!this.router._chromeMounted});else bar.classList.add('show');
     } else {
       if(typeof TabMotion!=='undefined')TabMotion.setBarVisible(false,{immediate:!this.router._chromeMounted});else {bar.classList.remove('show');bar.innerHTML='';}

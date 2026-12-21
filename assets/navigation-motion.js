@@ -68,8 +68,8 @@ const TabMotion=(()=>{
   if(active===state)active=null;
   state.resolve();
  }
- function capture(outlet){
-  const layer=AppMotion.capture(outlet),previous=active;
+ function capture(outlet,options){
+  const layer=AppMotion.capture(outlet,options),previous=active;
   if(previous){
    // Freeze the painted composite before cancellation or a rapid reversal.
    previous.outgoing.style.transform=getComputedStyle(previous.outgoing).transform;
@@ -83,15 +83,17 @@ const TabMotion=(()=>{
   const stage=document.createElement('div');stage.className='tab-motion-stage';stage.inert=true;stage.setAttribute('aria-hidden','true');
   outgoing.style.position='absolute';outgoing.style.inset='0';outgoing.style.transform=x(0);
   if(preview){preview.style.position='absolute';preview.style.inset='0';stage.append(preview);}
-  stage.append(outgoing);document.body.append(stage);
+  stage.append(outgoing);
   let resolve;const done=new Promise(r=>{resolve=r;});
   const state={outlet,outgoing,preview,stage,direction,holdHeader,width:innerWidth,offset:0,animations:[],finished:false,wasInert:baseInert(outlet),focus:outlet.contains(document.activeElement)?document.activeElement:null,done,resolve};
   if(holdHeader){
    stage.dataset.holdTripHeader='';
-   outlet.dataset.holdTripHeader='';
    pinHeader(state);
+   outlet.dataset.holdTripHeader='';
   }
   setBaseInert(outlet,true);
+  document.body.append(stage);
+  AppMotion.restoreSnapshotScroll(outgoing);
   active=state;return state;
  }
  function animate(state,offset,to,commitView){
@@ -108,13 +110,13 @@ const TabMotion=(()=>{
  function slide(outlet,commitView,direction,{sharedHeader=false}={}){
   if(AppMotion.reduced()||!outlet.animate){finish(active);commitView();return Promise.resolve();}
   const shared=sharedHeader&&!!tripHeader(outlet);
-  const outgoing=capture(outlet);commitView();
+  const outgoing=capture(outlet,{detached:true});commitView();
   const state=create(outlet,outgoing,direction,{holdHeader:shared&&!!tripHeader(outlet)});
   return animate(state,0,-direction*state.width,true);
  }
  function begin(outlet,direction,preview){
   if(AppMotion.reduced()||!outlet.animate)return {reduced:true,direction,offset:0,width:innerWidth};
-  const outgoing=capture(outlet),incoming=preview();
+  const outgoing=capture(outlet,{detached:true}),incoming=preview();
   const state=create(outlet,outgoing,direction,{preview:incoming,holdHeader:!!tripHeader(outlet)&&(!incoming||!!tripHeader(incoming))});
   // At either end of the bar, expose quiet canvas rather than the unchanged
   // live view beneath the resisted outgoing snapshot.

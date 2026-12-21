@@ -52,18 +52,87 @@ async function run(engine,base){
   }
   try{
     const seed={trips_v1:JSON.stringify({spring:sample})},hash='#/trip/spring/day/1';
+    const longTrip={...sample,endDate:'2027-07-03',days:Array.from({length:90},(_,i)=>({
+      title:'Day '+(i+1),date:new Date(Date.UTC(2027,3,5+i)).toISOString().slice(0,10),timeline:sample.days[0].timeline
+    }))};
+    await scenario('rapid day changes preserve the rail, tab buttons and final selection',async({p,loc})=>{
+      await loc('#spendTotal').waitFor();
+      await p.emulateMedia({reducedMotion:'no-preference'});
+      const result=await p.evaluate(async()=>{
+        const q=selector=>document.querySelector(selector);
+        const rail=q('#outlet .day-selector'),tab=q('#tabbar [data-tab="trip"]');
+        const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+        const day=i=>q('#outlet [data-day="'+i+'"]');
+        const styles=window.getComputedStyle;
+        let samples=0;
+        try{
+          window.getComputedStyle=function(node,...args){
+            if(node.classList.contains('day-face'))samples++;
+            return styles.call(this,node,...args);
+          };
+          day(7).click();
+        }finally{window.getComputedStyle=styles;}
+        for(const i of [3,18,8,24]){await frame();day(i).click();}
+        const last=day(14);last.focus({preventScroll:true});last.click();
+        await Promise.all(rail.getAnimations({subtree:true}).map(m=>m.finished.catch(()=>{})));
+        await frame();await frame();
+        const centered=strip=>{
+          const r=strip.getBoundingClientRect(),s=strip.querySelector('.selected').getBoundingClientRect();
+          return Math.abs(s.left+s.width/2-r.left-r.width/2)<1.5;
+        };
+        const check={same:q('#outlet .day-selector')===rail,focus:document.activeElement===last,
+          bounded:samples<=6,centered:centered(rail),day:rail.querySelector('[aria-current="date"]').dataset.day,
+          caption:q('.spend-trip-range').textContent,count:rail.querySelectorAll('.selected').length};
+        const left=rail.scrollLeft;tab.click();
+        const outgoing=q('.tab-motion-stage .motion-snapshot .day-selector');
+        check.scrollPreserved=!!outgoing&&Math.abs(outgoing.scrollLeft-left)<1;
+        await window.__app.router.whenTransitionEnds();
+        check.sameTab=q('#tabbar [data-tab="trip"]')===tab&&tab.getAttribute('aria-current')==='page';
+        check.clean=!q('.tab-motion-stage,.motion-snapshot,[data-day-wipe]');
+        return check;
+      });
+      assert.deepEqual(result,{same:true,focus:true,bounded:true,centered:true,day:'14',caption:'19 Apr 2027',
+        count:1,scrollPreserved:true,sameTab:true,clean:true});
+      await p.emulateMedia({reducedMotion:'reduce'});
+      await loc('#outlet [data-day="15"]').evaluate(el=>el.click());
+      assert.equal(await loc('#outlet [data-day="15"]').getAttribute('aria-current'),'date');
+      assert.equal(await p.evaluate(()=>document.querySelectorAll('[data-day-wipe],.motion-snapshot,.tab-motion-stage').length),0);
+    },{seed:{trips_v1:JSON.stringify({spring:longTrip}),lastday_spring:'1'},hash:'#/trip/spring/spend'});
     const swiss={trips_v1:JSON.stringify({spring:{...sample,name:'Switzerland',days:[{title:'Arrivals',
       timeline:[{label:'Geneva Airport'},{label:'Chillon Castle'}]}]}})};
     await scenario('only a Swiss itinerary loads the offline place index',async({p,click,loc,saved})=>{
       const requests=()=>p.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.endsWith('/swiss-places-data.js')).length);
       await loc('#libraryImport').waitFor();assert.equal(await requests(),0);
       await click('#libraryImport');await click('#openJapanExample');await loc('#dayTools').waitFor();
-      await click('[data-tab="map"]');await loc('.map-card').waitFor();assert.equal(await requests(),0);
-      await p.goto(base+'#/trip/spring/map/1');await p.reload();
+      await click('[data-tab="map"]');await loc('.map-card').waitFor();
+      // Finish Japan's atlas request before a reload can abort it in WebKit.
+      await loc('.online-map-canvas[data-coverage=atlas]').waitFor();assert.equal(await requests(),0);
+      await p.goto(base+'#/trip/spring/map/1');
+      await loc('#outlet .trip-switch').filter({hasText:'Switzerland'}).waitFor();
+      await p.reload();
       await loc('.online-map-canvas[data-coverage=atlas]').waitFor();
       assert.equal(await loc('#outlet .itinerary-map-marker').count(),2);
       assert.equal(await requests(),1);
       assert.equal((await saved('trips_v1')).spring.days[0].timeline[0].lat,undefined);
+      const atlas=await p.evaluate(()=>{
+        const map=window.__app.router.current._map;
+        const outlines=(point,zoom)=>{
+          map.setView(point,zoom,{animate:false});
+          let count=0;
+          map.eachLayer(layer=>{
+            if(layer.options?.className==='atlas-land'&&layer.getLatLngs)count+=layer.getLatLngs().length;
+          });
+          return count;
+        };
+        const near=outlines([46.2,6.1],12),wide=outlines([18,2],2);
+        outlines([-17.67,179.97],5);
+        const wrapped=document.querySelectorAll('#outlet .atlas-land').length;
+        const back=outlines([46.2,6.1],12);
+        return {near,wide,wrapped,back};
+      });
+      assert.ok(atlas.near>0&&atlas.wide>atlas.near,'street zoom skips distant outlines');
+      assert.equal(atlas.wrapped,2,'both sides of the date line render');
+      assert.equal(atlas.back,atlas.near,'zooming back in releases the wider geometry');
     },{seed:swiss});
     await scenario('an interrupted place index download recovers on the next view',async({p,click,loc})=>{
       let interrupted=false;

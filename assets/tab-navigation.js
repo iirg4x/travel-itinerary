@@ -1,7 +1,6 @@
 import { CompanionTripView } from './companion.js';
 import { CompactConverterView } from './currency-converter.js';
 import { MapView } from './map-view.js';
-import { AppMotion } from './motion.js';
 import { TabMotion } from './navigation-motion.js';
 import { direction, family, keys, windowDirection } from './navigation-policy.js';
 import { centerTripDay } from './trip-presenters.js';
@@ -17,14 +16,18 @@ const TabNavigation=(()=>{
   for(const key of ['_spendingStates','_converterStates','_converterDefaultTo'])if(app[key] instanceof Map)shadow[key]=new Map([...app[key]].map(([k,v])=>[k,v&&typeof v==='object'?{...v}:v]));
   const n=item.path.match(/\/(?:day|map)\/(\d+)$/)?.[1],params={id,...(n?{n}:{})};
   const view=item.key==='trip'?new CompanionTripView(shadow,params):item.key==='map'?new MapView(shadow,params):item.key==='spend'?new CompanionSpendingView(shadow,params):new CompactConverterView(shadow,params);
-  const wrapper=document.createElement('div');wrapper.style.cssText='position:fixed;left:0;width:100%;visibility:hidden;pointer-events:none;';wrapper.inert=true;
+  // This view is already disposable. Hand it straight to the inert stage
+  // instead of mounting it off screen, copying it and laying it out again.
+  const layer=document.createElement('div');layer.className='motion-snapshot';
+  layer.style.cssText='overflow:hidden;contain:strict;background:var(--bg)';
+  const wrapper=document.createElement('div');wrapper.style.cssText='position:absolute;left:0;width:100%';
   const scrollKey=item.key==='trip'?'trip:'+id+':day:'+view.idx:item.path;
   wrapper.style.top=-(app.router._scrollPositions.get(scrollKey)||0)+'px';wrapper.append(view.build());
   if(item.key==='convert'&&view.trip)view.paintValues();
   if(item.key==='map'&&navigator.onLine===false){const status=view.el.querySelector('#mapStatus');if(status&&view.groups?.length)status.textContent='Offline'+(view.legs.length?' · Stop order · not roads':'');}
-  document.body.append(wrapper);
-  centerTripDay(view.el);
-  const layer=AppMotion.capture(wrapper);layer.firstElementChild.style.visibility='visible';wrapper.remove();return layer;
+  wrapper.querySelectorAll('[id],[autofocus]').forEach(node=>{node.removeAttribute('id');node.removeAttribute('autofocus');});
+  layer.append(wrapper);
+  return layer;
  }
  function activate(app,key,{gesture}={}){
   const current=app.router.current,id=current?.params?.id||app.store.activeId(),item=app.tabItems(id).find(item=>item.key===key);
@@ -65,6 +68,7 @@ const TabNavigation=(()=>{
     if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy)*1.2)return;
     drag.direction=dx<0?1:-1;drag.item=app.tabItems(drag.tripId)[drag.index+drag.direction]||null;
     drag.motion=TabMotion.begin(document.getElementById('outlet'),drag.direction,()=>drag.item?preview(app,drag.item,drag.tripId):null);
+    if(drag.motion.preview)centerTripDay(drag.motion.preview);
     bar.setPointerCapture(event.pointerId);
    }
    event.preventDefault();const dt=event.timeStamp-drag.lastTime;if(dt>0)drag.velocity=(event.clientX-drag.lastX)/dt;drag.lastX=event.clientX;drag.lastTime=event.timeStamp;

@@ -306,6 +306,7 @@ async function run(engine, base) {
     await page.waitForURL('**/#/trip/bellora/day/1');
     const wipe=curtains.wipe;
     assert.ok(wipe?.oldRemoved&&wipe.copies===1&&wipe.covers===1,'the old day is removed in the first task and never cloned');
+    assert.ok(wipe.duration>0&&wipe.duration<=360,'the new day finishes revealing by the time its selected tile settles');
     assert.equal(wipe.start.opacity,0);
     assert.ok(wipe.start.opacity<wipe.mid.opacity&&wipe.mid.opacity<wipe.end.opacity,'only the incoming day fades');
     assert.equal(wipe.end.opacity,1);
@@ -682,13 +683,15 @@ async function run(engine, base) {
     await page.waitForFunction(()=>{const sheet=document.querySelector('.sheet[data-edge-painted]');return sheet&&!sheet.getAnimations().length;});
     const resting=await appSettings.evaluate(sheet=>{
       const r=sheet.getBoundingClientRect(),edge=document.elementFromPoint(innerWidth/2,innerHeight-1);
+      const pane=sheet.querySelector('.sheet-scroll');
+      pane.scrollTop=100;
       return {top:r.top,attached:sheet.contains(edge),overdraw:r.bottom-innerHeight,
         theme:document.querySelector('#themeColorMeta').content,
         expectedTheme:document.documentElement.dataset.ios==='true'?getComputedStyle(sheet).backgroundColor:document.documentElement.dataset.theme==='dark'?'#09090b':'#f5f5f7',
         locked:document.documentElement.dataset.overlayOpen==='true'&&document.querySelector('#outlet').inert,
         frozenSurface:getComputedStyle(document.querySelector('#appSurface')).position,
         body:getComputedStyle(document.body).position, canvas:getComputedStyle(document.documentElement).backgroundColor,
-        sheetColor:getComputedStyle(sheet).backgroundColor, lockedPane:getComputedStyle(sheet.querySelector('.sheet-scroll')).overflowY};
+        sheetColor:getComputedStyle(sheet).backgroundColor, paneOffset:pane.scrollTop};
     });
     assert.equal(resting.attached,true);
     assert.ok(resting.overdraw>=80);
@@ -696,7 +699,7 @@ async function run(engine, base) {
     assert.equal(resting.locked,true);
     assert.equal(resting.frozenSurface,'fixed');
     assert.notEqual(resting.body,'fixed');
-    assert.equal(resting.lockedPane,'hidden');
+    assert.equal(resting.paneOffset,0,'a short sheet has no scroll range');
     if(webKit)assert.equal(resting.canvas,resting.sheetColor,'iPhone system edge inherits the solid drawer color');
     const dragDrawer=(type,dy)=>grip.evaluate((handle,{type,dy})=>{
       if(type==='pointerdown')window._dragY=handle.getBoundingClientRect().top+12;
@@ -750,7 +753,8 @@ async function run(engine, base) {
     });
     const tall=page.getByRole('dialog',{name:'Keyboard check'});
     const tallPane=tall.locator('.sheet-scroll');
-    await page.waitForFunction(()=>document.querySelector('.sheet-scroll')?.dataset.overflow==='true');
+    await tall.waitFor();
+    assert.ok(await tallPane.evaluate(pane=>pane.scrollHeight>pane.clientHeight+1));
     assert.equal(await tallPane.evaluate(pane=>getComputedStyle(pane).overflowY),'auto');
     await tallPane.evaluate(pane=>{pane.scrollTop=100;});
     assert.ok(await tallPane.evaluate(pane=>pane.scrollTop)>0);

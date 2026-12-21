@@ -142,10 +142,6 @@ class CompanionTripView extends View {
   if(!this.trip)return;
   this._railObserver?.disconnect();
   if(this._railResize)window.removeEventListener('resize',this._railResize);
-  this.layoutTimeline();
-  this._railFrame=requestAnimationFrame(()=>this.layoutTimeline());
-  if(typeof ResizeObserver==='function'){this._railObserver=new ResizeObserver(()=>this.layoutTimeline());this.el.querySelectorAll('.itinerary-area').forEach(area=>this._railObserver.observe(area));}
-  else{this._railResize=()=>this.layoutTimeline();window.addEventListener('resize',this._railResize);}
   mountTripHeader(this.el,this.app,this.trip);
   if(this.params.section==='prep')queueMicrotask(()=>{if(this.app.router.current===this)openTripPreparation(this.app,this.trip);});
   const mapButton=this.el.querySelector('[data-show-day-map]');
@@ -189,10 +185,15 @@ class CompanionTripView extends View {
    }
    if(this.el.isConnected)this.paintVisits(visits);
   }));
+  // Add the editor controls before measuring the day and the timeline.
+  // ResizeObserver already covers any late font or wrapping changes.
+  mountTripEditing.call(this);
   this._disposeDayAnchor?.();
   this._disposeDayAnchor=mountTripDayAnchor(this.el,{from:this.dayStripStart,smooth:Number.isFinite(this.dayStripStart)&&!AppMotion.reduced()});
   delete this.dayStripStart;
-  mountTripEditing.call(this);
+  this.layoutTimeline();
+  if(typeof ResizeObserver==='function'){this._railObserver=new ResizeObserver(()=>this.layoutTimeline());this.el.querySelectorAll('.itinerary-area').forEach(area=>this._railObserver.observe(area));}
+  else{this._railResize=()=>this.layoutTimeline();window.addEventListener('resize',this._railResize);}
  }
 }
 function app_applyChrome(view){
@@ -200,8 +201,10 @@ function app_applyChrome(view){
  this.setBaseChrome(view);
  if(bar){
   const measure=()=>{if(bar.classList.contains('show'))document.documentElement.style.setProperty('--tabbar-footprint',bar.getBoundingClientRect().height+'px');};
-  if(!this._tabbarObserver&&typeof ResizeObserver==='function'){this._tabbarObserver=new ResizeObserver(measure);this._tabbarObserver.observe(bar);}
-  measure();
+  if(!this._tabbarObserver){
+   if(typeof ResizeObserver==='function'){this._tabbarObserver=new ResizeObserver(measure);this._tabbarObserver.observe(bar);}
+   measure();
+  }
  }
  if(focusedTab>=0)bar.querySelectorAll('.tab')[focusedTab]?.focus({preventScroll:true});
  document.body.classList.toggle('companion-chrome',!!view.companion);

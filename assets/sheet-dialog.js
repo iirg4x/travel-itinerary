@@ -49,9 +49,6 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
 
   let phase='opening', animations=[], motionToken=0, navigationExit=false;
   let ownsBackdrop=!parent,backdropAnimation=null;
-  const pane=sheet.querySelector('.sheet-scroll'),content=sheet.querySelector('.sheet-content');
-  const syncOverflow=()=>{pane.dataset.overflow=String(pane.scrollHeight>pane.clientHeight+1);};
-  const overflowObserver=typeof ResizeObserver==='function'?new ResizeObserver(syncOverflow):null;
   let waiting=true, queuedFocus=null, disposeDrag=null;
   let resolveClosed;
   const ownClosed = new Promise(resolve => { resolveClosed = resolve; });
@@ -106,7 +103,7 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
     freezeBackdrop();ownsBackdrop=false;return back;
   };
   const removeListeners = () => {
-    disposeDrag?.();disposeDrag=null;overflowObserver?.disconnect();
+    disposeDrag?.();disposeDrag=null;
     document.removeEventListener('keydown', keydown);
     window.removeEventListener('popstate', pop);
     sheet.removeEventListener('input', markDirty);
@@ -280,7 +277,6 @@ function app_sheet(innerHTML, {variant,parent:requestedParent}={}) {
     if(!confirmation)sheet.dataset.edgePainted='true';
     if(!parent)back.classList.toggle('sheet-backdrop--confirm',confirmation);
     syncThemeColor();
-    overflowObserver?.observe(pane);overflowObserver?.observe(content);syncOverflow();
     if(!back.isConnected)sheet.before(back);
     focus(queuedFocus||sheet);
     retained.forEach(item=>item.coverWith(sheet.offsetHeight,AppMotion.duration,floating));

@@ -23,6 +23,7 @@ const OverlayScroll=(()=>{
   const surface=document.getElementById('appSurface')||body;
   const p=position(),gutter=Math.max(0,window.innerWidth-root.clientWidth);
   saved={...p,surface,surfaceStyles:snapshot(surface.style,surfaceProps),root:snapshot(root.style,rootProps),bar,barInert:bar?.inert,background:new Map()};
+  watchScroll(true);
   for(const id of ['appbar','outlet']){const element=document.getElementById(id);if(element){saved.background.set(element,element.inert);element.inert=true;}}
   // Freeze the page, not the body holding the drawer. Safari can rebase or
   // clip a fixed drawer in a frozen body when it adjusts the visible viewport.
@@ -35,6 +36,7 @@ const OverlayScroll=(()=>{
  }
  function thaw(){
   if(!saved)return;const previous=saved;saved=null;touch=null;
+  watchScroll(false);
   const root=document.documentElement,body=document.body;
   restore(previous.surface.style,previous.surfaceStyles);restore(root.style,previous.root);
   delete root.dataset.overlayOpen;
@@ -75,7 +77,7 @@ const OverlayScroll=(()=>{
   style.setProperty('--visual-viewport-height',h+'px');
   style.setProperty('--keyboard-inset',inset+'px');
   style.setProperty('--sheet-safe-bottom',keyboardOpen?'0px':'env(safe-area-inset-bottom)');
-  document.documentElement.dataset.keyboardOpen=String(keyboardOpen);
+  if(document.documentElement.dataset.keyboardOpen!==String(keyboardOpen))document.documentElement.dataset.keyboardOpen=String(keyboardOpen);
   if(typeof TabMotion!=='undefined'&&TabMotion.setBarVisible)TabMotion.setBarVisible(!keyboardOpen,{keyboard:true});
   // Scroll the inner pane only. Scrolling the page here would displace the
   // saved itinerary position and recreate the gap around keyboard accessories.
@@ -134,15 +136,21 @@ const OverlayScroll=(()=>{
   if(!canScroll(event.target,dx,dy))prevent(event);
  };
  const wheel=event=>{if(saved&&!event.ctrlKey&&!canScroll(event.target,event.deltaX,event.deltaY))prevent(event);};
+ const endTouch=()=>{touch=null;};
+ // A non-passive document listener makes even unrelated scrolling wait for
+ // JavaScript. Only the first overlay acquires these guards and the last
+ // one releases them, including when a sheet is replaced during its exit.
+ const guards=[['touchstart',start,true],['touchmove',move,false],['touchend',endTouch,true],['touchcancel',endTouch,true],['wheel',wheel,false]];
+ function watchScroll(enabled){
+  for(const [type,handler,passive] of guards){
+   if(enabled)document.addEventListener(type,handler,{capture:true,passive});
+   else document.removeEventListener(type,handler,true);
+  }
+ }
  let installedEvents=false;
  function installEvents(){
   if(installedEvents)return;
   installedEvents=true;
- document.addEventListener('touchstart',start,{capture:true,passive:true});
- document.addEventListener('touchmove',move,{capture:true,passive:false});
- document.addEventListener('touchend',()=>{touch=null;},{capture:true,passive:true});
- document.addEventListener('touchcancel',()=>{touch=null;},{capture:true,passive:true});
- document.addEventListener('wheel',wheel,{capture:true,passive:false});
  // The existing PDF report owns a separate lifecycle. Observe its presence,
  // and also release owners removed by an interrupted/replaced overlay.
  if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{

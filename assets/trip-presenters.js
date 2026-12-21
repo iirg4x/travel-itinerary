@@ -33,14 +33,15 @@ function companionURL(value){ if(typeof value!=='string'||!/^https?:\/\//i.test(
 function companionVisits(id){const value=Storage.getJSON('visited_'+id,{});return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}
 function companionFee(value,currency){try{return new Intl.NumberFormat('en',{style:'currency',currency:currency||'EUR',maximumFractionDigits:2}).format(Number(value));}catch(e){return fmtMoney(value,currency);}}
 function tripPath(id,tail){return '/trip/'+encodeURIComponent(id)+'/'+tail;}
+let monthDay,monthDayYear;
 function companionRange(t,style){
  const a=t.start,b=t.end;
  if(isNaN(a)||isNaN(b)) return '';
  if(style==='month-first'){
-  const simple=date=>date.toLocaleDateString('en-US',{month:'short',day:'numeric'});
-  const full=date=>date.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
-  if(isoLocal(a)===isoLocal(b))return full(a);
-  return (a.getFullYear()===b.getFullYear()?simple(a):full(a))+' – '+full(b);
+  monthDay??=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric'});
+  monthDayYear??=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'});
+  if(isoLocal(a)===isoLocal(b))return monthDayYear.format(a);
+  return (a.getFullYear()===b.getFullYear()?monthDay:monthDayYear).format(a)+' – '+monthDayYear.format(b);
  }
  const month=new Intl.DateTimeFormat('en',{month:'short'});
  return a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear()
@@ -62,14 +63,18 @@ function mountTripHeader(root,app,trip){
  header.querySelector('#tripSwitch').onclick=()=>app.openTripSwitcher();
  header.querySelector('#tripMenuTrigger').onclick=()=>app.openTripMenu(trip);
 }
+// One pair of formatters for the entire rail, reused when a view changes.
+let dayLabel,dayWeekday;
 function tripDaySelector(t,index,{spending=false,anchor,compact=true}={}){
+ dayLabel??=new Intl.DateTimeFormat('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ dayWeekday??=new Intl.DateTimeFormat('en',{weekday:'short'});
  const face=(top,bottom)=>{
   const label='<span>'+top+'</span> <strong>'+bottom+'</strong>';
   return '<span class="day-face">'+label+'</span>';
  };
  const tiles=t.days.map((day,i)=>{
   const date=t.dayDate(i),selected=i===index;
-  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'"'+(i===anchor?' data-day-anchor':'')+' aria-label="'+esc(date.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'" aria-current="'+(selected?'date':'false')+'">'+face(date.toLocaleDateString('en',{weekday:'short'}),date.getDate())+'</button>';
+  return '<button type="button" class="day-choice'+(selected?' selected':'')+'" data-day="'+i+'"'+(i===anchor?' data-day-anchor':'')+' aria-label="'+esc(dayLabel.format(date))+'" aria-current="'+(selected?'date':'false')+'">'+face(dayWeekday.format(date),date.getDate())+'</button>';
  }).join('');
  return '<div class="day-selector'+(compact?' day-slider':'')+'" role="group" aria-label="'+(spending?'Choose spending day':'Choose day')+'">'+tiles+'</div>';
 }
@@ -126,7 +131,7 @@ function lockDayRailDrag(root,strip,stopScroll){
   dayDrag=drag;
   const paint=next=>{
    if(next===preview)return;
-   const faces=captureTripDayFaces(root);
+   const faces=captureTripDayFaces(root,next?.dataset.day,{inPlace:true});
    preview?.classList.remove('selected');
    preview?.setAttribute('aria-current','false');
    next?.classList.add('selected');
@@ -292,31 +297,44 @@ function dayFacePose(face){
  const {scale,backgroundColor,color}=getComputedStyle(face);
  return {scale,backgroundColor,color};
 }
-function captureTripDayFaces(root){
+function captureTripDayFaces(root,nextIndex,{inPlace=false}={}){
  if(!root||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
- const all=root.querySelector('.spend-toolbar [data-all-days]');
- return {
-  faces:new Map([...root.querySelectorAll('.day-slider .day-face')].map(face=>[
-   face.parentElement.dataset.day,dayFacePose(face)
-  ])),
-  all:all?dayFacePose(all):null
+ const strip=root.querySelector('.day-slider');
+ if(!strip)return null;
+ // Untouched dates stay at rest, even on a trip with hundreds of days.
+ // Preserve any intermediate poses only when the old strip will be removed.
+ const faces=new Map();
+ const sample=face=>{
+  const index=face?.parentElement?.dataset.day;
+  if(index!=null&&!faces.has(index))faces.set(index,dayFacePose(face));
  };
+ sample(strip.querySelector('.selected .day-face'));
+ if(nextIndex!=null)sample(strip.children[nextIndex]?.firstElementChild);
+ if(!inPlace)for(const motion of strip.getAnimations?.({subtree:true})||[])sample(motion.effect?.target);
+ const all=root.querySelector('.spend-toolbar [data-all-days]');
+ return {faces,all:all?dayFacePose(all):null};
 }
 const faceAnimations=new WeakMap();
 function animateTripDayFaces(root,before){
  if(!before)return;
- const animate=(face,from)=>{
-  if(!face?.animate||!from)return;
-  faceAnimations.get(face)?.forEach(animation=>animation.cancel());
-  const to=dayFacePose(face),animations=[];
+ const strip=root.querySelector('.day-slider'),targets=[];
+ for(const [index,from] of before.faces){
+  const face=strip?.children[index]?.firstElementChild;
+  if(face?.animate)targets.push({face,from});
+ }
+ const all=root.querySelector('.spend-toolbar [data-all-days]');
+ if(all?.animate&&before.all)targets.push({face:all,from:before.all});
+ // Batch style reads before starting animations to avoid repeated flushes.
+ for(const {face} of targets)faceAnimations.get(face)?.forEach(animation=>animation.cancel());
+ for(const target of targets)target.to=dayFacePose(target.face);
+ for(const {face,from,to} of targets){
+  const animations=[];
   if(from.scale!==to.scale)animations.push(face.animate([{scale:from.scale},{scale:to.scale}],dayMotion));
   const colors=({backgroundColor,color})=>({backgroundColor,color});
   if(from.backgroundColor!==to.backgroundColor||from.color!==to.color)
    animations.push(face.animate([colors(from),colors(to)],dayColorMotion));
   faceAnimations.set(face,animations);
- };
- for(const face of root.querySelectorAll('.day-slider .day-face'))animate(face,before.faces.get(face.parentElement.dataset.day));
- animate(root.querySelector('.spend-toolbar [data-all-days]'),before.all);
+ }
 }
 
 export { cIcon, companionDayIndex, companionFee, companionRange, companionURL, companionVisits, tripPath, tripMainHeader, mountTripHeader, tripDaySelector, centerTripDay, mountTripDayAnchor, dayRailNavigation, captureTripDayFaces, animateTripDayFaces };

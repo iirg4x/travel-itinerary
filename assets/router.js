@@ -88,9 +88,8 @@ class Router {
     // chrome/layout in place until the invisible route commit.
     const bar=document.getElementById('tabbar');
     if(view.tab && this.current?.tab && bar?.classList.contains('show')){
-      const focused=[...bar.querySelectorAll('.tab')].indexOf(document.activeElement);
-      bar.innerHTML=this.app._tabs(view.params.id||this.app.store.activeId(),view.tab,view);
-      if(focused>=0)bar.querySelectorAll('.tab')[focused]?.focus({preventScroll:true});
+      // Keep the focused button and its icon mounted throughout the slide.
+      this.app.selectTab(view.tab);
     }
     if(!preserveDayPaint&&this.current?.trip?.id===view.trip?.id && Number.isInteger(view.idx)){
       this.current.el?.querySelectorAll('[data-day]').forEach(button=>{
@@ -120,7 +119,7 @@ class Router {
     const revision=this._navigationRevision=(this._navigationRevision||0)+1;
     const mapDay=!opts?.instant&&this.current?.tab==='map'&&view.tab==='map'&&this.current.trip?.id===view.trip?.id&&this.current.focus!==view.focus;
     const oldView=this.current?.el;
-    const dayFaces=tripDay||mapDay?captureTripDayFaces(oldView):null;
+    const dayFaces=tripDay||mapDay?captureTripDayFaces(oldView,mapDay?view.focus:view.idx):null;
     if(tripDay||mapDay)view.dayStripStart=oldView?.querySelector('.day-selector')?.scrollLeft;
     if(tripDay||mapDay)this.current.dayTarget=mapDay?view.focus:view.idx;
     else AppMotion.cancelDayTransition?.(outlet);

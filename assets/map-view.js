@@ -3,6 +3,7 @@ import { ItineraryModel } from './itinerary-model.js';
 import { googleStopURL, prepareMapLocations, resolveMapLocations } from './map-locations.js';
 import { connectBasemap } from './map-basemap.js';
 import { AppMotion } from './motion.js';
+import { TabMotion } from './navigation-motion.js';
 import { View } from './router.js';
 import { cIcon, centerTripDay, mountTripDayAnchor, dayRailNavigation, companionURL, tripMainHeader, tripDaySelector, mountTripHeader, tripPath } from './trip-presenters.js';
 import { esc, svg } from './ui-primitives.js';
@@ -201,9 +202,13 @@ class MapView extends View {
     this._loading=true;const attempt=this._mapAttempt=(this._mapAttempt||0)+1;
     this._status(navigator.onLine===false?'Loading offline map':'Loading map');
     this._loadTimer=setTimeout(()=>{if(this._alive()&&attempt===this._mapAttempt)this._showSchematic('Map unavailable');},5000);
-    this.app.loadLeaflet().then(L=>{
+    this.app.loadLeaflet().then(async L=>{
       if(!this._alive()||attempt!==this._mapAttempt)return;
-      clearTimeout(this._loadTimer);this._mountMap(L,el);
+      clearTimeout(this._loadTimer);
+      // Fetch in parallel with the slide. The schematic already shows the
+      // stops, so map construction need not compete with the moving frame.
+      if(TabMotion.isMoving())await TabMotion.whenEnds();
+      if(this._alive()&&attempt===this._mapAttempt)this._mountMap(L,el);
     }).catch(()=>{if(this._alive()&&attempt===this._mapAttempt)this._showSchematic('Map unavailable');}).finally(()=>{if(attempt===this._mapAttempt)this._loading=false;});
   }
   _fit(userInitiated=false){

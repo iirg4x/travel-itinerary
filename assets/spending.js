@@ -6,15 +6,17 @@ import { SpendingModel } from './spending-model.js';
 import { Storage } from './storage.js';
 import { spendingIcon } from './spending-icons.js';
 import { cIcon, tripMainHeader, mountTripHeader, tripDaySelector, mountTripDayAnchor, centerTripDay, captureTripDayFaces, animateTripDayFaces } from './trip-presenters.js';
-import { CATS, CURRENCIES, CURRENCY_GROUPS, MO, esc, svg } from './ui-primitives.js';
+import { CATS, CURRENCIES, CURRENCY_GROUPS, MO, esc, h, svg } from './ui-primitives.js';
 
 'use strict';
 
 /* Dirham's ring → category list → recent activity hierarchy, using local trip data. */
+const amountFormats=new Map();
 function spendingMoney(amount, currency) {
   if (amount == null || amount === '' || !Number.isFinite(Number(amount))) return '—';
   const digits = currency ? SpendingModel.fractionDigits(currency) : 2;
-  return (currency ? currency + ' ' : '') + Number(amount).toLocaleString('en-US', {minimumFractionDigits:digits, maximumFractionDigits:digits});
+  if(!amountFormats.has(digits))amountFormats.set(digits,new Intl.NumberFormat('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits}));
+  return (currency ? currency + ' ' : '') + amountFormats.get(digits).format(Number(amount));
 }
 function spendingChoiceTrigger(id,label,value,visible=value,currency=false){
   return `<button type="button" class="expense-filter-chip${currency?' currency-choice-chip':''}" id="${id}" aria-haspopup="dialog" aria-label="${label}: ${esc(value)}"><span data-choice-value>${esc(visible)}</span>${cIcon('down')}</button>`;
@@ -154,9 +156,9 @@ class CompanionSpendingView extends View {
     return `<button type="button" class="spend-all-days" data-all-days aria-pressed="${all}"><span>All</span> <strong>Days</strong></button>`+
       tripDaySelector(this.trip,period.dayIndex,{spending:true,anchor,compact:overview});
   }
-  mountDayRail(from) {
+  mountDayRail() {
     mountTripHeader(this.el,this.app,this.trip);
-    return mountTripDayAnchor(this.el,{from,smooth:Number.isFinite(from)&&!AppMotion.reduced()});
+    return mountTripDayAnchor(this.el);
   }
   row(expense, recent = false) {
     const ledger=this.state.panel==='activity',currency=ledger?(this.state.activityCurrency||this.trip.homeCurrency):this.overviewCurrency();
@@ -171,8 +173,13 @@ class CompanionSpendingView extends View {
     const t = this.trip, s = this.state, periods = SpendingModel.periods(t, records);
     if (!periods.some(p => p.value === s.period)) s.period = SpendingModel.defaultPeriod(t, s.sharedDay);
     s.activityPeriod = s.period;
-    const expenses = SpendingModel.inPeriod(records, s.period), currency=this.overviewCurrency(), summary = spendingSummary(this.app,t,expenses,currency);
     const selected=periods.find(p => p.value === s.period),whole=selected.value==='all';
+    return `<header class="spend-overview-top">
+      <div class="spend-toolbar">${this.dayPicker(selected,{overview:true})}<div class="spend-period-actions">${this.exportButton()}</div></div>
+      <p class="spend-trip-range">${esc(whole?spendingRange(t):selected.dateLabel)}</p></header>`+this.overviewContent(records);
+  }
+  overviewContent(records){
+    const t=this.trip,expenses=SpendingModel.inPeriod(records,this.state.period),currency=this.overviewCurrency(),summary=spendingSummary(this.app,t,expenses,currency);
     const hasForeign = expenses.some(e => e.cur !== currency);
     const caption = summary.unavailable ? 'Known total' : 'Total Spent';
     const amountOnly = amount => spendingMoney(amount,currency).slice(currency.length + 1);
@@ -187,10 +194,7 @@ class CompanionSpendingView extends View {
       const missing = Object.entries(category.unknownOriginalTotals).map(([currency, amount]) => spendingMoney(amount,currency)).join(' + ');
       return `<li><button type="button" class="spend-category" data-category="${esc(category.key)}" style="--category-color:${spendingColor(category.key)}" aria-label="Show ${esc(category.label)} expenses, ${esc(spendingMoney(category.total,currency))}${missing ? ', plus ' + esc(missing) + ' without exchange rate' : ''}"><span class="spend-category-glyph">${spendingIcon(category.key)}</span><span class="spend-category-name">${esc(category.label)}${missing ? `<small>${esc(missing)} · no rate</small>` : ''}</span><span class="spend-category-share">${esc(category.percentage || '')}</span><span class="spend-category-amount">${category.convertedCount ? esc(spendingMoney(category.total,currency)) : '—'}</span></button></li>`;
     }).join('');
-    return `<header class="spend-overview-top">
-      <div class="spend-toolbar">${this.dayPicker(selected,{overview:true})}<div class="spend-period-actions">${this.exportButton()}</div></div>
-      <p class="spend-trip-range">${esc(whole?spendingRange(t):selected.dateLabel)}</p></header>
-      <div class="spend-day-content">
+    return `<div class="spend-day-content">
       <section class="spend-summary" aria-label="Spending breakdown"><div class="spend-ring-frame"><svg class="spend-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">${summary.ringMode === 'segments' ? ring : '<circle cx="120" cy="120" r="106" fill="none" stroke="var(--card-soft)" stroke-width="12"/>'}</svg><div class="spend-ring-center">${spendingChoiceTrigger('spendTotalCurrency','Total currency',currency,currency,true)}<div class="spend-total" id="spendTotal" style="--amount-characters:${Math.max(5,display.length)}" aria-live="polite">${esc(display)}</div><span class="spend-description">${caption}</span></div></div>
       ${summary.ringMode === 'refunds' ? '<p class="spend-ring-caption">A category has a negative total; shares are not shown.</p>' : !expenses.length ? '<p class="spend-ring-caption">No spending in this period</p>' : ''}
       </section>
@@ -250,7 +254,7 @@ class CompanionSpendingView extends View {
       staged.querySelectorAll('[data-expense-id]').forEach(node=>{const old=oldRows.get(node.dataset.expenseId);if(!old)return;old.innerHTML=node.innerHTML;old.setAttribute('aria-label',node.getAttribute('aria-label'));node.replaceWith(old);});
       this.el.replaceChildren(...staged.childNodes);
       this._disposeDayAnchor?.();
-      this._disposeDayAnchor=this.mountDayRail(options.dayFrom);
+      this._disposeDayAnchor=this.mountDayRail();
       let target=id?this.el.querySelector('#'+id):whole?this.el.querySelector('[data-all-days]'):day!==false&&day!=null?this.el.querySelector(`[data-day="${Number(day)}"]`):category?[...this.el.querySelectorAll('[data-category]')].find(el=>el.dataset.category===category):null;
       if(target&&(target.disabled||target.hidden||!target.getClientRects().length))target=null;
       if(!target&&keyboardFocus)target=this.el.querySelector(id==='spendClear'?'#spendSearch':'#addExpBtn');
@@ -286,11 +290,30 @@ class CompanionSpendingView extends View {
     const s=this.state,selected=SpendingModel.periods(this.trip).find(item=>item.value===value);
     if(!selected)return;
     if(s.period===value){centerTripDay(this.el,{smooth:!AppMotion.reduced()});return;}
-    const dayFrom=this.el.querySelector('.day-selector')?.scrollLeft;
-    const faces=captureTripDayFaces(this.el);
+    const strip=this.el.querySelector('.day-selector'),whole=value==='all';
+    const faces=captureTripDayFaces(this.el,selected.dayIndex,{inPlace:true});
+    const content=this.el.querySelector('.spend-day-content'),active=document.activeElement;
+    const restore=content.contains(active),y=window.scrollY;
     s.period=s.activityPeriod=value;
     if(Number.isInteger(selected.dayIndex)){s.sharedDay=selected.dayIndex;this.app.setLastDay(this.trip.id,selected.dayIndex);}
-    return this.rerender(false,{dayFrom,afterCommit:()=>animateTripDayFaces(this.el,faces)});
+    // Only the values below the toolbar change. Keep the mounted date strip,
+    // pointer listeners and keyboard focus through fast repeated choices.
+    const old=strip.querySelector('.selected'),next=strip.children[selected.dayIndex];
+    old?.classList.remove('selected');old?.setAttribute('aria-current','false');
+    next?.classList.add('selected');next?.setAttribute('aria-current','date');
+    strip.querySelector('[data-day-anchor]')?.removeAttribute('data-day-anchor');
+    if(whole)strip.children[s.sharedDay??0]?.setAttribute('data-day-anchor','');
+    this.el.querySelector('[data-all-days]').setAttribute('aria-pressed',String(whole));
+    this.el.querySelector('.spend-trip-range').textContent=whole?spendingRange(this.trip):selected.dateLabel;
+    content.replaceWith(h(this.overviewContent(this.records())));
+    centerTripDay(this.el,{smooth:!AppMotion.reduced()});
+    animateTripDayFaces(this.el,faces);
+    if(restore){
+      const target=active.id?this.el.querySelector('#'+CSS.escape(active.id)):active.dataset.category?
+        [...this.el.querySelectorAll('[data-category]')].find(el=>el.dataset.category===active.dataset.category):null;
+      target?.focus({preventScroll:true});
+    }
+    if(window.scrollY!==y)window.scrollTo({top:y,behavior:'instant'});
   }
   openPeriodPicker(trigger) {
     trigger.focus({preventScroll:true});

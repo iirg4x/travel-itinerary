@@ -3,7 +3,7 @@
 const AppMotion = (() => {
  let transitionCapture=null;
  function connectTransitionCapture(captureLayer){transitionCapture=captureLayer;}
- const dayCurtainDuration=520,dayCurtainEasing='cubic-bezier(.38,0,.38,1)';
+ const dayCurtainDuration=360,dayCurtainEasing='cubic-bezier(.24,.5,.25,1)';
  const duration=180,easing='cubic-bezier(.2,.7,.2,1)';
  const fades=new WeakMap(),activeFades=new Set(),reveals=new WeakMap(),dayTransitions=new WeakMap();
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,9 +14,16 @@ const AppMotion = (() => {
   activeFades.delete(state);state.resolve();
  }
  function cancelFade(element){const state=fades.get(element);if(state)settle(state);}
- function snapshot(element,{bounded=false}={}){
+ const snapshotScroll=new WeakMap();
+ function restoreSnapshotScroll(layer){
+  const positions=snapshotScroll.get(layer);
+  if(!positions)return;
+  snapshotScroll.delete(layer);
+  for(const [node,x,y] of positions){node.scrollLeft=x;node.scrollTop=y;}
+ }
+ function snapshot(element,{bounded=false,detached=false}={}){
   const rect=element.getBoundingClientRect();
-  const originals=[],copies=[];
+  const originals=[],copies=[],positions=[];
   const rows=bounded?[]:[...element.querySelectorAll('.companion-stop,.spend-row,.map-stop')];
   // Long views need only the visible detail trees during a horizontal
   // transition. Offscreen rows retain their dimensions and position, not
@@ -43,6 +50,9 @@ const AppMotion = (() => {
   if(!placeholders.size){originals.push(element,...element.querySelectorAll('*'));copies.push(copy,...copy.querySelectorAll('*'));}
   originals.forEach((node,i)=>{
    const clone=copies[i];
+   // Read scroll offsets from the mounted view before inserting any copy.
+   const x=node.scrollLeft,y=node.scrollTop;
+   if(x||y)positions.push([clone,x,y]);
    // Small stationary regions lose ancestor selectors when lifted out. Freeze
    // their actual paint (only a handful of nodes), not generic text defaults.
    if(bounded){const style=getComputedStyle(node);for(const property of style)clone.style.setProperty(property,style.getPropertyValue(property));}
@@ -65,8 +75,11 @@ const AppMotion = (() => {
   const layer=document.createElement('div');layer.className='motion-snapshot';layer.inert=true;layer.setAttribute('aria-hidden','true');
   Object.assign(layer.style,{position:'fixed',inset:'0',zIndex:'40',overflow:'hidden',pointerEvents:'none',background:'var(--bg)',contain:'strict'});
   if(bounded){Object.assign(layer.style,{inset:'auto',top:rect.top+'px',left:rect.left+'px',width:rect.width+'px',height:rect.height+'px'});Object.assign(copy.style,{top:'0',left:'0'});}
-  layer.append(copy);document.body.append(layer);
-  originals.forEach((node,i)=>{if(node.scrollTop)copies[i].scrollTop=node.scrollTop;if(node.scrollLeft)copies[i].scrollLeft=node.scrollLeft;});
+  layer.append(copy);
+  if(positions.length)snapshotScroll.set(layer,positions);
+  // A slide inserts the layer directly into its final stage. Attaching it
+  // to the body first forced a second layout of the whole outgoing view.
+  if(!detached){document.body.append(layer);restoreSnapshotScroll(layer);}
   return layer;
  }
  function pruneSnapshots(layer,opacity=1){
@@ -154,7 +167,7 @@ const AppMotion = (() => {
   const animation=element.animate([{height:from+'px'},{height:to+'px'}],{duration,easing});reveals.set(element,animation);
   animation.finished.catch(()=>{}).then(()=>{if(reveals.get(element)!==animation)return;reveals.delete(element);element.hidden=!open;element.style.removeProperty('height');element.style.removeProperty('overflow');});
  }
- return Object.freeze({connectTransitionCapture,duration,easing,reduced,capture,fadeSwap,transitionDay,cancelDayTransition,fadeContent:(element,commit)=>fadeSwap(element,commit,true),cancelFade,finishFade,whenFadeEnds,reveal,isFading:element=>fades.has(element)});
+ return Object.freeze({connectTransitionCapture,duration,easing,reduced,capture,restoreSnapshotScroll,fadeSwap,transitionDay,cancelDayTransition,fadeContent:(element,commit)=>fadeSwap(element,commit,true),cancelFade,finishFade,whenFadeEnds,reveal,isFading:element=>fades.has(element)});
 })();
 
 export { AppMotion };

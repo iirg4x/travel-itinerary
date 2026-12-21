@@ -22,7 +22,8 @@ html .sheet::after {
 .sheet-handle .sheet-grip {margin:0;}
 html[data-overlay-open="true"] {overscroll-behavior:none;}
 html[data-overlay-open="true"] #appSurface {background:var(--bg);min-height:calc(100lvh + var(--app-safe-bottom));}
-.sheet-scroll[data-overflow="true"] {overflow-y:auto;}
+/* Let the browser handle changing form heights without a resize/write loop. */
+.sheet-scroll {overflow-y:auto;}
 html[data-overlay-open="true"] #tabbar {pointer-events:none;}
 .sheet-backdrop {touch-action:none;overscroll-behavior:none;}
 .pdf-scroll {overscroll-behavior:contain;}
